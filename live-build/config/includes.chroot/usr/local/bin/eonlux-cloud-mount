@@ -1,0 +1,101 @@
+#!/bin/bash
+set -euo pipefail
+
+# Gerenciador de montagem sob demanda de nuvem (Google Drive / OneDrive) via rclone
+# Uso: eonlux-cloud-mount <mount|unmount|status> <gdrive|onedrive>
+
+ACAO="${1:-}"
+PROVEDOR="${2:-}"
+
+if [[ -z "$ACAO" || -z "$PROVEDOR" ]]; then
+    echo "Uso: $0 <mount|unmount|status> <gdrive|onedrive>"
+    exit 1
+fi
+
+case "$PROVEDOR" in
+    gdrive)
+        REMOTO="gdrive:"
+        ROTULO="Google Drive"
+        PASTA_LOCAL="$HOME/Nuvem/Google Drive"
+        ;;
+    onedrive)
+        REMOTO="onedrive:"
+        ROTULO="OneDrive"
+        PASTA_LOCAL="$HOME/Nuvem/OneDrive"
+        ;;
+    *)
+        echo "Provedor inválido: $PROVEDOR (use gdrive ou onedrive)"
+        exit 1
+        ;;
+esac
+
+BOOKMARKS_FILE="$HOME/.config/gtk-3.0/bookmarks"
+mkdir -p "$PASTA_LOCAL" "$(dirname "$BOOKMARKS_FILE")"
+touch "$BOOKMARKS_FILE"
+
+URI_PASTA="file://$(python3 -c 'import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))' "$PASTA_LOCAL")"
+LINHA_MARCADOR="$URI_PASTA $ROTULO"
+
+atualizar_marcador_adicionar() {
+    if ! grep -Fqx "$LINHA_MARCADOR" "$BOOKMARKS_FILE"; then
+        echo "$LINHA_MARCADOR" >> "$BOOKMARKS_FILE"
+    fi
+}
+
+atualizar_marcador_remover() {
+    local tmp_file
+    tmp_file="$(mktemp)"
+    grep -Fxv "$LINHA_MARCADOR" "$BOOKMARKS_FILE" > "$tmp_file" || true
+    mv "$tmp_file" "$BOOKMARKS_FILE"
+}
+
+case "$ACAO" in
+    mount)
+        if mountpoint -q "$PASTA_LOCAL"; then
+            echo "$ROTULO já está montado em: $PASTA_LOCAL"
+            atualizar_marcador_adicionar
+            exit 0
+        fi
+
+        if ! rclone listremotes | grep -qx "$REMOTO"; then
+            echo "Erro: remoto '$REMOTO' não configurado no rclone. Configure em Central de Configurações -> Contas na Nuvem."
+            exit 2
+        fi
+
+        rclone mount "$REMOTO" "$PASTA_LOCAL" \
+            --vfs-cache-mode minimal \
+            --vfs-read-chunk-size 8M \
+            --vfs-read-chunk-size-limit 64M \
+            --dir-cache-time 5m \
+            --daemon
+
+        sleep 1
+        if mountpoint -q "$PASTA_LOCAL"; then
+            atualizar_marcador_adicionar
+            echo "$ROTULO montado com sucesso em: $PASTA_LOCAL"
+        else
+            echo "Falha ao montar $ROTULO."
+            exit 3
+        fi
+        ;;
+    unmount)
+        if mountpoint -q "$PASTA_LOCAL"; then
+            fusermount3 -u "$PASTA_LOCAL" || umount "$PASTA_LOCAL"
+        fi
+        atualizar_marcador_remover
+        echo "$ROTULO desmontado."
+        ;;
+    status)
+        if mountpoint -q "$PASTA_LOCAL"; then
+            echo "MONTADO"
+            exit 0
+        else
+            echo "DESMONTADO"
+            exit 1
+        fi
+        ;;
+    *)
+        echo "Ação inválida: $ACAO (use mount, unmount ou status)"
+        exit 1
+        ;;
+esac
