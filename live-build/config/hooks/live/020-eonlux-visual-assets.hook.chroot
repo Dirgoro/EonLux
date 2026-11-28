@@ -1,0 +1,132 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Gerando ativos visuais e aplicando identidade visual..."
+
+XFWM_DIR="/usr/share/themes/EonLux-Dark/xfwm4"
+ICON_DIR="/usr/share/icons/hicolor/scalable/apps"
+BG_DIR="/usr/share/backgrounds/eonlux"
+mkdir -p "$XFWM_DIR" "$ICON_DIR" "$BG_DIR" "/usr/share/pixmaps"
+
+# Função auxiliar para gerar botões circulares de 16x16px
+gerar_botao() {
+    local nome="$1"
+    local cor="$2"
+    cat > "${XFWM_DIR}/${nome}.svg" <<EOF
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <circle cx="8" cy="8" r="6.5" fill="${cor}"/>
+</svg>
+EOF
+}
+
+# Botão Fechar (#29C5FF), Maximizar (#0066CC), Minimizar (#084C7F)
+for estado in active prelight pressed inactive; do
+    if [ "$estado" = "inactive" ]; then
+        gerar_botao "close-${estado}" "#1A334D"
+        gerar_botao "maximize-${estado}" "#1A334D"
+        gerar_botao "maximize-toggled-${estado}" "#1A334D"
+        gerar_botao "hide-${estado}" "#1A334D"
+    else
+        gerar_botao "close-${estado}" "#29C5FF"
+        gerar_botao "maximize-${estado}" "#0066CC"
+        gerar_botao "maximize-toggled-${estado}" "#0066CC"
+        gerar_botao "hide-${estado}" "#084C7F"
+    fi
+done
+
+cat > "${XFWM_DIR}/title-1-active.svg" <<'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" width="2" height="28" viewBox="0 0 2 28">
+  <rect width="2" height="28" fill="#061830"/>
+  <rect y="27" width="2" height="1" fill="#29C5FF" fill-opacity="0.24"/>
+</svg>
+EOF
+
+cat > "${XFWM_DIR}/title-1-inactive.svg" <<'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" width="2" height="28" viewBox="0 0 2 28">
+  <rect width="2" height="28" fill="#020B18"/>
+  <rect y="27" width="2" height="1" fill="#084C7F" fill-opacity="0.35"/>
+</svg>
+EOF
+
+for n in 2 3 4 5; do
+    cp "${XFWM_DIR}/title-1-active.svg" "${XFWM_DIR}/title-${n}-active.svg"
+    cp "${XFWM_DIR}/title-1-inactive.svg" "${XFWM_DIR}/title-${n}-inactive.svg"
+done
+
+# Ícone SVG da Launchpad (30x30px)
+cat > "${ICON_DIR}/eonlux-launchpad.svg" <<'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">
+  <circle cx="15" cy="15" r="14" fill="#020B18" stroke="#29C5FF" stroke-width="1.2" stroke-opacity="0.65"/>
+  <ellipse cx="15" cy="15" rx="11.5" ry="5.5" transform="rotate(-28 15 15)" fill="none" stroke="#29C5FF" stroke-width="0.9" stroke-opacity="0.45"/>
+  <circle cx="9.5" cy="9.5" r="2" fill="#29C5FF"/>
+  <circle cx="15" cy="9.5" r="2" fill="#0066CC"/>
+  <circle cx="20.5" cy="9.5" r="2" fill="#084C7F"/>
+  <circle cx="9.5" cy="15" r="2" fill="#0066CC"/>
+  <circle cx="15" cy="15" r="2.2" fill="#E6F4FF"/>
+  <circle cx="20.5" cy="15" r="2" fill="#29C5FF"/>
+  <circle cx="9.5" cy="20.5" r="2" fill="#084C7F"/>
+  <circle cx="15" cy="20.5" r="2" fill="#29C5FF"/>
+  <circle cx="20.5" cy="20.5" r="2" fill="#0066CC"/>
+</svg>
+EOF
+
+# Registra eonlux-logo no tema hicolor (usa PNG oficial se enviado, ou SVG orbital limpo como fallback)
+if [ -f /usr/share/pixmaps/eonlux-logo.png ]; then
+    mkdir -p /usr/share/icons/hicolor/48x48/apps
+    cp /usr/share/pixmaps/eonlux-logo.png /usr/share/icons/hicolor/48x48/apps/eonlux-logo.png
+else
+    cat > "${ICON_DIR}/eonlux-logo.svg" <<'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <circle cx="24" cy="24" r="20" fill="#020B18" stroke="#29C5FF" stroke-width="2.5"/>
+  <path d="M8 26 Q24 14 40 24" fill="none" stroke="#29C5FF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M10 31 Q24 21 38 30" fill="none" stroke="#0066CC" stroke-width="2.5" stroke-linecap="round"/>
+</svg>
+EOF
+fi
+
+# Fallback SVG de wallpaper escuro azulado caso eonlux-wallpaper-1.jpg ainda não tenha sido enviado
+if [ ! -f "${BG_DIR}/eonlux-wallpaper-1.jpg" ]; then
+    cat > "${BG_DIR}/eonlux-wallpaper-1.svg" <<'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#0A2E5C"/>
+      <stop offset="55%" stop-color="#04152D"/>
+      <stop offset="100%" stop-color="#020B18"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#g)"/>
+</svg>
+EOF
+fi
+
+# Script executado no login do usuário para forçar wallpaper e ocultar ícones em qualquer monitor (VMware, Intel, etc.)
+cat > /usr/local/bin/eonlux-apply-desktop <<'EOF'
+#!/bin/bash
+WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
+[ ! -f "$WALLPAPER" ] && WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.svg"
+
+xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || true
+xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-home -n -t bool -s false 2>/dev/null || true
+xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-filesystem -n -t bool -s false 2>/dev/null || true
+xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-trash -n -t bool -s false 2>/dev/null || true
+xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-removable -n -t bool -s false 2>/dev/null || true
+
+for prop in $(xfconf-query -c xfce4-desktop -l | grep "last-image" || true); do
+    xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null || true
+done
+EOF
+chmod +x /usr/local/bin/eonlux-apply-desktop
+
+mkdir -p /etc/xdg/autostart
+cat > /etc/xdg/autostart/eonlux-apply-desktop.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=EonLux Desktop Setup
+Exec=/usr/local/bin/eonlux-apply-desktop
+OnlyShowIn=XFCE;
+NoDisplay=true
+EOF
+
+gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+echo "[EonLux Legacy] Ativos visuais aplicados com sucesso."
