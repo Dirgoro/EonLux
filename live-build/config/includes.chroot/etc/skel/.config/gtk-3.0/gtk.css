@@ -1,0 +1,173 @@
+/* ==========================================================================
+   EonLux Legacy - Tema Global GTK3, Painéis (3 Ilhas) e Thunar Estilo Win11
+   ========================================================================== */
+
+@define-color eonlux_bg rgba(2, 11, 24, 0.90);
+@define-color eonlux_header rgba(6, 24, 48, 0.94);
+@define-color eonlux_cyan #29C5FF;
+@define-color eonlux_blue #0066CC;
+@define-color eonlux_deep #084C7F;
+@define-color eonlux_text #E6F4FF;
+@define-color eonlux_subtext #8AB4D8;
+@define-color eonlux_border rgba(41, 197, 255, 0.28);
+
+/* --- Janelas e Cabeçalhos Gerais --- */
+window, dialog, messagedialog {
+    background-color: @eonlux_bg;
+    color: @eonlux_text;
+    font-family: "Inter", "Noto Sans", sans-serif;
+}
+
+headerbar {
+    background-color: @eonlux_header;
+    color: @eonlux_text;
+    border-bottom: 1px solid @eonlux_border;
+    box-shadow: none;
+}
+
+/* --- Barra Superior Estilo macOS (Painel 1) --- */
+.xfce4-panel#panel-1,
+.xfce4-panel#panel-1 widget,
+.xfce4-panel#panel-1 label {
+    background-color: rgba(2, 11, 24, 0.86);
+    color: @eonlux_text;
+    font-weight: 500;
+    font-size: 13px;
+}
+
+.xfce4-panel#panel-1 {
+    border-bottom: 1px solid @eonlux_border;
+}
+
+/* --- Área Inferior Dividida em 3 Ilhas (Painel 2) --- */
+.xfce4-panel#panel-2 {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+/* Ilha Esquerda (Menu EonLux Legacy) */
+.xfce4-panel#panel-2 #applicationsmenu-10 {
+    background-color: rgba(2, 11, 24, 0.92);
+    color: @eonlux_text;
+    border-top: 1px solid @eonlux_border;
+    border-right: 1px solid @eonlux_border;
+    border-radius: 0 12px 0 0;
+    padding: 4px 12px;
+}
+
+/* Dock Central (5 Aplicativos Básicos) */
+.xfce4-panel#panel-2 #launcher-12,
+.xfce4-panel#panel-2 #launcher-13,
+.xfce4-panel#panel-2 #launcher-14,
+.xfce4-panel#panel-2 #launcher-15,
+.xfce4-panel#panel-2 #launcher-16 {
+    background-color: rgba(2, 11, 24, 0.92);
+    border-top: 1px solid @eonlux_border;
+    padding: 4px 6px;
+}
+
+.xfce4-panel#panel-2 #launcher-12 {
+    border-left: 1px solid @eonlux_border;
+    border-radius: 12px 0 0 0;
+    padding-left: 10px;
+}
+
+.xfce4-panel#panel-2 #launcher-16 {
+    border-right: 1px solid @eonlux_border;
+    border-radius: 0 12px 0 0;
+    padding-right: 10px;
+}
+
+/* Ilha Direita (Relógio/Data + Launchpad) */
+.xfce4-panel#panel-2 #clock-18,
+.xfce4-panel#panel-2 #launcher-19 {
+    background-color: rgba(2, 11, 24, 0.92);
+    color: @eonlux_text;
+    border-top: 1px solid @eonlux_border;
+    padding: 4px 8px;
+}
+
+.xfce4-panel#panel-2 #clock-18 {
+    border-left: 1px solid @eonlux_border;
+    border-radius: 12px 0 0 0;
+    padding-left: 12px;
+}
+
+.xfce4-panel#panel-2 button {
+    border-radius: 10px;
+    padding: 3px;
+    color: @eonlux_text;
+    transition: all 150ms ease;
+}
+
+.xfce4-panel#panel-2 button:hover {
+    background-color: rgba(41, 197, 255, 0.24);
+}
+
+/* --- Thunar Estilo Windows 11 --- */
+.thunar toolbar {
+    background-color: @eonlux_header;
+    border-bottom: 1px solid @eonlux_border;
+    padding: 6px 8px;
+}
+
+.thunar toolbar button {
+    border-radius: 8px;
+    padding: 5px 10px;
+    color: @eonlux_text;
+}
+
+.thunar toolbar button:hover {
+    background-color: rgba(0, 102, 204, 0.35);
+}
+
+.thunar .sidebar {
+    background-color: rgba(6, 24, 48, 0.82);
+    border-right: 1px solid @eonlux_border;
+    padding: 6px;
+}
+
+.thunar .sidebar row {
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin: 2px 4px;
+}
+
+.thunar .sidebar row:selected {
+    background-color: @eonlux_blue;
+    color: #FFFFFF;
+}
+
+.thunar notebook tab {
+    background-color: rgba(2, 11, 24, 0.70);
+    border-radius: 8px 8px 0 0;
+    padding: 6px 14px;
+    margin-right: 4px;
+    border: 1px solid transparent;
+}
+
+.thunar notebook tab:checked {
+    background-color: @eonlux_header;
+    border-color: @eonlux_border;
+    border-bottom-color: transparent;
+}
+
+/* --- Menus Pop-up e Contexto --- */
+menu, .menu, .context-menu {
+    background-color: rgba(6, 24, 48, 0.96);
+    color: @eonlux_text;
+    border: 1px solid @eonlux_border;
+    border-radius: 10px;
+    padding: 6px;
+}
+
+menuitem {
+    border-radius: 6px;
+    padding: 6px 12px;
+}
+
+menuitem:hover {
+    background-color: @eonlux_blue;
+    color: #FFFFFF;
+}
