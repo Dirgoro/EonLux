@@ -11,6 +11,13 @@
       <property name="size" type="uint" value="28"/>
       <property name="icon-size" type="uint" value="16"/>
       <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.007843"/>
+        <value type="double" value="0.043137"/>
+        <value type="double" value="0.094118"/>
+        <value type="double" value="0.860000"/>
+      </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="1"/>
         <value type="int" value="2"/>
@@ -21,9 +28,16 @@
       <property name="position" type="string" value="p=10;x=0;y=0"/>
       <property name="length" type="uint" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
-      <property name="size" type="uint" value="42"/>
+      <property name="size" type="uint" value="44"/>
       <property name="icon-size" type="uint" value="30"/>
       <property name="autohide-behavior" type="uint" value="1"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.007843"/>
+        <value type="double" value="0.043137"/>
+        <value type="double" value="0.094118"/>
+        <value type="double" value="0.000000"/>
+      </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="10"/>
         <value type="int" value="11"/>
@@ -39,7 +53,7 @@
     </property>
   </property>
   <property name="plugins" type="empty">
-    <!-- Barra superior estilo macOS (sem atalhos de apps) -->
+    <!-- Barra superior estilo macOS -->
     <property name="plugin-1" type="string" value="separator">
       <property name="expand" type="bool" value="true"/>
       <property name="style" type="uint" value="0"/>
@@ -53,7 +67,7 @@
     <!-- Ilha Esquerda: EonLux Legacy -->
     <property name="plugin-10" type="string" value="applicationsmenu">
       <property name="button-title" type="string" value="EonLux Legacy"/>
-      <property name="button-icon" type="string" value="/usr/share/pixmaps/eonlux-logo.png"/>
+      <property name="button-icon" type="string" value="eonlux-logo"/>
       <property name="show-button-title" type="bool" value="true"/>
       <property name="show-generic-names" type="bool" value="false"/>
     </property>
@@ -75,7 +89,7 @@
     </property>
     <property name="plugin-14" type="string" value="launcher">
       <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/ristretto.desktop"/>
+        <value type="string" value="/usr/share/applications/org.xfce.ristretto.desktop"/>
       </property>
     </property>
     <property name="plugin-15" type="string" value="launcher">
@@ -85,7 +99,7 @@
     </property>
     <property name="plugin-16" type="string" value="launcher">
       <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/mousepad.desktop"/>
+        <value type="string" value="/usr/share/applications/org.xfce.mousepad.desktop"/>
       </property>
     </property>
     <property name="plugin-17" type="string" value="separator">
