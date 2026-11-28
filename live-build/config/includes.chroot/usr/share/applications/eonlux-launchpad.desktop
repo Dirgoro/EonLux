@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Launchpad
+Comment=Abrir lançador de aplicativos do EonLux Legacy
+Exec=/usr/local/bin/eonlux-launchpad
+Icon=eonlux-launchpad
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
