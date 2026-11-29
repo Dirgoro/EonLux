@@ -16,7 +16,7 @@
         <value type="double" value="0.007843"/>
         <value type="double" value="0.043137"/>
         <value type="double" value="0.094118"/>
-        <value type="double" value="0.860000"/>
+        <value type="double" value="0.900000"/>
       </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="1"/>
@@ -53,7 +53,7 @@
     </property>
   </property>
   <property name="plugins" type="empty">
-    <!-- Barra superior estilo macOS -->
+    <!-- Barra superior estilo macOS (separador transparente sem traço) -->
     <property name="plugin-1" type="string" value="separator">
       <property name="expand" type="bool" value="true"/>
       <property name="style" type="uint" value="0"/>
