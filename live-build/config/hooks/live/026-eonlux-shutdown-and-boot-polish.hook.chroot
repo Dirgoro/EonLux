@@ -1,25 +1,26 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando transição silenciosa de boot, Plymouth Shutdown e Launchpad..."
+echo "[EonLux Legacy] Configurando transição de boot, Plymouth Shutdown e Launchpad..."
 
-# 1. Reduz verbosidade do kernel no console para transição mais limpa
+# 1. Reduz verbosidade do kernel no console
 mkdir -p /etc/sysctl.d
 cat > /etc/sysctl.d/98-eonlux-quiet-console.conf <<'EOF'
 kernel.printk = 3 3 3 3
 EOF
 
-# 2. Configura serviço systemd para alternar para eonlux-shutdown ao desligar/reiniciar
+# 2. Serviço que aplica o tema eonlux-shutdown ao iniciar desligamento/reinício
 cat > /etc/systemd/system/eonlux-plymouth-shutdown.service <<'EOF'
 [Unit]
 Description=Ativa tema Plymouth EonLux Shutdown no desligamento
 DefaultDependencies=no
-Before=shutdown.target reboot.target halt.target
-Requires=plymouth-quit-wait.service
+Before=plymouth-quit.service shutdown.target reboot.target halt.target
+After=systemd-remount-fs.service
 
 [Service]
 Type=oneshot
-ExecStart=-/usr/bin/plymouth-set-default-theme eonlux-shutdown
+ExecStart=-/usr/sbin/plymouth-set-default-theme eonlux-shutdown
+ExecStart=-/usr/bin/plymouth change-mode --shutdown
 
 [Install]
 WantedBy=shutdown.target reboot.target halt.target
@@ -27,7 +28,7 @@ EOF
 
 systemctl enable eonlux-plymouth-shutdown.service 2>/dev/null || true
 
-# 3. Substitui placeholder da Launchpad por lançador visual em grade em Python 3 + GTK3
+# 3. Lançador visual em grade da Launchpad (Python 3 + GTK3)
 cat > /usr/local/bin/eonlux-launchpad <<'EOF'
 #!/usr/bin/env python3
 import gi
@@ -183,3 +184,6 @@ EOF
 chmod +x /usr/local/bin/eonlux-launchpad
 
 echo "[EonLux Legacy] Configuração concluída."
+```[cite: 1]
+
+Quando atualizar esse arquivo e rodar a próxima build, me conte como ficou a tela ao desligar!
