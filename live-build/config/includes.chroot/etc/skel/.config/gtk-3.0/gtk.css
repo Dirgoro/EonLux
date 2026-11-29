@@ -1,5 +1,5 @@
 /* ==========================================================================
-   EonLux Legacy - Tema Global GTK3, Barra Superior Transparente e 3 Ilhas
+   EonLux Legacy - Barra Superior 100% Transparente, 3 Ilhas e Thunar Win11
    ========================================================================== */
 
 @define-color eonlux_bg rgba(2, 11, 24, 0.90);
@@ -25,42 +25,53 @@ headerbar {
     box-shadow: none;
 }
 
-/* --- Barra Superior 100% Transparente (Painel 1) --- */
+/* --- Barra Superior 100% Transparente (Sem Fundo e Sem Divisão) --- */
 .xfce4-panel#panel-1,
+.xfce4-panel#panel-1 > *,
 .xfce4-panel#panel-1 widget,
 .xfce4-panel#panel-1 box,
 .xfce4-panel#panel-1 label,
-.xfce4-panel#panel-1 button {
+.xfce4-panel#panel-1 button,
+.xfce4-panel#panel-1 image {
+    background: none;
     background-color: transparent;
     background-image: none;
-    color: @eonlux_text;
     border: none;
+    border-width: 0;
+    border-color: transparent;
+    border-radius: 0;
     box-shadow: none;
-    text-shadow: 0 1px 3px rgba(2, 11, 24, 0.95);
+    outline-width: 0;
+}
+
+.xfce4-panel#panel-1 label,
+.xfce4-panel#panel-1 button {
+    color: #FFFFFF;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
     font-family: "Inter", "Noto Sans", sans-serif;
     font-weight: 600;
     font-size: 13px;
 }
 
 .xfce4-panel#panel-1 #clock-4 {
-    padding: 0 12px 0 8px;
+    padding: 0 12px 0 6px;
 }
 
 .xfce4-panel#panel-1 .separator {
-    background-color: transparent;
-    color: transparent;
     min-width: 0;
+    min-height: 0;
     padding: 0;
     margin: 0;
 }
 
 .xfce4-panel#panel-1 button:hover {
-    background-color: rgba(41, 197, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.12);
     border-radius: 6px;
 }
 
 /* --- Área Inferior Dividida em 3 Ilhas (Painel 2) --- */
 .xfce4-panel#panel-2 {
+    background: none;
     background-color: transparent;
     background-image: none;
     border: none;
