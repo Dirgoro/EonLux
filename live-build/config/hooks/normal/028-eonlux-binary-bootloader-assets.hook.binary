@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Copiando tema do bootloader para a imagem binaria (ISO)..."
+
+SRC_THEME="chroot/boot/grub/themes/eonlux"
+
+if [ -d "$SRC_THEME" ]; then
+    mkdir -p binary/boot/grub/themes/eonlux
+    cp -r "$SRC_THEME"/* binary/boot/grub/themes/eonlux/
+
+    if [ -f chroot/boot/grub/fonts/unicode.pf2 ]; then
+        mkdir -p binary/boot/grub/fonts
+        cp chroot/boot/grub/fonts/unicode.pf2 binary/boot/grub/fonts/unicode.pf2
+    fi
+
+    if [ -d binary/isolinux ] && [ -f "$SRC_THEME/background.png" ]; then
+        cp "$SRC_THEME/background.png" binary/isolinux/splash.png
+    fi
+fi
+
+echo "[EonLux Legacy] Ativos do bootloader gravados na ISO."
