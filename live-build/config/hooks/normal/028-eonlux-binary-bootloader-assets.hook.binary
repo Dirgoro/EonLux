@@ -1,9 +1,23 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Copiando tema do bootloader para a imagem binaria (ISO)..."
+echo "[EonLux Legacy] Aplicando tema e menu limpo no bootloader da ISO..."
 
 SRC_THEME="chroot/boot/grub/themes/eonlux"
+SRC_ISOLINUX="config/bootloaders/isolinux/menu.cfg"
+
+for dir in binary/isolinux binary/boot/isolinux; do
+    if [ -d "$dir" ]; then
+        if [ -f "$SRC_ISOLINUX" ]; then
+            cp "$SRC_ISOLINUX" "${dir}/menu.cfg"
+        fi
+        if [ -d "$SRC_THEME" ] && [ -f "${SRC_THEME}/background.png" ]; then
+            cp "${SRC_THEME}/background.png" "${dir}/splash.png"
+        fi
+        # Remove arquivos extras de menu live gerados automaticamente para evitar duplicatas
+        rm -f "${dir}/live.cfg" "${dir}/menu-live.cfg" "${dir}/stdmenu.cfg" 2>/dev/null || true
+    fi
+done
 
 if [ -d "$SRC_THEME" ]; then
     mkdir -p binary/boot/grub/themes/eonlux
@@ -13,10 +27,6 @@ if [ -d "$SRC_THEME" ]; then
         mkdir -p binary/boot/grub/fonts
         cp chroot/boot/grub/fonts/unicode.pf2 binary/boot/grub/fonts/unicode.pf2
     fi
-
-    if [ -d binary/isolinux ] && [ -f "$SRC_THEME/background.png" ]; then
-        cp "$SRC_THEME/background.png" binary/isolinux/splash.png
-    fi
 fi
 
-echo "[EonLux Legacy] Ativos do bootloader gravados na ISO."
+echo "[EonLux Legacy] Bootloader atualizado na ISO."
