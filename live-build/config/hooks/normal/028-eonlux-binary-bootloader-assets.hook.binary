@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Gravando bootloader ISOLINUX e GRUB sem moldura azul na ISO..."
+echo "[EonLux Legacy] Aplicando bootloader na imagem binaria ISO..."
 
 SRC_THEME="chroot/boot/grub/themes/eonlux"
 SRC_MENU="config/bootloaders/isolinux/menu.cfg"
@@ -33,4 +33,4 @@ if [ -d "$SRC_THEME" ]; then
     fi
 fi
 
-echo "[EonLux Legacy] Bootloader atualizado com sucesso."
+echo "[EonLux Legacy] Bootloader gravado com sucesso na ISO."
