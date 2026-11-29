@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=EonLux Shutdown
+Description=Tela de encerramento do EonLux Legacy com mensagem de despedida e progresso de 0% a 100%
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/eonlux-shutdown
+ScriptFile=/usr/share/plymouth/themes/eonlux-shutdown/eonlux-shutdown.script
