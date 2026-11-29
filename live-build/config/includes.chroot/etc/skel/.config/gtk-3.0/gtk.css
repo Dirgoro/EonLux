@@ -1,5 +1,5 @@
 /* ==========================================================================
-   EonLux Legacy - Tema Global GTK3, Painéis (3 Ilhas) e Thunar Estilo Win11
+   EonLux Legacy - Tema Global GTK3, Painel Superior, 3 Ilhas e Thunar Win11
    ========================================================================== */
 
 @define-color eonlux_bg rgba(2, 11, 24, 0.90);
@@ -26,22 +26,43 @@ headerbar {
 }
 
 /* --- Barra Superior Estilo macOS (Painel 1) --- */
-.xfce4-panel#panel-1,
+.xfce4-panel#panel-1 {
+    background-color: rgba(2, 11, 24, 0.90);
+    border-bottom: 1px solid rgba(41, 197, 255, 0.20);
+    box-shadow: none;
+}
+
 .xfce4-panel#panel-1 widget,
-.xfce4-panel#panel-1 label {
-    background-color: rgba(2, 11, 24, 0.86);
+.xfce4-panel#panel-1 box,
+.xfce4-panel#panel-1 label,
+.xfce4-panel#panel-1 button {
+    background-color: transparent;
+    background-image: none;
     color: @eonlux_text;
+    border: none;
+    box-shadow: none;
+    font-family: "Inter", "Noto Sans", sans-serif;
     font-weight: 500;
     font-size: 13px;
 }
 
-.xfce4-panel#panel-1 {
-    border-bottom: 1px solid @eonlux_border;
+.xfce4-panel#panel-1 .separator {
+    background-color: transparent;
+    color: transparent;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.xfce4-panel#panel-1 button:hover {
+    background-color: rgba(41, 197, 255, 0.18);
+    border-radius: 6px;
 }
 
 /* --- Área Inferior Dividida em 3 Ilhas (Painel 2) --- */
 .xfce4-panel#panel-2 {
     background-color: transparent;
+    background-image: none;
     border: none;
     box-shadow: none;
 }
