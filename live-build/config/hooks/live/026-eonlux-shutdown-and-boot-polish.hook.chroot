@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Finalizando configuracao de boot silencioso, Plymouth Shutdown e Launchpad..."
+echo "[EonLux Legacy] Configurando menus superiores PT-BR, boot silencioso, Plymouth Shutdown e Launchpad..."
 
 # 1. Silencia mensagens de kernel no console e desativa cursor piscante no TTY
 mkdir -p /etc/sysctl.d
@@ -26,7 +26,7 @@ ExecStart=
 ExecStart=/bin/true
 EOF
 
-# 3. Script que inicia o Plymouth em modo shutdown com o tema eonlux-shutdown e avanca 0% -> 100%
+# 3. Servico que inicia o Plymouth em modo shutdown com o tema eonlux-shutdown (0% a 100%)
 cat <<'EOF' > /usr/local/bin/eonlux-run-shutdown-splash
 #!/bin/bash
 set +e
@@ -80,7 +80,54 @@ ALL ALL=(ALL) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth deactivate
 EOF
 chmod 0440 /etc/sudoers.d/eonlux-plymouth
 
-# 5. Lancador visual em grade da Launchpad (Python 3 + GTK3)
+# 5. Atalhos de menu da barra superior esquerda em PT-BR
+mkdir -p /usr/share/applications
+
+cat <<'EOF' > /usr/share/applications/eonlux-menu-arquivo.desktop
+[Desktop Entry]
+Type=Application
+Name=Arquivo
+Exec=thunar
+Icon=system-file-manager
+Terminal=false
+Categories=System;
+NoDisplay=true
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-menu-sistema.desktop
+[Desktop Entry]
+Type=Application
+Name=Sistema
+Exec=xfce4-settings-manager
+Icon=preferences-system
+Terminal=false
+Categories=Settings;
+NoDisplay=true
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-menu-janelas.desktop
+[Desktop Entry]
+Type=Application
+Name=Janelas
+Exec=xfwm4-settings
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;
+NoDisplay=true
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-menu-ajuda.desktop
+[Desktop Entry]
+Type=Application
+Name=Ajuda
+Exec=eonlux-launchpad
+Icon=help-browser
+Terminal=false
+Categories=Utility;
+NoDisplay=true
+EOF
+
+# 6. Launchpad em Python 3 + GTK3: fundo translucido completo com a cor do sistema e icones sem caixas
 cat <<'EOF' > /usr/local/bin/eonlux-launchpad
 #!/usr/bin/env python3
 import gi
@@ -89,12 +136,23 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, Gio
 
 
+CATEGORIES = [
+    ("Todos", None),
+    ("Utilitários", {"Utility", "Accessories"}),
+    ("Internet", {"Network", "WebBrowser"}),
+    ("Gráficos", {"Graphics"}),
+    ("Escritório", {"Office"}),
+    ("Sistema", {"System", "Settings"}),
+]
+
+
 class LaunchpadWindow(Gtk.Window):
     def __init__(self):
         super().__init__(title="EonLux Launchpad")
         self.set_decorated(False)
         self.fullscreen()
         self.set_app_paintable(True)
+        self.active_category = "Todos"
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
@@ -103,63 +161,134 @@ class LaunchpadWindow(Gtk.Window):
 
         css = Gtk.CssProvider()
         css.load_from_data(b"""
-            window {
-                background-color: rgba(2, 11, 24, 0.90);
+            window.launchpad-root {
+                background-color: rgba(2, 11, 24, 0.78);
                 font-family: "Inter", "Noto Sans", sans-serif;
             }
-            entry {
-                background-color: rgba(6, 24, 48, 0.95);
+            entry.search-box {
+                background-color: rgba(6, 24, 48, 0.70);
                 color: #E6F4FF;
-                border: 1px solid rgba(41, 197, 255, 0.45);
-                border-radius: 12px;
-                padding: 8px 14px;
-                font-size: 14px;
+                border: 1px solid rgba(230, 244, 255, 0.22);
+                border-radius: 10px;
+                padding: 7px 14px;
+                font-size: 13px;
+                box-shadow: none;
             }
-            button.app-tile {
-                background-color: rgba(6, 24, 48, 0.72);
-                border: 1px solid rgba(41, 197, 255, 0.18);
-                border-radius: 14px;
-                padding: 12px;
-                color: #E6F4FF;
-            }
-            button.app-tile:hover {
-                background-color: rgba(0, 102, 204, 0.40);
-                border-color: #29C5FF;
-            }
-            label.app-title {
-                color: #E6F4FF;
+            button.cat-btn {
+                background: none;
+                background-color: transparent;
+                border: none;
+                border-radius: 999px;
+                padding: 5px 14px;
+                color: rgba(230, 244, 255, 0.72);
                 font-size: 12px;
                 font-weight: 500;
+                box-shadow: none;
+            }
+            button.cat-btn:hover {
+                background-color: rgba(255, 255, 255, 0.10);
+                color: #FFFFFF;
+            }
+            button.cat-active {
+                background-color: rgba(255, 255, 255, 0.18);
+                color: #FFFFFF;
+                font-weight: 600;
+            }
+            flowbox, flowboxchild {
+                background: none;
+                background-color: transparent;
+                border: none;
+                padding: 0;
+                margin: 0;
+            }
+            button.app-clean {
+                background: none;
+                background-color: transparent;
+                background-image: none;
+                border: none;
+                border-radius: 12px;
+                padding: 8px 6px;
+                box-shadow: none;
+            }
+            button.app-clean:hover {
+                background-color: rgba(255, 255, 255, 0.12);
+            }
+            label.app-caption {
+                color: #FFFFFF;
+                text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+                font-size: 12px;
+                font-weight: 500;
+            }
+            label.section-heading {
+                color: rgba(230, 244, 255, 0.85);
+                font-size: 13px;
+                font-weight: 600;
             }
         """)
         Gtk.StyleContext.add_provider_for_screen(
             screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
+        self.get_style_context().add_class("launchpad-root")
 
         self.connect("key-press-event", self.on_key_press)
         self.connect("button-press-event", self.on_bg_click)
 
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         outer.set_halign(Gtk.Align.CENTER)
-        outer.set_valign(Gtk.Align.CENTER)
+        outer.set_valign(Gtk.Align.START)
+        outer.set_margin_top(54)
+        outer.set_margin_start(48)
+        outer.set_margin_end(48)
         self.add(outer)
 
+        # Barra de busca superior
         self.search_entry = Gtk.SearchEntry()
-        self.search_entry.set_placeholder_text("Buscar aplicativos...")
-        self.search_entry.set_size_request(340, -1)
+        self.search_entry.get_style_context().add_class("search-box")
+        self.search_entry.set_placeholder_text("Buscar aplicativos")
+        self.search_entry.set_size_request(320, -1)
         self.search_entry.connect("search-changed", self.on_search_changed)
         outer.pack_start(self.search_entry, False, False, 0)
 
+        # Faixa de categorias em português sem caixas opacas
+        cat_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        cat_bar.set_halign(Gtk.Align.CENTER)
+        self.cat_buttons = {}
+        for label_pt, cats in CATEGORIES:
+            btn = Gtk.Button(label=label_pt)
+            ctx = btn.get_style_context()
+            ctx.add_class("cat-btn")
+            if label_pt == self.active_category:
+                ctx.add_class("cat-active")
+            btn.connect("clicked", self.on_category_clicked, label_pt, cats)
+            cat_bar.pack_start(btn, False, False, 0)
+            self.cat_buttons[label_pt] = btn
+        outer.pack_start(cat_bar, False, False, 0)
+
+        # Título de seção
+        self.section_label = Gtk.Label(label="Aplicativos")
+        self.section_label.set_halign(Gtk.Align.START)
+        self.section_label.get_style_context().add_class("section-heading")
+        outer.pack_start(self.section_label, False, False, 0)
+
+        # Grade limpa sem fundo nos itens e sem espaços sobrando
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_size_request(920, 460)
+        scroller.set_propagate_natural_height(True)
+
         self.flow = Gtk.FlowBox()
         self.flow.set_valign(Gtk.Align.START)
-        self.flow.set_max_children_per_line(6)
-        self.flow.set_column_spacing(18)
-        self.flow.set_row_spacing(18)
+        self.flow.set_max_children_per_line(8)
+        self.flow.set_min_children_per_line(4)
+        self.flow.set_column_spacing(10)
+        self.flow.set_row_spacing(12)
+        self.flow.set_homogeneous(True)
         self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
-        outer.pack_start(self.flow, True, True, 0)
+        scroller.add(self.flow)
+        outer.pack_start(scroller, True, True, 0)
 
         self.apps = self.load_apps()
-        self.populate("")
+        self.populate("", None)
         self.show_all()
 
     def load_apps(self):
@@ -172,21 +301,37 @@ class LaunchpadWindow(Gtk.Window):
             if not name or name in seen:
                 continue
             seen.add(name)
-            items.append((name, app_info))
+            cats_str = app_info.get_categories() or ""
+            cats_set = {c.strip() for c in cats_str.split(";") if c.strip()}
+            items.append((name, app_info, cats_set))
         items.sort(key=lambda x: x[0].lower())
         return items
 
-    def populate(self, query):
+    def on_category_clicked(self, _btn, label_pt, cats):
+        self.active_category = label_pt
+        for k, b in self.cat_buttons.items():
+            b_ctx = b.get_style_context()
+            if k == label_pt:
+                b_ctx.add_class("cat-active")
+            else:
+                b_ctx.remove_class("cat-active")
+        self.section_label.set_text(label_pt if label_pt != "Todos" else "Aplicativos")
+        self.populate(self.search_entry.get_text(), cats)
+
+    def populate(self, query, allowed_cats):
         for child in self.flow.get_children():
             self.flow.remove(child)
         q = query.strip().lower()
-        for name, app_info in self.apps:
+        for name, app_info, cats_set in self.apps:
+            if allowed_cats and not (cats_set & allowed_cats):
+                continue
             if q and q not in name.lower():
                 continue
+
             btn = Gtk.Button()
-            btn.get_style_context().add_class("app-tile")
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            box.set_size_request(110, 96)
+            btn.get_style_context().add_class("app-clean")
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            box.set_size_request(96, 86)
 
             icon = app_info.get_icon()
             if icon:
@@ -196,9 +341,9 @@ class LaunchpadWindow(Gtk.Window):
 
             lbl = Gtk.Label(label=name)
             lbl.set_line_wrap(True)
-            lbl.set_max_width_chars(14)
+            lbl.set_max_width_chars(13)
             lbl.set_justify(Gtk.Justification.CENTER)
-            lbl.get_style_context().add_class("app-title")
+            lbl.get_style_context().add_class("app-caption")
 
             box.pack_start(img, False, False, 0)
             box.pack_start(lbl, False, False, 0)
@@ -208,7 +353,8 @@ class LaunchpadWindow(Gtk.Window):
         self.flow.show_all()
 
     def on_search_changed(self, entry):
-        self.populate(entry.get_text())
+        cats = dict(CATEGORIES).get(self.active_category)
+        self.populate(entry.get_text(), cats)
 
     def on_launch(self, _btn, app_info):
         try:
