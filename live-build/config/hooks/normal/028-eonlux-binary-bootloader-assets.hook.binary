@@ -1,20 +1,59 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando tema e menu limpo no bootloader da ISO..."
+echo "[EonLux Legacy] Gravando bootloader ISOLINUX e GRUB sem moldura azul na ISO..."
 
 SRC_THEME="chroot/boot/grub/themes/eonlux"
-SRC_ISOLINUX="config/bootloaders/isolinux/menu.cfg"
+SRC_MENU="config/bootloaders/isolinux/menu.cfg"
+SRC_ISO_CFG="config/bootloaders/isolinux/isolinux.cfg"
+
+# Gera splash.png 1024x768 com fundo #020B18 e logotipo orbital no topo central para o ISOLINUX
+python3 - <<'PY'
+import struct, zlib, math, os
+
+w, h = 1024, 768
+cx, cy = w * 0.5, 145.0
+raw = bytearray()
+
+for y in range(h):
+    raw.append(0)
+    for x in range(w):
+        r, g, b = 2, 11, 24
+        dx = x - cx
+        dy = y - cy
+        dist = math.hypot(dx, dy)
+
+        if dist <= 46.0:
+            r, g, b = 6, 24, 48
+        if 43.0 <= dist <= 46.5:
+            r, g, b = 41, 197, 255
+
+        arc1 = abs((dy + 5.0) - (-0.016 * (dx * dx) + 12.0))
+        if dist < 39.0 and arc1 <= 2.5:
+            r, g, b = 41, 197, 255
+
+        arc2 = abs((dy - 9.0) - (-0.012 * (dx * dx) + 9.0))
+        if dist < 36.0 and arc2 <= 2.0:
+            r, g, b = 0, 102, 204
+
+        raw.extend((r, g, b))
+
+def chunk(tag, data):
+    return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+
+ihdr = struct.pack("!IIBBBBB", w, h, 8, 2, 0, 0, 0)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
+
+os.makedirs("/tmp/eonlux-iso-assets", exist_ok=True)
+with open("/tmp/eonlux-iso-assets/splash.png", "wb") as f:
+    f.write(png)
+PY
 
 for dir in binary/isolinux binary/boot/isolinux; do
     if [ -d "$dir" ]; then
-        if [ -f "$SRC_ISOLINUX" ]; then
-            cp "$SRC_ISOLINUX" "${dir}/menu.cfg"
-        fi
-        if [ -d "$SRC_THEME" ] && [ -f "${SRC_THEME}/background.png" ]; then
-            cp "${SRC_THEME}/background.png" "${dir}/splash.png"
-        fi
-        # Remove arquivos extras de menu live gerados automaticamente para evitar duplicatas
+        [ -f "$SRC_MENU" ] && cp "$SRC_MENU" "${dir}/menu.cfg"
+        [ -f "$SRC_ISO_CFG" ] && cp "$SRC_ISO_CFG" "${dir}/isolinux.cfg"
+        [ -f /tmp/eonlux-iso-assets/splash.png ] && cp /tmp/eonlux-iso-assets/splash.png "${dir}/splash.png"
         rm -f "${dir}/live.cfg" "${dir}/menu-live.cfg" "${dir}/stdmenu.cfg" 2>/dev/null || true
     fi
 done
@@ -29,4 +68,5 @@ if [ -d "$SRC_THEME" ]; then
     fi
 fi
 
-echo "[EonLux Legacy] Bootloader atualizado na ISO."
+rm -rf /tmp/eonlux-iso-assets
+echo "[EonLux Legacy] Bootloader atualizado com sucesso."
