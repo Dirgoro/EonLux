@@ -1,5 +1,5 @@
 /* ==========================================================================
-   EonLux Legacy - Tema Global GTK3, Painel Superior, 3 Ilhas e Thunar Win11
+   EonLux Legacy - Tema Global GTK3, Barra Superior Transparente e 3 Ilhas
    ========================================================================== */
 
 @define-color eonlux_bg rgba(2, 11, 24, 0.90);
@@ -25,13 +25,8 @@ headerbar {
     box-shadow: none;
 }
 
-/* --- Barra Superior Estilo macOS (Painel 1) --- */
-.xfce4-panel#panel-1 {
-    background-color: rgba(2, 11, 24, 0.90);
-    border-bottom: 1px solid rgba(41, 197, 255, 0.20);
-    box-shadow: none;
-}
-
+/* --- Barra Superior 100% Transparente (Painel 1) --- */
+.xfce4-panel#panel-1,
 .xfce4-panel#panel-1 widget,
 .xfce4-panel#panel-1 box,
 .xfce4-panel#panel-1 label,
@@ -41,9 +36,14 @@ headerbar {
     color: @eonlux_text;
     border: none;
     box-shadow: none;
+    text-shadow: 0 1px 3px rgba(2, 11, 24, 0.95);
     font-family: "Inter", "Noto Sans", sans-serif;
-    font-weight: 500;
+    font-weight: 600;
     font-size: 13px;
+}
+
+.xfce4-panel#panel-1 #clock-4 {
+    padding: 0 12px 0 8px;
 }
 
 .xfce4-panel#panel-1 .separator {
@@ -100,19 +100,14 @@ headerbar {
     padding-right: 10px;
 }
 
-/* Ilha Direita (Relógio/Data + Launchpad) */
-.xfce4-panel#panel-2 #clock-18,
+/* Ilha Direita (Apenas Launchpad) */
 .xfce4-panel#panel-2 #launcher-19 {
     background-color: rgba(2, 11, 24, 0.92);
     color: @eonlux_text;
     border-top: 1px solid @eonlux_border;
-    padding: 4px 8px;
-}
-
-.xfce4-panel#panel-2 #clock-18 {
     border-left: 1px solid @eonlux_border;
     border-radius: 12px 0 0 0;
-    padding-left: 12px;
+    padding: 4px 10px;
 }
 
 .xfce4-panel#panel-2 button {
