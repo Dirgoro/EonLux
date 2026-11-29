@@ -1,0 +1,99 @@
+# Tela de inicialização EonLux Legacy (Plymouth Script)
+# Paleta: fundo #020B18, destaque #29C5FF e #0066CC, texto #E6F4FF
+
+Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
+Window.SetBackgroundBottomColor(0.008, 0.043, 0.094);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+center_x = screen_w / 2;
+center_y = screen_h / 2;
+
+# Se existir imagem de fundo personalizada, centraliza/ajusta sem quebrar se ausente
+bg_img = Image("fundo-loading.png");
+if (bg_img) {
+    bg_scaled = bg_img.Scale(screen_w, screen_h);
+    bg_sprite = Sprite(bg_scaled);
+    bg_sprite.SetPosition(0, 0, -10);
+}
+
+# Título principal
+title_img = Image.Text("EonLux Legacy", 0.90, 0.96, 1.0, 1.0, "Inter Bold 22");
+title_sprite = Sprite(title_img);
+title_sprite.SetPosition(center_x - title_img.GetWidth() / 2, center_y - 48, 10);
+
+# Criação de 11 pontos circulares (16x16px cada)
+NUM_DOTS = 11;
+DOT_SPACING = 22;
+total_dots_w = (NUM_DOTS - 1) * DOT_SPACING;
+start_x = center_x - (total_dots_w / 2);
+dots_y = center_y + 4;
+
+dot_active_img = Image("dot-active.png");
+dot_idle_img = Image("dot-idle.png");
+
+# Fallback vetorial simples via imagem gerada se PNGs de pontos não existirem
+if (!dot_active_img) {
+    dot_active_img = Image.Text("●", 0.16, 0.77, 1.0, 1.0, "Inter 14");
+}
+if (!dot_idle_img) {
+    dot_idle_img = Image.Text("•", 0.03, 0.30, 0.50, 0.85, "Inter 14");
+}
+
+dots = [];
+for (i = 0; i < NUM_DOTS; i++) {
+    dots[i] = Sprite(dot_idle_img);
+    dots[i].SetPosition(start_x + (i * DOT_SPACING) - (dots[i].GetWidth() / 2), dots_y, 12);
+}
+
+# Mensagem de status dinâmica
+status_sprite = Sprite();
+status_sprite.SetPosition(center_x, center_y + 42, 15);
+last_msg = "";
+
+fun atualizar_mensagem(msg) {
+    if (msg != last_msg) {
+        last_msg = msg;
+        img = Image.Text(msg, 0.54, 0.71, 0.85, 1.0, "Inter 11");
+        status_sprite.SetImage(img);
+        status_sprite.SetPosition(center_x - img.GetWidth() / 2, center_y + 42, 15);
+    }
+}
+
+tick = 0;
+fun refresh_callback() {
+    tick++;
+    active_idx = Math.Int(tick / 6) % NUM_DOTS;
+
+    for (i = 0; i < NUM_DOTS; i++) {
+        if (i == active_idx) {
+            dots[i].SetImage(dot_active_img);
+        } else {
+            dots[i].SetImage(dot_idle_img);
+        }
+    }
+
+    if (tick < 60) {
+        atualizar_mensagem("Preparando núcleo e memória...");
+    } else if (tick < 140) {
+        atualizar_mensagem("Carregando serviços essenciais...");
+    } else {
+        atualizar_mensagem("Iniciando ambiente EonLux Legacy...");
+    }
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun boot_progress_callback(duration, progress) {
+    idx = Math.Int(progress * NUM_DOTS);
+    if (idx >= NUM_DOTS) idx = NUM_DOTS - 1;
+    if (progress < 0.35) {
+        atualizar_mensagem("Preparando núcleo e memória...");
+    } else if (progress < 0.75) {
+        atualizar_mensagem("Carregando serviços essenciais...");
+    } else {
+        atualizar_mensagem("Iniciando ambiente EonLux Legacy...");
+    }
+}
+
+Plymouth.SetBootProgressFunction(boot_progress_callback);
