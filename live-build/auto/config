@@ -20,5 +20,5 @@ lb config noauto \
   --security true \
   --updates true \
   --backports false \
-  --bootappend-live "boot=live components locales=pt_BR.UTF-8 keyboard-layouts=br keyboard-model=abnt2 quiet splash plymouth.enable=1" \
+  --bootappend-live "boot=live components locales=pt_BR.UTF-8 keyboard-layouts=br keyboard-model=abnt2 quiet splash loglevel=0 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0 plymouth.enable=1 plymouth.ignore-serial-consoles" \
   "${@}"
