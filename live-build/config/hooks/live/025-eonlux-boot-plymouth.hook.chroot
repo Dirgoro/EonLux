@@ -1,10 +1,45 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Configurando tema Plymouth de inicialização..."
+echo "[EonLux Legacy] Gerando sprites PNG dos 11 pontos e configurando Plymouth..."
 
 THEME_DIR="/usr/share/plymouth/themes/eonlux-loading"
 mkdir -p "$THEME_DIR"
+
+# Gera PNGs RGBA 16x16 reais (sem depender de bibliotecas externas)
+python3 - <<'PY'
+import struct, zlib, math, os
+
+theme_dir = "/usr/share/plymouth/themes/eonlux-loading"
+
+def make_circle_png(path, r, g, b, radius=6.2):
+    w = h = 16
+    cx = cy = 7.5
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)  # filter type 0
+        for x in range(w):
+            dist = math.hypot(x - cx, y - cy)
+            if dist <= radius - 0.6:
+                alpha = 255
+            elif dist <= radius + 0.6:
+                alpha = int(255 * max(0.0, min(1.0, (radius + 0.6 - dist) / 1.2)))
+            else:
+                alpha = 0
+            raw.extend((r, g, b, alpha))
+
+    def chunk(tag, data):
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+
+    ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+    with open(path, "wb") as f:
+        f.write(png)
+
+make_circle_png(os.path.join(theme_dir, "dot-active.png"), 41, 197, 255, 6.5)   # #29C5FF
+make_circle_png(os.path.join(theme_dir, "dot-trail.png"), 0, 102, 204, 6.0)    # #0066CC
+make_circle_png(os.path.join(theme_dir, "dot-idle.png"), 8, 76, 127, 5.2)      # #084C7F
+PY
 
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
     plymouth-set-default-theme -R eonlux-loading || plymouth-set-default-theme eonlux-loading || true
@@ -14,4 +49,4 @@ if command -v update-initramfs >/dev/null 2>&1; then
     update-initramfs -u || true
 fi
 
-echo "[EonLux Legacy] Configuração do Plymouth concluída."
+echo "[EonLux Legacy] Plymouth com 11 pontos configurado com sucesso."
