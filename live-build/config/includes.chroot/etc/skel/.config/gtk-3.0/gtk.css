@@ -1,5 +1,5 @@
 /* ==========================================================================
-   EonLux Legacy - Barra Superior Sem Cor (Apenas Texto/Ícones), 3 Ilhas e Thunar
+   EonLux Legacy - Barra Superior Sem Fundo e Sem Linha Divisória, 3 Ilhas
    ========================================================================== */
 
 @define-color eonlux_bg rgba(2, 11, 24, 0.90);
@@ -25,8 +25,10 @@ headerbar {
     box-shadow: none;
 }
 
-/* --- Barra Superior 100% Sem Cor (Apenas Texto e Ícones Sobre o Wallpaper) --- */
+/* --- Barra Superior Sem Cor e Sem Linha Inferior --- */
 window.xfce4-panel,
+#XfcePanelWindow,
+.xfce4-panel,
 .xfce4-panel#panel-1,
 .xfce4-panel#panel-1 *,
 .xfce4-panel#panel-1 widget,
@@ -38,13 +40,20 @@ window.xfce4-panel,
     background: none;
     background-color: transparent;
     background-image: none;
-    border: none;
+    border: 0px none transparent;
+    border-top: 0px none transparent;
+    border-bottom: 0px none transparent;
+    border-left: 0px none transparent;
+    border-right: 0px none transparent;
+    border-radius: 0;
     box-shadow: none;
+    outline: none;
+    -gtk-icon-shadow: none;
 }
 
 .xfce4-panel#panel-1 label {
     color: #FFFFFF;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.90);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
     font-family: "Inter", "Noto Sans", sans-serif;
     font-weight: 600;
     font-size: 13px;
