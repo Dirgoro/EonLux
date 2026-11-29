@@ -9,7 +9,6 @@ ICON_32_DIR="/usr/share/icons/hicolor/32x32/apps"
 BG_DIR="/usr/share/backgrounds/eonlux"
 mkdir -p "$XFWM_DIR" "$ICON_SVG_DIR" "$ICON_32_DIR" "$BG_DIR" "/usr/share/pixmaps"
 
-# Botões circulares XFWM4: Fechar (#29C5FF), Maximizar (#0066CC), Minimizar (#084C7F)
 gerar_botao() {
     local nome="$1"
     local cor="$2"
@@ -53,7 +52,6 @@ for n in 2 3 4 5; do
     cp "${XFWM_DIR}/title-1-inactive.svg" "${XFWM_DIR}/title-${n}-inactive.svg"
 done
 
-# Gera PNG 32x32 real para eonlux-launchpad
 python3 - <<'PY'
 import struct, zlib, math
 
@@ -95,7 +93,6 @@ with open("/usr/share/icons/hicolor/32x32/apps/eonlux-launchpad.png", "wb") as f
     f.write(png)
 PY
 
-# Registra eonlux-logo no tema hicolor
 if [ -f /usr/share/pixmaps/eonlux-logo.png ]; then
     mkdir -p /usr/share/icons/hicolor/48x48/apps
     cp /usr/share/pixmaps/eonlux-logo.png /usr/share/icons/hicolor/48x48/apps/eonlux-logo.png
@@ -109,7 +106,6 @@ else
 EOF
 fi
 
-# Fallback PNG do wallpaper caso eonlux-wallpaper-1.jpg não tenha sido enviado
 if [ ! -f "${BG_DIR}/eonlux-wallpaper-1.jpg" ]; then
     python3 - <<'PY'
 import struct, zlib, math
@@ -138,7 +134,6 @@ with open("/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png", "wb") as f:
 PY
 fi
 
-# Oculta atalhos indesejados no menu (cliente de e-mail e Sobre o Xfce)
 for app_file in /usr/share/applications/exo-mail-reader.desktop \
                 /usr/share/applications/xfce4-mail-reader.desktop \
                 /usr/share/applications/xfce4-about.desktop; do
@@ -151,13 +146,20 @@ for app_file in /usr/share/applications/exo-mail-reader.desktop \
     fi
 done
 
-# Script executado no login do usuário para aplicar wallpaper, ocultar ícones e recarregar o painel
-cat > /usr/local/bin/eonlux-apply-desktop <<'EOF'
+# Sincroniza carregamento do desktop antes de liberar o Plymouth (zero tela preta)
+cat <<'EOF' > /usr/local/bin/eonlux-apply-desktop
 #!/bin/bash
-sleep 2
 
 WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
 [ ! -f "$WALLPAPER" ] && WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png"
+
+# Aguarda compositor, desktop e painel estarem ativos (limite maximo 8s)
+for _ in $(seq 1 32); do
+    if pgrep -x xfwm4 >/dev/null && pgrep -x xfdesktop >/dev/null && pgrep -x xfce4-panel >/dev/null; then
+        break
+    fi
+    sleep 0.25
+done
 
 xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || true
 xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-home -n -t bool -s false 2>/dev/null || true
@@ -174,12 +176,14 @@ for prop in $(xfconf-query -c xfce4-desktop -l | grep "last-image" || true); do
     xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null || true
 done
 
-xfce4-panel --refresh 2>/dev/null || true
+# Aguarda renderizacao do wallpaper e paineis antes de encerrar o Plymouth
+sleep 1.2
+sudo /usr/bin/plymouth quit 2>/dev/null || true
 EOF
 chmod +x /usr/local/bin/eonlux-apply-desktop
 
 mkdir -p /etc/xdg/autostart
-cat > /etc/xdg/autostart/eonlux-apply-desktop.desktop <<'EOF'
+cat <<'EOF' > /etc/xdg/autostart/eonlux-apply-desktop.desktop
 [Desktop Entry]
 Type=Application
 Name=EonLux Desktop Setup
