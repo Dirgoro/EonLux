@@ -1,5 +1,5 @@
 /* ==========================================================================
-   EonLux Legacy - Barra Superior 100% Transparente, 3 Ilhas e Thunar Win11
+   EonLux Legacy - Barra Superior Sem Fundo (Apenas Texto/Ícones), 3 Ilhas e Thunar
    ========================================================================== */
 
 @define-color eonlux_bg rgba(2, 11, 24, 0.90);
@@ -25,29 +25,31 @@ headerbar {
     box-shadow: none;
 }
 
-/* --- Barra Superior 100% Transparente (Sem Fundo e Sem Divisão) --- */
+/* --- Barra Superior Sem Cor de Fundo (Somente Texto e Ícones) --- */
 .xfce4-panel#panel-1,
 .xfce4-panel#panel-1 > *,
+.xfce4-panel#panel-1 > * > *,
 .xfce4-panel#panel-1 widget,
 .xfce4-panel#panel-1 box,
-.xfce4-panel#panel-1 label,
 .xfce4-panel#panel-1 button,
+.xfce4-panel#panel-1 togglebutton,
 .xfce4-panel#panel-1 image {
     background: none;
-    background-color: transparent;
+    background-color: rgba(0, 0, 0, 0);
     background-image: none;
     border: none;
     border-width: 0;
-    border-color: transparent;
     border-radius: 0;
     box-shadow: none;
-    outline-width: 0;
+    outline: none;
 }
 
-.xfce4-panel#panel-1 label,
-.xfce4-panel#panel-1 button {
+.xfce4-panel#panel-1 label {
+    background: none;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
     color: #FFFFFF;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.90);
     font-family: "Inter", "Noto Sans", sans-serif;
     font-weight: 600;
     font-size: 13px;
@@ -64,15 +66,16 @@ headerbar {
     margin: 0;
 }
 
-.xfce4-panel#panel-1 button:hover {
-    background-color: rgba(255, 255, 255, 0.12);
+.xfce4-panel#panel-1 button:hover,
+.xfce4-panel#panel-1 togglebutton:hover {
+    background-color: rgba(255, 255, 255, 0.10);
     border-radius: 6px;
 }
 
 /* --- Área Inferior Dividida em 3 Ilhas (Painel 2) --- */
 .xfce4-panel#panel-2 {
     background: none;
-    background-color: transparent;
+    background-color: rgba(0, 0, 0, 0);
     background-image: none;
     border: none;
     box-shadow: none;
