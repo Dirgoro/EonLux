@@ -1,24 +1,45 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Configurando transicao de boot, Plymouth Shutdown e Launchpad..."
+echo "[EonLux Legacy] Configurando boot sem tela preta, Plymouth Shutdown e Launchpad..."
 
+# 1. Silencia mensagens de kernel no console e desativa cursor piscante no TTY
 mkdir -p /etc/sysctl.d
 cat <<'EOF' > /etc/sysctl.d/98-eonlux-quiet-console.conf
-kernel.printk = 3 3 3 3
+kernel.printk = 0 0 0 0
 EOF
 
+# Mascara getty@tty1 para evitar piscar prompt de login em texto durante a transição grafica
+systemctl mask getty@tty1.service 2>/dev/null || true
+
+# 2. Override do plymouth-quit para segurar a tela do Plymouth ate o desktop XFCE estar pronto
+mkdir -p /etc/systemd/system/plymouth-quit.service.d
+cat <<'EOF' > /etc/systemd/system/plymouth-quit.service.d/eonlux-hold.conf
+[Service]
+ExecStart=
+ExecStart=/bin/true
+EOF
+
+mkdir -p /etc/systemd/system/plymouth-quit-wait.service.d
+cat <<'EOF' > /etc/systemd/system/plymouth-quit-wait.service.d/eonlux-hold.conf
+[Service]
+ExecStart=
+ExecStart=/bin/true
+EOF
+
+# 3. Servico de desligamento que ativa o tema eonlux-shutdown (0% a 100%)
 cat <<'EOF' > /etc/systemd/system/eonlux-plymouth-shutdown.service
 [Unit]
 Description=Ativa tema Plymouth EonLux Shutdown no desligamento
 DefaultDependencies=no
-Before=plymouth-quit.service shutdown.target reboot.target halt.target
+Before=plymouth-halt.service plymouth-poweroff.service plymouth-reboot.service shutdown.target reboot.target halt.target
 After=systemd-remount-fs.service
 
 [Service]
 Type=oneshot
 ExecStart=-/usr/sbin/plymouth-set-default-theme eonlux-shutdown
 ExecStart=-/usr/bin/plymouth change-mode --shutdown
+ExecStart=-/usr/bin/plymouth show-splash
 
 [Install]
 WantedBy=shutdown.target reboot.target halt.target
@@ -26,6 +47,15 @@ EOF
 
 systemctl enable eonlux-plymouth-shutdown.service 2>/dev/null || true
 
+# 4. Permite ao usuario encerrar o splash do Plymouth sem senha assim que o XFCE estiver pronto
+mkdir -p /etc/sudoers.d
+cat <<'EOF' > /etc/sudoers.d/eonlux-plymouth
+%sudo ALL=(ALL) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth deactivate
+ALL ALL=(ALL) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth deactivate
+EOF
+chmod 0440 /etc/sudoers.d/eonlux-plymouth
+
+# 5. Lancador visual em grade da Launchpad (Python 3 + GTK3)
 cat <<'EOF' > /usr/local/bin/eonlux-launchpad
 #!/usr/bin/env python3
 import gi
@@ -181,4 +211,4 @@ EOF
 
 chmod +x /usr/local/bin/eonlux-launchpad
 
-echo "[EonLux Legacy] Configuracao concluida."
+echo "[EonLux Legacy] Boot sem tela preta e Plymouth Shutdown configurados."
