@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Configurando tema Plymouth de inicialização..."
+
+THEME_DIR="/usr/share/plymouth/themes/eonlux-loading"
+mkdir -p "$THEME_DIR"
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme -R eonlux-loading || plymouth-set-default-theme eonlux-loading || true
+fi
+
+if command -v update-initramfs >/dev/null 2>&1; then
+    update-initramfs -u || true
+fi
+
+echo "[EonLux Legacy] Configuração do Plymouth concluída."
