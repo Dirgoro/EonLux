@@ -4,11 +4,12 @@ set -euo pipefail
 echo "[EonLux Legacy] Gerando ativos visuais e aplicando identidade visual..."
 
 XFWM_DIR="/usr/share/themes/EonLux-Dark/xfwm4"
-ICON_DIR="/usr/share/icons/hicolor/scalable/apps"
+ICON_SVG_DIR="/usr/share/icons/hicolor/scalable/apps"
+ICON_32_DIR="/usr/share/icons/hicolor/32x32/apps"
 BG_DIR="/usr/share/backgrounds/eonlux"
-mkdir -p "$XFWM_DIR" "$ICON_DIR" "$BG_DIR" "/usr/share/pixmaps"
+mkdir -p "$XFWM_DIR" "$ICON_SVG_DIR" "$ICON_32_DIR" "$BG_DIR" "/usr/share/pixmaps"
 
-# Função auxiliar para gerar botões circulares de 16x16px
+# Botões circulares XFWM4: Fechar (#29C5FF), Maximizar (#0066CC), Minimizar (#084C7F)
 gerar_botao() {
     local nome="$1"
     local cor="$2"
@@ -19,7 +20,6 @@ gerar_botao() {
 EOF
 }
 
-# Botão Fechar (#29C5FF), Maximizar (#0066CC), Minimizar (#084C7F)
 for estado in active prelight pressed inactive; do
     if [ "$estado" = "inactive" ]; then
         gerar_botao "close-${estado}" "#1A334D"
@@ -53,29 +53,54 @@ for n in 2 3 4 5; do
     cp "${XFWM_DIR}/title-1-inactive.svg" "${XFWM_DIR}/title-${n}-inactive.svg"
 done
 
-# Ícone SVG da Launchpad (30x30px)
-cat > "${ICON_DIR}/eonlux-launchpad.svg" <<'EOF'
-<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">
-  <circle cx="15" cy="15" r="14" fill="#020B18" stroke="#29C5FF" stroke-width="1.2" stroke-opacity="0.65"/>
-  <ellipse cx="15" cy="15" rx="11.5" ry="5.5" transform="rotate(-28 15 15)" fill="none" stroke="#29C5FF" stroke-width="0.9" stroke-opacity="0.45"/>
-  <circle cx="9.5" cy="9.5" r="2" fill="#29C5FF"/>
-  <circle cx="15" cy="9.5" r="2" fill="#0066CC"/>
-  <circle cx="20.5" cy="9.5" r="2" fill="#084C7F"/>
-  <circle cx="9.5" cy="15" r="2" fill="#0066CC"/>
-  <circle cx="15" cy="15" r="2.2" fill="#E6F4FF"/>
-  <circle cx="20.5" cy="15" r="2" fill="#29C5FF"/>
-  <circle cx="9.5" cy="20.5" r="2" fill="#084C7F"/>
-  <circle cx="15" cy="20.5" r="2" fill="#29C5FF"/>
-  <circle cx="20.5" cy="20.5" r="2" fill="#0066CC"/>
-</svg>
-EOF
+# Gera PNG 32x32 real para eonlux-launchpad (grade 3x3 em azul ciano/azul royal)
+python3 - <<'PY'
+import struct, zlib, math
+
+w = h = 32
+raw = bytearray()
+dots = [
+    (9, 9, (41, 197, 255)),
+    (16, 9, (0, 102, 204)),
+    (23, 9, (8, 76, 127)),
+    (9, 16, (0, 102, 204)),
+    (16, 16, (230, 244, 255)),
+    (23, 16, (41, 197, 255)),
+    (9, 23, (8, 76, 127)),
+    (16, 23, (41, 197, 255)),
+    (23, 23, (0, 102, 204)),
+]
+radius = 2.6
+
+for y in range(h):
+    raw.append(0)
+    for x in range(w):
+        r, g, b, a = 2, 11, 24, 230
+        for dx, dy, (dr, dg, db) in dots:
+            dist = math.hypot(x - dx, y - dy)
+            if dist <= radius + 0.6:
+                t = max(0.0, min(1.0, (radius + 0.6 - dist) / 1.2))
+                r = int(r * (1 - t) + dr * t)
+                g = int(g * (1 - t) + dg * t)
+                b = int(b * (1 - t) + db * t)
+                a = 255
+        raw.extend((r, g, b, a))
+
+def chunk(tag, data):
+    return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+
+ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+with open("/usr/share/icons/hicolor/32x32/apps/eonlux-launchpad.png", "wb") as f:
+    f.write(png)
+PY
 
 # Registra eonlux-logo no tema hicolor
 if [ -f /usr/share/pixmaps/eonlux-logo.png ]; then
     mkdir -p /usr/share/icons/hicolor/48x48/apps
     cp /usr/share/pixmaps/eonlux-logo.png /usr/share/icons/hicolor/48x48/apps/eonlux-logo.png
 else
-    cat > "${ICON_DIR}/eonlux-logo.svg" <<'EOF'
+    cat > "${ICON_SVG_DIR}/eonlux-logo.svg" <<'EOF'
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
   <circle cx="24" cy="24" r="20" fill="#020B18" stroke="#29C5FF" stroke-width="2.5"/>
   <path d="M8 26 Q24 14 40 24" fill="none" stroke="#29C5FF" stroke-width="3" stroke-linecap="round"/>
@@ -84,7 +109,7 @@ else
 EOF
 fi
 
-# Gera wallpaper PNG raster real caso eonlux-wallpaper-1.jpg ainda não tenha sido enviado
+# Fallback PNG do wallpaper caso eonlux-wallpaper-1.jpg não tenha sido enviado
 if [ ! -f "${BG_DIR}/eonlux-wallpaper-1.jpg" ]; then
     python3 - <<'PY'
 import struct, zlib, math
@@ -126,7 +151,7 @@ for app_file in /usr/share/applications/exo-mail-reader.desktop \
     fi
 done
 
-# Script executado no login do usuário com pequeno atraso para garantir aplicação sobre o xfdesktop
+# Script executado no login do usuário para aplicar wallpaper e ocultar ícones em qualquer monitor
 cat > /usr/local/bin/eonlux-apply-desktop <<'EOF'
 #!/bin/bash
 sleep 2
@@ -140,7 +165,6 @@ xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-filesystem -n -t
 xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-trash -n -t bool -s false 2>/dev/null || true
 xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-removable -n -t bool -s false 2>/dev/null || true
 
-# Garante propriedade no monitor0 e Virtual1, além de qualquer saída existente
 for monitor in monitor0 monitorVirtual1 Virtual1 eDP-1 LVDS-1 HDMI-1 VGA-1; do
     xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${monitor}/workspace0/image-style" -n -t int -s 5 2>/dev/null || true
     xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${monitor}/workspace0/last-image" -n -t string -s "$WALLPAPER" 2>/dev/null || true
