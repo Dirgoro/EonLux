@@ -146,19 +146,17 @@ for app_file in /usr/share/applications/exo-mail-reader.desktop \
     fi
 done
 
-# Sincroniza carregamento do desktop antes de liberar o Plymouth (zero tela preta)
 cat <<'EOF' > /usr/local/bin/eonlux-apply-desktop
 #!/bin/bash
 
 WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
 [ ! -f "$WALLPAPER" ] && WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png"
 
-# Aguarda compositor, desktop e painel estarem ativos (limite maximo 8s)
-for _ in $(seq 1 32); do
+for _ in $(seq 1 40); do
     if pgrep -x xfwm4 >/dev/null && pgrep -x xfdesktop >/dev/null && pgrep -x xfce4-panel >/dev/null; then
         break
     fi
-    sleep 0.25
+    sleep 0.15
 done
 
 xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || true
@@ -176,8 +174,8 @@ for prop in $(xfconf-query -c xfce4-desktop -l | grep "last-image" || true); do
     xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null || true
 done
 
-# Aguarda renderizacao do wallpaper e paineis antes de encerrar o Plymouth
-sleep 1.2
+xfdesktop --reload 2>/dev/null || true
+sleep 0.5
 sudo /usr/bin/plymouth quit 2>/dev/null || true
 EOF
 chmod +x /usr/local/bin/eonlux-apply-desktop
