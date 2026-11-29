@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=EonLux Loading
+Description=Tela de inicialização do EonLux Legacy com 11 pontos e progresso dinâmico
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/eonlux-loading
+ScriptFile=/usr/share/plymouth/themes/eonlux-loading/eonlux-loading.script
