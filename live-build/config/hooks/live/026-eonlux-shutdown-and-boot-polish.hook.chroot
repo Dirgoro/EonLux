@@ -1,0 +1,185 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Aplicando transição silenciosa de boot, Plymouth Shutdown e Launchpad..."
+
+# 1. Reduz verbosidade do kernel no console para transição mais limpa
+mkdir -p /etc/sysctl.d
+cat > /etc/sysctl.d/98-eonlux-quiet-console.conf <<'EOF'
+kernel.printk = 3 3 3 3
+EOF
+
+# 2. Configura serviço systemd para alternar para eonlux-shutdown ao desligar/reiniciar
+cat > /etc/systemd/system/eonlux-plymouth-shutdown.service <<'EOF'
+[Unit]
+Description=Ativa tema Plymouth EonLux Shutdown no desligamento
+DefaultDependencies=no
+Before=shutdown.target reboot.target halt.target
+Requires=plymouth-quit-wait.service
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/plymouth-set-default-theme eonlux-shutdown
+
+[Install]
+WantedBy=shutdown.target reboot.target halt.target
+EOF
+
+systemctl enable eonlux-plymouth-shutdown.service 2>/dev/null || true
+
+# 3. Substitui placeholder da Launchpad por lançador visual em grade em Python 3 + GTK3
+cat > /usr/local/bin/eonlux-launchpad <<'EOF'
+#!/usr/bin/env python3
+import gi
+import os
+import subprocess
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, Gio
+
+class LaunchpadWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="EonLux Launchpad")
+        self.set_decorated(False)
+        self.fullscreen()
+        self.set_app_paintable(True)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+            window {
+                background-color: rgba(2, 11, 24, 0.90);
+                font-family: "Inter", "Noto Sans", sans-serif;
+            }
+            entry {
+                background-color: rgba(6, 24, 48, 0.95);
+                color: #E6F4FF;
+                border: 1px solid rgba(41, 197, 255, 0.45);
+                border-radius: 12px;
+                padding: 8px 14px;
+                font-size: 14px;
+            }
+            button.app-tile {
+                background-color: rgba(6, 24, 48, 0.72);
+                border: 1px solid rgba(41, 197, 255, 0.18);
+                border-radius: 14px;
+                padding: 12px;
+                color: #E6F4FF;
+            }
+            button.app-tile:hover {
+                background-color: rgba(0, 102, 204, 0.40);
+                border-color: #29C5FF;
+            }
+            label.app-title {
+                color: #E6F4FF;
+                font-size: 12px;
+                font-weight: 500;
+            }
+        """)
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.connect("key-press-event", self.on_key_press)
+        self.connect("button-press-event", self.on_bg_click)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        outer.set_halign(Gtk.Align.CENTER)
+        outer.set_valign(Gtk.Align.CENTER)
+        self.add(outer)
+
+        self.search_entry = Gtk.SearchEntry()
+        self.search_entry.set_placeholder_text("Buscar aplicativos...")
+        self.search_entry.set_size_request(340, -1)
+        self.search_entry.connect("search-changed", self.on_search_changed)
+        outer.pack_start(self.search_entry, False, False, 0)
+
+        self.flow = Gtk.FlowBox()
+        self.flow.set_valign(Gtk.Align.START)
+        self.flow.set_max_children_per_line(6)
+        self.flow.set_column_spacing(18)
+        self.flow.set_row_spacing(18)
+        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        outer.pack_start(self.flow, True, True, 0)
+
+        self.apps = self.load_apps()
+        self.populate("")
+        self.show_all()
+
+    def load_apps(self):
+        items = []
+        seen = set()
+        for app_info in Gio.AppInfo.get_all():
+            if not app_info.should_show():
+                continue
+            name = app_info.get_display_name() or app_info.get_name()
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            items.append((name, app_info))
+        items.sort(key=lambda x: x[0].lower())
+        return items
+
+    def populate(self, query):
+        for child in self.flow.get_children():
+            self.flow.remove(child)
+        q = query.strip().lower()
+        for name, app_info in self.apps:
+            if q and q not in name.lower():
+                continue
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("app-tile")
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            box.set_size_request(110, 96)
+
+            icon = app_info.get_icon()
+            if icon:
+                img = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.DIALOG)
+            else:
+                img = Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
+
+            lbl = Gtk.Label(label=name)
+            lbl.set_line_wrap(True)
+            lbl.set_max_width_chars(14)
+            lbl.set_justify(Gtk.Justification.CENTER)
+            lbl.get_style_context().add_class("app-title")
+
+            box.pack_start(img, False, False, 0)
+            box.pack_start(lbl, False, False, 0)
+            btn.add(box)
+            btn.connect("clicked", self.on_launch, app_info)
+            self.flow.add(btn)
+        self.flow.show_all()
+
+    def on_search_changed(self, entry):
+        self.populate(entry.get_text())
+
+    def on_launch(self, _btn, app_info):
+        try:
+            app_info.launch([], None)
+        except Exception:
+            pass
+        Gtk.main_quit()
+
+    def on_bg_click(self, widget, event):
+        if event.window == widget.get_window() and event.type == Gdk.EventType.BUTTON_PRESS:
+            Gtk.main_quit()
+        return False
+
+    def on_key_press(self, _widget, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+if __name__ == "__main__":
+    win = LaunchpadWindow()
+    Gtk.main()
+EOF
+chmod +x /usr/local/bin/eonlux-launchpad
+
+echo "[EonLux Legacy] Configuração concluída."
