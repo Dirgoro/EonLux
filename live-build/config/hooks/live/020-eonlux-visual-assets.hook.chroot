@@ -53,7 +53,7 @@ for n in 2 3 4 5; do
     cp "${XFWM_DIR}/title-1-inactive.svg" "${XFWM_DIR}/title-${n}-inactive.svg"
 done
 
-# Gera PNG 32x32 real para eonlux-launchpad (grade 3x3 em azul ciano/azul royal)
+# Gera PNG 32x32 real para eonlux-launchpad
 python3 - <<'PY'
 import struct, zlib, math
 
@@ -151,7 +151,7 @@ for app_file in /usr/share/applications/exo-mail-reader.desktop \
     fi
 done
 
-# Script executado no login do usuário para aplicar wallpaper e ocultar ícones em qualquer monitor
+# Script executado no login do usuário para aplicar wallpaper, ocultar ícones e recarregar o painel
 cat > /usr/local/bin/eonlux-apply-desktop <<'EOF'
 #!/bin/bash
 sleep 2
@@ -173,6 +173,8 @@ done
 for prop in $(xfconf-query -c xfce4-desktop -l | grep "last-image" || true); do
     xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null || true
 done
+
+xfce4-panel --refresh 2>/dev/null || true
 EOF
 chmod +x /usr/local/bin/eonlux-apply-desktop
 
