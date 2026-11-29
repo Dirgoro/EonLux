@@ -1,0 +1,57 @@
+# Tela de desligamento EonLux Legacy (Plymouth Shutdown Script)
+# Exibe mensagem de despedida e progresso de 0% a 100%
+
+Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
+Window.SetBackgroundBottomColor(0.008, 0.043, 0.094);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+center_x = screen_w / 2;
+center_y = screen_h / 2;
+
+bye_img = Image.Text("Até logo, EonLux Legacy", 0.90, 0.96, 1.0, 1.0, "Inter Bold 22");
+bye_sprite = Sprite(bye_img);
+bye_sprite.SetPosition(center_x - bye_img.GetWidth() / 2, center_y - 44, 10);
+
+sub_img = Image.Text("Salvando sessão e encerrando com segurança...", 0.54, 0.71, 0.85, 1.0, "Inter 11");
+sub_sprite = Sprite(sub_img);
+sub_sprite.SetPosition(center_x - sub_img.GetWidth() / 2, center_y - 6, 10);
+
+pct_sprite = Sprite();
+last_pct = -1;
+sim_pct = 0;
+
+fun atualizar_percentual(valor) {
+    if (valor < 0) valor = 0;
+    if (valor > 100) valor = 100;
+    if (valor != last_pct) {
+        last_pct = valor;
+        texto = valor + "%";
+        img = Image.Text(texto, 0.16, 0.77, 1.0, 1.0, "Inter Bold 18");
+        pct_sprite.SetImage(img);
+        pct_sprite.SetPosition(center_x - img.GetWidth() / 2, center_y + 34, 15);
+    }
+}
+
+atualizar_percentual(0);
+
+tick = 0;
+fun refresh_callback() {
+    tick++;
+    if (tick % 3 == 0 && sim_pct < 100) {
+        sim_pct++;
+        atualizar_percentual(sim_pct);
+    }
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun boot_progress_callback(duration, progress) {
+    pct = Math.Int(progress * 100);
+    if (pct > sim_pct) {
+        sim_pct = pct;
+    }
+    atualizar_percentual(sim_pct);
+}
+
+Plymouth.SetBootProgressFunction(boot_progress_callback);
