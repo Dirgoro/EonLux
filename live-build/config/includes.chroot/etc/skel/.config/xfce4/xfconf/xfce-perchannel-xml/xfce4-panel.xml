@@ -13,6 +13,11 @@
       <property name="autohide-behavior" type="uint" value="0"/>
       <property name="background-style" type="uint" value="0"/>
       <property name="plugin-ids" type="array">
+        <value type="int" value="5"/>
+        <value type="int" value="6"/>
+        <value type="int" value="7"/>
+        <value type="int" value="8"/>
+        <value type="int" value="9"/>
         <value type="int" value="1"/>
         <value type="int" value="2"/>
         <value type="int" value="3"/>
@@ -47,7 +52,35 @@
     </property>
   </property>
   <property name="plugins" type="empty">
-    <!-- Barra superior totalmente transparente com Relógio à direita -->
+    <!-- Menus superiores à esquerda em PT-BR -->
+    <property name="plugin-5" type="string" value="applicationsmenu">
+      <property name="button-title" type="string" value="EonLux"/>
+      <property name="button-icon" type="string" value="eonlux-logo"/>
+      <property name="show-button-title" type="bool" value="true"/>
+      <property name="show-generic-names" type="bool" value="false"/>
+    </property>
+    <property name="plugin-6" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-menu-arquivo.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-7" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-menu-sistema.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-8" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-menu-janelas.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-9" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-menu-ajuda.desktop"/>
+      </property>
+    </property>
+
+    <!-- Espaçador e itens à direita na barra superior -->
     <property name="plugin-1" type="string" value="separator">
       <property name="expand" type="bool" value="true"/>
       <property name="style" type="uint" value="0"/>
