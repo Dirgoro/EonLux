@@ -1,0 +1,99 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Gerando ativos graficos do bootloader (GRUB e ISOLINUX)..."
+
+GRUB_THEME_DIR="/boot/grub/themes/eonlux"
+mkdir -p "$GRUB_THEME_DIR"
+
+python3 - <<'PY'
+import struct, zlib, math, os
+
+theme_dir = "/boot/grub/themes/eonlux"
+
+def write_png(path, w, h, raw_rows, color_type=6):
+    def chunk(tag, data):
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+    ihdr = struct.pack("!IIBBBBB", w, h, 8, color_type, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw_rows), 6)) + chunk(b"IEND", b"")
+    with open(path, "wb") as f:
+        f.write(png)
+
+# 1. Fundo 1024x768 (#020B18 com brilho radial sutil #061830)
+w, h = 1024, 768
+cx, cy = w * 0.5, h * 0.35
+max_d = math.hypot(cx, cy)
+raw = bytearray()
+for y in range(h):
+    raw.append(0)
+    for x in range(w):
+        t = min(1.0, math.hypot(x - cx, y - cy) / max_d)
+        k = (1.0 - t) ** 1.8
+        r = int(2 + k * 6)
+        g = int(11 + k * 18)
+        b = int(24 + k * 34)
+        raw.extend((r, g, b, 255))
+write_png(os.path.join(theme_dir, "background.png"), w, h, raw)
+
+# 2. Logotipo orbital EonLux Legacy 96x96 RGBA
+lw = lh = 96
+lraw = bytearray()
+for y in range(lh):
+    lraw.append(0)
+    for x in range(lw):
+        dx = x - 47.5
+        dy = y - 47.5
+        dist = math.hypot(dx, dy)
+        r, g, b, a = 0, 0, 0, 0
+        if dist <= 40.0:
+            r, g, b, a = 6, 24, 48, 245
+        if 37.5 <= dist <= 40.5:
+            r, g, b, a = 41, 197, 255, 255
+        # Arco orbital superior
+        arc1 = abs((dy + 4) - (-0.018 * (dx * dx) + 10))
+        if dist < 34 and arc1 <= 2.3:
+            r, g, b, a = 41, 197, 255, 255
+        # Arco orbital inferior
+        arc2 = abs((dy - 8) - (-0.014 * (dx * dx) + 8))
+        if dist < 32 and arc2 <= 1.8:
+            r, g, b, a = 0, 102, 204, 255
+        lraw.extend((r, g, b, a))
+write_png(os.path.join(theme_dir, "logo.png"), lw, lh, lraw)
+
+# 3. Caixa de selecao (select_c.png) e painel do menu (menu_c.png)
+def solid_box(name, rgba, border_rgba=None):
+    bw, bh = 32, 32
+    braw = bytearray()
+    for y in range(bh):
+        braw.append(0)
+        for x in range(bw):
+            if border_rgba and (x == 0 or y == 0 or x == bw - 1 or y == bh - 1):
+                braw.extend(border_rgba)
+            else:
+                braw.extend(rgba)
+    write_png(os.path.join(theme_dir, name), bw, bh, braw)
+
+solid_box("select_c.png", (0, 102, 204, 215), (41, 197, 255, 255))
+solid_box("menu_c.png", (6, 24, 48, 220), (41, 197, 255, 95))
+solid_box("terminal_c.png", (2, 11, 24, 245))
+PY
+
+# Copia fonte unicode se disponivel
+if [ -f /usr/share/grub/unicode.pf2 ]; then
+    mkdir -p /boot/grub/fonts
+    cp /usr/share/grub/unicode.pf2 /boot/grub/fonts/unicode.pf2
+fi
+
+# Configura /etc/default/grub para o sistema instalado no disco
+mkdir -p /etc/default
+cat <<'EOF' > /etc/default/grub
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=5
+GRUB_DISTRIBUTOR="EonLux Legacy"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0 plymouth.enable=1"
+GRUB_CMDLINE_LINUX=""
+GRUB_GFXMODE=1024x768,auto
+GRUB_THEME="/boot/grub/themes/eonlux/theme.txt"
+EOF
+
+echo "[EonLux Legacy] Tema do bootloader configurado com sucesso."
