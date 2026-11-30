@@ -18,6 +18,7 @@
         <value type="int" value="2"/>
         <value type="int" value="3"/>
         <value type="int" value="4"/>
+        <value type="int" value="20"/>
       </property>
     </property>
     <property name="panel-2" type="empty">
@@ -49,14 +50,11 @@
     </property>
   </property>
   <property name="plugins" type="empty">
-    <!-- Apenas a logo (sem texto) servindo como atalho de busca / Launchpad -->
     <property name="plugin-5" type="string" value="launcher">
       <property name="items" type="array">
         <value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/>
       </property>
     </property>
-
-    <!-- Espacador e itens a direita na barra superior -->
     <property name="plugin-1" type="string" value="separator">
       <property name="expand" type="bool" value="true"/>
       <property name="style" type="uint" value="0"/>
@@ -69,8 +67,10 @@
     <property name="plugin-4" type="string" value="clock">
       <property name="digital-format" type="string" value="%a, %d %b  %H:%M"/>
     </property>
-
-    <!-- Ilha Esquerda: EonLux Legacy -->
+    <property name="plugin-20" type="string" value="separator">
+      <property name="expand" type="bool" value="false"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
     <property name="plugin-10" type="string" value="applicationsmenu">
       <property name="button-title" type="string" value="EonLux Legacy"/>
       <property name="button-icon" type="string" value="eonlux-logo"/>
@@ -81,8 +81,6 @@
       <property name="expand" type="bool" value="true"/>
       <property name="style" type="uint" value="0"/>
     </property>
-
-    <!-- Dock Central: Aplicativos Basicos -->
     <property name="plugin-12" type="string" value="launcher">
       <property name="items" type="array">
         <value type="string" value="/usr/share/applications/thunar.desktop"/>
@@ -112,8 +110,6 @@
       <property name="expand" type="bool" value="true"/>
       <property name="style" type="uint" value="0"/>
     </property>
-
-    <!-- Ilha Direita: Launchpad -->
     <property name="plugin-19" type="string" value="launcher">
       <property name="items" type="array">
         <value type="string" value="/usr/share/applications/eonlux-launchpad.desktop"/>
