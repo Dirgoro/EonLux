@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Configurando barra superior com menus em texto PT-BR, logo de busca e Launchpad..."
+echo "[EonLux Legacy] Aplicando Launchpad contida, encerramento sem frases de boot e menus superiores..."
 
 mkdir -p /etc/sysctl.d
 cat <<'EOF' > /etc/sysctl.d/98-eonlux-quiet-console.conf
@@ -10,6 +10,7 @@ EOF
 
 systemctl mask getty@tty1.service 2>/dev/null || true
 
+# Evita que plymouth-quit mate o daemon antes da sessao grafica estar pronta
 mkdir -p /etc/systemd/system/plymouth-quit.service.d
 cat <<'EOF' > /etc/systemd/system/plymouth-quit.service.d/eonlux-hold.conf
 [Service]
@@ -24,6 +25,7 @@ ExecStart=
 ExecStart=/bin/true
 EOF
 
+# Encerramento dedicado: troca para eonlux-shutdown sem exibir frases de boot
 cat <<'EOF' > /usr/local/bin/eonlux-run-shutdown-splash
 #!/bin/bash
 set +e
@@ -35,15 +37,16 @@ fi
 if ! pgrep -x plymouthd >/dev/null 2>&1; then
     if [ -x /usr/sbin/plymouthd ]; then
         /usr/sbin/plymouthd --mode=shutdown --attach-to-session >/dev/null 2>&1
-        sleep 0.3
+        sleep 0.25
     fi
 fi
 
 if [ -x /usr/bin/plymouth ]; then
+    /usr/bin/plymouth change-mode --shutdown >/dev/null 2>&1
     /usr/bin/plymouth show-splash >/dev/null 2>&1
-    for pct in 10 25 40 55 70 85 95 100; do
-        /usr/bin/plymouth --update="Encerrando ${pct}%" >/dev/null 2>&1
-        sleep 0.25
+    for pct in 15 35 55 75 90 100; do
+        /usr/bin/plymouth --update="Finalizando sessao (${pct}%)" >/dev/null 2>&1
+        sleep 0.2
     done
 fi
 
@@ -53,18 +56,18 @@ chmod +x /usr/local/bin/eonlux-run-shutdown-splash
 
 cat <<'EOF' > /etc/systemd/system/eonlux-plymouth-shutdown.service
 [Unit]
-Description=Exibe tela Plymouth EonLux Shutdown (0% a 100%) no desligamento
+Description=Ativa modo shutdown do Plymouth no encerramento
 DefaultDependencies=no
-Before=shutdown.target reboot.target halt.target
+Before=shutdown.target reboot.target halt.target poweroff.target
 After=systemd-remount-fs.service
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/eonlux-run-shutdown-splash
-TimeoutStartSec=8
+TimeoutStartSec=6
 
 [Install]
-WantedBy=shutdown.target reboot.target halt.target
+WantedBy=shutdown.target reboot.target halt.target poweroff.target
 EOF
 
 systemctl enable eonlux-plymouth-shutdown.service 2>/dev/null || true
@@ -76,7 +79,6 @@ ALL ALL=(ALL) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth deactivate
 EOF
 chmod 0440 /etc/sudoers.d/eonlux-plymouth
 
-# Atalho da logo na barra superior (somente icone, abre busca de aplicativos)
 mkdir -p /usr/share/applications
 cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
 [Desktop Entry]
@@ -89,7 +91,6 @@ Categories=System;
 NoDisplay=true
 EOF
 
-# Barra superior de menus em texto escrito (Arquivo, Editar, Visualizar, Ir, Janela, Ajuda)
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import subprocess
@@ -250,7 +251,7 @@ OnlyShowIn=XFCE;
 NoDisplay=true
 EOF
 
-# Launchpad flutuante centralizada que fecha ao clicar fora da area dela
+# Launchpad flutuante centralizada: redimensionamento estrito para caber 100% dentro do cartao
 cat <<'EOF' > /usr/local/bin/eonlux-launchpad
 #!/usr/bin/env python3
 import cairo
@@ -289,25 +290,28 @@ class LaunchpadWindow(Gtk.Window):
         self.set_default_size(self.mon_w, self.mon_h)
         self.set_size_request(self.mon_w, self.mon_h)
 
-        self.card_w = max(540, min(self.mon_w - 80, int(self.mon_w * 0.64)))
-        self.card_h = max(340, min(self.mon_h - 120, int(self.mon_h * 0.58)))
+        self.card_w = max(560, min(self.mon_w - 96, int(self.mon_w * 0.64)))
+        self.card_h = max(350, min(self.mon_h - 130, int(self.mon_h * 0.58)))
         self.card_x = (self.mon_w - self.card_w) // 2
-        self.card_y = max(34, (self.mon_h - self.card_h) // 2 - 12)
+        self.card_y = max(36, (self.mon_h - self.card_h) // 2 - 10)
         self.radius = max(12, min(24, int(18 * (self.card_h / 460.0))))
 
-        self.scale_factor = max(0.78, min(1.75, self.card_h / 460.0))
-        self.icon_px = max(32, min(64, int(44 * self.scale_factor)))
-        self.tile_w = max(78, min(140, int(96 * self.scale_factor)))
-        self.tile_h = max(68, min(124, int(82 * self.scale_factor)))
-
-        grid_w = max(460, self.card_w - int(self.card_w * 0.08))
-        grid_h = max(180, self.card_h - int(self.card_h * 0.34))
-        cols = max(4, min(8, grid_w // (self.tile_w + 12)))
         pad_v = max(14, int(self.card_h * 0.04))
         pad_h = max(18, int(self.card_w * 0.04))
-        search_w = max(200, min(380, int(self.card_w * 0.42)))
+        inner_w = self.card_w - (pad_h * 2)
+        grid_h = max(180, self.card_h - int(self.card_h * 0.34))
 
-        font_caption = max(11, min(15, int(12 * self.scale_factor)))
+        # Calcula colunas e largura exata de cada item para nunca ultrapassar a borda direita
+        cols = 6 if inner_w < 760 else (7 if inner_w < 1040 else 8)
+        col_spacing = 8
+        row_spacing = 10
+        self.tile_w = max(68, (inner_w - (cols - 1) * col_spacing) // cols)
+        self.scale_factor = max(0.75, min(1.55, self.tile_w / 105.0))
+        self.icon_px = max(28, min(56, int(min(self.tile_w * 0.46, 44 * self.scale_factor))))
+        self.tile_h = max(66, min(120, int(self.icon_px + 34)))
+
+        search_w = max(200, min(360, int(inner_w * 0.42)))
+        font_caption = max(10, min(14, int(11.5 * self.scale_factor)))
         font_search = max(12, min(16, int(13 * self.scale_factor)))
         font_cat = max(11, min(15, int(12 * self.scale_factor)))
 
@@ -360,7 +364,7 @@ class LaunchpadWindow(Gtk.Window):
                 background-image: none;
                 border: none;
                 border-radius: 10px;
-                padding: 5px 4px;
+                padding: 4px 2px;
                 box-shadow: none;
             }}
             button.app-clean:hover {{
@@ -427,15 +431,15 @@ class LaunchpadWindow(Gtk.Window):
 
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_size_request(grid_w, grid_h)
+        scroller.set_size_request(inner_w, grid_h)
         scroller.set_propagate_natural_height(True)
 
         self.flow = Gtk.FlowBox()
         self.flow.set_valign(Gtk.Align.START)
         self.flow.set_max_children_per_line(cols)
-        self.flow.set_min_children_per_line(min(4, cols))
-        self.flow.set_column_spacing(max(6, int(8 * self.scale_factor)))
-        self.flow.set_row_spacing(max(6, int(10 * self.scale_factor)))
+        self.flow.set_min_children_per_line(cols)
+        self.flow.set_column_spacing(col_spacing)
+        self.flow.set_row_spacing(row_spacing)
         self.flow.set_homogeneous(True)
         self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
         scroller.add(self.flow)
@@ -545,14 +549,15 @@ class LaunchpadWindow(Gtk.Window):
 
             btn = Gtk.Button()
             btn.get_style_context().add_class("app-clean")
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             box.set_size_request(self.tile_w, self.tile_h)
 
             img = self.resolve_icon(app_info)
 
             lbl = Gtk.Label(label=name)
             lbl.set_line_wrap(True)
-            lbl.set_max_width_chars(13)
+            lbl.set_max_width_chars(11)
+            lbl.set_ellipsize(3)
             lbl.set_justify(Gtk.Justification.CENTER)
             lbl.get_style_context().add_class("app-caption")
 
