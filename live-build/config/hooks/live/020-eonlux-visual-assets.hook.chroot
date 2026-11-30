@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Gerando ativos visuais, dimensionamento por resolucao e controlador da dock..."
+echo "[EonLux Legacy] Gerando ativos visuais, bandeja superior e controle da dock..."
 
 XFWM_DIR="/usr/share/themes/EonLux-Dark/xfwm4"
 ICON_SVG_DIR="/usr/share/icons/hicolor/scalable/apps"
@@ -9,7 +9,6 @@ ICON_32_DIR="/usr/share/icons/hicolor/32x32/apps"
 BG_DIR="/usr/share/backgrounds/eonlux"
 mkdir -p "$XFWM_DIR" "$ICON_SVG_DIR" "$ICON_32_DIR" "$BG_DIR" "/usr/share/pixmaps"
 
-# Botões circulares XFWM4: Fechar (#29C5FF), Maximizar (#0066CC), Minimizar (#084C7F)
 gerar_botao() {
     local nome="$1"
     local cor="$2"
@@ -53,7 +52,6 @@ for n in 2 3 4 5; do
     cp "${XFWM_DIR}/title-1-inactive.svg" "${XFWM_DIR}/title-${n}-inactive.svg"
 done
 
-# Gera PNG 32x32 real para eonlux-launchpad
 python3 - <<'PY'
 import struct, zlib, math
 
@@ -95,7 +93,6 @@ with open("/usr/share/icons/hicolor/32x32/apps/eonlux-launchpad.png", "wb") as f
     f.write(png)
 PY
 
-# Registra eonlux-logo no tema hicolor
 if [ -f /usr/share/pixmaps/eonlux-logo.png ]; then
     mkdir -p /usr/share/icons/hicolor/48x48/apps
     cp /usr/share/pixmaps/eonlux-logo.png /usr/share/icons/hicolor/48x48/apps/eonlux-logo.png
@@ -109,7 +106,6 @@ else
 EOF
 fi
 
-# Fallback PNG do wallpaper caso eonlux-wallpaper-1.jpg não tenha sido enviado
 if [ ! -f "${BG_DIR}/eonlux-wallpaper-1.jpg" ]; then
     python3 - <<'PY'
 import struct, zlib, math
@@ -138,7 +134,6 @@ with open("/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png", "wb") as f:
 PY
 fi
 
-# Oculta atalhos indesejados no menu (cliente de e-mail e Sobre o Xfce)
 for app_file in /usr/share/applications/exo-mail-reader.desktop \
                 /usr/share/applications/xfce4-mail-reader.desktop \
                 /usr/share/applications/xfce4-about.desktop; do
@@ -151,18 +146,23 @@ for app_file in /usr/share/applications/exo-mail-reader.desktop \
     fi
 done
 
-# Script de dimensionamento automatico (1024x600, 16:10, Full HD, 2K, 4K) e aplicacao de desktop
+# Garante que applet de rede e suporte a midia removivel aparecam na barra superior
+mkdir -p /etc/xdg/autostart
+if [ -f /etc/xdg/autostart/nm-applet.desktop ]; then
+    sed -i 's/^NotShowIn=.*/NotShowIn=KDE;GNOME;/' /etc/xdg/autostart/nm-applet.desktop 2>/dev/null || true
+fi
+
 cat <<'EOF' > /usr/local/bin/eonlux-apply-desktop
 #!/bin/bash
 
 WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
 [ ! -f "$WALLPAPER" ] && WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png"
 
-for _ in $(seq 1 40); do
+for _ in $(seq 1 50); do
     if pgrep -x xfwm4 >/dev/null && pgrep -x xfdesktop >/dev/null && pgrep -x xfce4-panel >/dev/null; then
         break
     fi
-    sleep 0.15
+    sleep 0.1
 done
 
 if command -v xrandr >/dev/null 2>&1; then
@@ -229,12 +229,12 @@ for prop in $(xfconf-query -c xfce4-desktop -l | grep "image-style" || true); do
 done
 
 xfdesktop --reload 2>/dev/null || true
-sleep 0.5
+sleep 0.35
 sudo /usr/bin/plymouth quit 2>/dev/null || true
 EOF
 chmod +x /usr/local/bin/eonlux-apply-desktop
 
-# Controlador de camada da dock: sobe ao tocar a base e retorna atras da janela ativa ao clicar fora
+# Dock sempre atras da janela em primeiro plano, subindo apenas ao tocar a base da tela
 cat <<'EOF' > /usr/local/bin/eonlux-dock-layer
 #!/usr/bin/env python3
 import subprocess
@@ -278,7 +278,7 @@ def main():
     while True:
         h = get_screen_height()
         y = get_pointer_y()
-        dock_zone_y = h - max(48, int(h * 0.065))
+        dock_zone_y = h - max(42, int(h * 0.055))
 
         if y >= dock_zone_y:
             if not elevated:
@@ -290,7 +290,7 @@ def main():
                 run_wmctrl(["-a", ":ACTIVE:"])
                 elevated = False
 
-        time.sleep(0.08)
+        time.sleep(0.06)
 
 
 if __name__ == "__main__":
@@ -298,13 +298,11 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-dock-layer
 
-# Regra udev para reajustar resolucao e wallpaper automaticamente se o monitor/janela da VM mudar de tamanho
 mkdir -p /etc/udev/rules.d
 cat <<'EOF' > /etc/udev/rules.d/95-eonlux-display-hotplug.rules
 ACTION=="change", SUBSYSTEM=="drm", RUN+="/usr/bin/su -s /bin/bash -c 'DISPLAY=:0 /usr/local/bin/eonlux-apply-desktop &' live"
 EOF
 
-mkdir -p /etc/xdg/autostart
 cat <<'EOF' > /etc/xdg/autostart/eonlux-apply-desktop.desktop
 [Desktop Entry]
 Type=Application
