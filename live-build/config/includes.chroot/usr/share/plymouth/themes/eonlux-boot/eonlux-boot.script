@@ -1,0 +1,82 @@
+Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
+Window.SetBackgroundBottomColor(0.016, 0.078, 0.165);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+title_sprite = Sprite();
+title_img = Image.Text("EonLux Legacy", 0.90, 0.96, 1.0, 1.0, "Inter Bold 22");
+title_sprite.SetImage(title_img);
+title_sprite.SetPosition(screen_w / 2 - title_img.GetWidth() / 2, screen_h * 0.34, 10);
+
+status_sprite = Sprite();
+status_sprite.SetPosition(screen_w / 2 - 180, screen_h * 0.56, 10);
+
+dot_count = 11;
+dot_radius = 6;
+dot_gap = 20;
+total_dots_w = (dot_count - 1) * dot_gap;
+start_x = (screen_w / 2) - (total_dots_w / 2);
+dots_y = screen_h * 0.47;
+
+fun make_dot_image(active_level) {
+    if (active_level == 2) {
+        img = Image(dot_radius * 2 + 4, dot_radius * 2 + 4);
+        img.Clear(0.16, 0.77, 1.0, 1.0);
+        return img;
+    } else if (active_level == 1) {
+        img = Image(dot_radius * 2 + 4, dot_radius * 2 + 4);
+        img.Clear(0.00, 0.40, 0.80, 0.95);
+        return img;
+    } else {
+        img = Image(dot_radius * 2 + 4, dot_radius * 2 + 4);
+        img.Clear(0.05, 0.16, 0.30, 0.55);
+        return img;
+    }
+}
+
+dot_sprites = [];
+for (i = 0; i < dot_count; i++) {
+    dot_sprites[i] = Sprite();
+    dot_sprites[i].SetImage(make_dot_image(0));
+    dot_sprites[i].SetPosition(start_x + i * dot_gap - dot_radius, dots_y - dot_radius, 10);
+}
+
+fun set_status_text(msg) {
+    txt = Image.Text(msg, 0.65, 0.82, 0.96, 1.0, "Inter 12");
+    status_sprite.SetImage(txt);
+    status_sprite.SetPosition(screen_w / 2 - txt.GetWidth() / 2, screen_h * 0.56, 10);
+}
+
+set_status_text("Preparando sistema (0%)...");
+
+fun boot_progress_callback(duration, progress) {
+    if (progress < 0) progress = 0;
+    if (progress > 1) progress = 1;
+
+    pct = Math.Int(progress * 100);
+    lit_dots = Math.Int(progress * dot_count + 0.4999);
+    if (lit_dots > dot_count) lit_dots = dot_count;
+
+    for (i = 0; i < dot_count; i++) {
+        if (i < lit_dots - 1) {
+            dot_sprites[i].SetImage(make_dot_image(1));
+        } else if (i == lit_dots - 1 && lit_dots > 0) {
+            dot_sprites[i].SetImage(make_dot_image(2));
+        } else {
+            dot_sprites[i].SetImage(make_dot_image(0));
+        }
+    }
+
+    if (pct < 25) {
+        set_status_text("Preparando núcleo e memória (" + pct + "%)...");
+    } else if (pct < 60) {
+        set_status_text("Carregando serviços do sistema (" + pct + "%)...");
+    } else if (pct < 90) {
+        set_status_text("Iniciando ambiente gráfico (" + pct + "%)...");
+    } else {
+        set_status_text("Concluindo inicialização (" + pct + "%)...");
+    }
+}
+
+Plymouth.SetBootProgressFunction(boot_progress_callback);
