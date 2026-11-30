@@ -1,8 +1,38 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando Launchpad contida, encerramento sem frases de boot e menus superiores..."
+echo "[EonLux Legacy] Removendo apps indesejados da build live e consolidando ajustes..."
 
+# 1. Remove e oculta Dicionario, LibreOffice, Notas, Xarchiver e Xfburn na build live
+export DEBIAN_FRONTEND=noninteractive
+apt-get purge -y \
+    xfce4-dict \
+    xfce4-notes \
+    xarchiver \
+    xfburn \
+    libreoffice-common \
+    libreoffice-core \
+    libreoffice-writer \
+    libreoffice-calc \
+    libreoffice-impress \
+    libreoffice-draw \
+    libreoffice-base \
+    libreoffice-math 2>/dev/null || true
+apt-get autoremove -y 2>/dev/null || true
+
+for pattern in "*dict*" "*notes*" "xarchiver*" "xfburn*" "libreoffice*"; do
+    for f in /usr/share/applications/${pattern}.desktop; do
+        if [ -f "$f" ]; then
+            if grep -q "^NoDisplay=" "$f"; then
+                sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$f"
+            else
+                echo "NoDisplay=true" >> "$f"
+            fi
+        fi
+    done
+done
+
+# 2. Silencia mensagens de kernel no console e desativa cursor piscante no TTY
 mkdir -p /etc/sysctl.d
 cat <<'EOF' > /etc/sysctl.d/98-eonlux-quiet-console.conf
 kernel.printk = 0 0 0 0
@@ -10,7 +40,7 @@ EOF
 
 systemctl mask getty@tty1.service 2>/dev/null || true
 
-# Evita que plymouth-quit mate o daemon antes da sessao grafica estar pronta
+# 3. Evita que plymouth-quit mate o daemon antes da sessao grafica estar pronta
 mkdir -p /etc/systemd/system/plymouth-quit.service.d
 cat <<'EOF' > /etc/systemd/system/plymouth-quit.service.d/eonlux-hold.conf
 [Service]
@@ -25,7 +55,7 @@ ExecStart=
 ExecStart=/bin/true
 EOF
 
-# Encerramento dedicado: troca para eonlux-shutdown sem exibir frases de boot
+# 4. Servico dedicado ao encerramento (sem exibir frases de boot)
 cat <<'EOF' > /usr/local/bin/eonlux-run-shutdown-splash
 #!/bin/bash
 set +e
@@ -72,6 +102,7 @@ EOF
 
 systemctl enable eonlux-plymouth-shutdown.service 2>/dev/null || true
 
+# 5. Permite encerrar o splash do Plymouth sem senha apos o desktop carregar
 mkdir -p /etc/sudoers.d
 cat <<'EOF' > /etc/sudoers.d/eonlux-plymouth
 %sudo ALL=(ALL) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth deactivate
@@ -79,6 +110,7 @@ ALL ALL=(ALL) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth deactivate
 EOF
 chmod 0440 /etc/sudoers.d/eonlux-plymouth
 
+# 6. Atalho da logo na barra superior (abre busca / Launchpad)
 mkdir -p /usr/share/applications
 cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
 [Desktop Entry]
@@ -91,6 +123,7 @@ Categories=System;
 NoDisplay=true
 EOF
 
+# 7. Barra superior de menus em texto escrito (Arquivo, Editar, Visualizar, Ir, Janela, Ajuda)
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import subprocess
@@ -251,7 +284,7 @@ OnlyShowIn=XFCE;
 NoDisplay=true
 EOF
 
-# Launchpad flutuante centralizada: redimensionamento estrito para caber 100% dentro do cartao
+# 8. Launchpad flutuante centralizada: icones contidos sem vazar a direita e fechando ao clicar fora
 cat <<'EOF' > /usr/local/bin/eonlux-launchpad
 #!/usr/bin/env python3
 import cairo
@@ -301,14 +334,13 @@ class LaunchpadWindow(Gtk.Window):
         inner_w = self.card_w - (pad_h * 2)
         grid_h = max(180, self.card_h - int(self.card_h * 0.34))
 
-        # Calcula colunas e largura exata de cada item para nunca ultrapassar a borda direita
         cols = 6 if inner_w < 760 else (7 if inner_w < 1040 else 8)
         col_spacing = 8
         row_spacing = 10
-        self.tile_w = max(68, (inner_w - (cols - 1) * col_spacing) // cols)
+        self.tile_w = max(64, (inner_w - (cols - 1) * col_spacing) // cols)
         self.scale_factor = max(0.75, min(1.55, self.tile_w / 105.0))
-        self.icon_px = max(28, min(56, int(min(self.tile_w * 0.46, 44 * self.scale_factor))))
-        self.tile_h = max(66, min(120, int(self.icon_px + 34)))
+        self.icon_px = max(28, min(52, int(min(self.tile_w * 0.44, 42 * self.scale_factor))))
+        self.tile_h = max(66, min(116, int(self.icon_px + 34)))
 
         search_w = max(200, min(360, int(inner_w * 0.42)))
         font_caption = max(10, min(14, int(11.5 * self.scale_factor)))
@@ -555,51 +587,4 @@ class LaunchpadWindow(Gtk.Window):
             img = self.resolve_icon(app_info)
 
             lbl = Gtk.Label(label=name)
-            lbl.set_line_wrap(True)
-            lbl.set_max_width_chars(11)
-            lbl.set_ellipsize(3)
-            lbl.set_justify(Gtk.Justification.CENTER)
-            lbl.get_style_context().add_class("app-caption")
-
-            box.pack_start(img, False, False, 0)
-            box.pack_start(lbl, False, False, 0)
-            btn.add(box)
-            btn.connect("clicked", self.on_launch, app_info)
-            self.flow.add(btn)
-        self.flow.show_all()
-
-    def on_search_changed(self, entry):
-        cats = dict(CATEGORIES).get(self.active_category)
-        self.populate(entry.get_text(), cats)
-
-    def on_launch(self, _btn, app_info):
-        try:
-            app_info.launch([], None)
-        except Exception:
-            pass
-        Gtk.main_quit()
-
-    def on_click_anywhere(self, _widget, event):
-        if event.type == Gdk.EventType.BUTTON_PRESS:
-            inside_x = self.card_x <= event.x <= (self.card_x + self.card_w)
-            inside_y = self.card_y <= event.y <= (self.card_y + self.card_h)
-            if not (inside_x and inside_y):
-                Gtk.main_quit()
-                return True
-        return False
-
-    def on_key_press(self, _widget, event):
-        if event.keyval == Gdk.KEY_Escape:
-            Gtk.main_quit()
-            return True
-        return False
-
-
-if __name__ == "__main__":
-    win = LaunchpadWindow()
-    Gtk.main()
-EOF
-
-chmod +x /usr/local/bin/eonlux-launchpad
-
-echo "[EonLux Legacy] Configuracao concluida."
+            lbl
