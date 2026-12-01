@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando ajustes da barra superior limpa, Launchpad e encerramento..."
+echo "[EonLux Legacy] Aplicando ajustes da barra superior sem delimitacoes, logo superior minimizar tudo e Launchpad..."
 
 # 1. Remove e oculta Dicionario, LibreOffice, Notas, Xarchiver e Xfburn na build live
 export DEBIAN_FRONTEND=noninteractive
@@ -110,20 +110,29 @@ ALL ALL=(ALL) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth deactivate
 EOF
 chmod 0440 /etc/sudoers.d/eonlux-plymouth
 
-# 6. Atalho da logo na barra superior (abre busca / Launchpad)
+# 6. Script para minimizar todas as janelas e deixar apenas a area de trabalho inicial
+cat <<'EOF' > /usr/local/bin/eonlux-show-desktop
+#!/bin/bash
+if command -v wmctrl >/dev/null 2>&1; then
+    wmctrl -k on 2>/dev/null || true
+fi
+EOF
+chmod +x /usr/local/bin/eonlux-show-desktop
+
+# Atalho da logo no canto superior esquerdo: minimiza todas as janelas e mostra a area de trabalho
 mkdir -p /usr/share/applications
 cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
 [Desktop Entry]
 Type=Application
-Name=Pesquisar no EonLux Legacy
-Exec=eonlux-launchpad
+Name=Área de Trabalho
+Exec=eonlux-show-desktop
 Icon=eonlux-logo
 Terminal=false
 Categories=System;
 NoDisplay=true
 EOF
 
-# 7. Barra superior de menus em texto escrito (apenas as descricoes, sem marcas/caixas)
+# 7. Barra superior de menus em texto escrito (sem delimitacao visual, apenas icones e menus)
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import subprocess
@@ -203,7 +212,7 @@ class TopMenuBar(Gtk.Window):
 
         css = Gtk.CssProvider()
         css.load_from_data(f"""
-            window.top-menubar-win, menubar, menuitem, menubar > menuitem, menubar > menuitem:hover {{
+            window.top-menubar-win, menubar, menuitem, menubar > menuitem, menubar > menuitem:hover, menubar > menuitem:active {{
                 background: none;
                 background-color: transparent;
                 background-image: none;
