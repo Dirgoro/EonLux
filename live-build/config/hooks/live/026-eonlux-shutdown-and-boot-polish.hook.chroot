@@ -21,7 +21,7 @@ css.load_from_data(f"""
             menubar > menuitem > label {{
                 color: #FFFFFF;
                 text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-                font-family: "Inter", "Noto Sans", sans-serif;
+                font-family: 'Inter', 'Noto Sans', sans-serif;
                 font-size: {font_px}px;
                 font-weight: 500;
             }}
