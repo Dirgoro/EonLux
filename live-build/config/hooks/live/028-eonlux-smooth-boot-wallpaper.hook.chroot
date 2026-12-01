@@ -1,0 +1,122 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Otimizando transicao entre Plymouth e papel de parede..."
+
+# 1. Garante que o papel de parede seja aplicado logo que o X/XFCE responder,
+#    sem atrasos desnecessarios antes de encerrar o splash do Plymouth.
+cat <<'EOF' > /usr/local/bin/eonlux-apply-desktop
+#!/bin/bash
+
+WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
+[ ! -f "$WALLPAPER" ] && WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png"
+
+for _ in $(seq 1 40); do
+    if pgrep -x xfwm4 >/dev/null 2>&1 && pgrep -x xfce4-panel >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.05
+done
+
+if command -v xrandr >/dev/null 2>&1; then
+    for out in $(xrandr --query 2>/dev/null | awk '/ connected/{print $1}'); do
+        xrandr --output "$out" --auto 2>/dev/null || true
+    done
+fi
+
+RES=$(xrandr --current 2>/dev/null | grep -oE '[0-9]+x[0-9]+\+' | head -n1 | tr -d '+')
+WIDTH=${RES%x*}
+HEIGHT=${RES#*x}
+WIDTH=${WIDTH:-1280}
+HEIGHT=${HEIGHT:-720}
+
+if [ "$HEIGHT" -le 640 ]; then
+    DPI=96
+    TOP_SIZE=24
+    TOP_ICON=14
+    DOCK_SIZE=40
+    DOCK_ICON=26
+elif [ "$WIDTH" -ge 3200 ] || [ "$HEIGHT" -ge 2000 ]; then
+    DPI=192
+    TOP_SIZE=42
+    TOP_ICON=24
+    DOCK_SIZE=68
+    DOCK_ICON=48
+elif [ "$WIDTH" -ge 2400 ] || [ "$HEIGHT" -ge 1400 ]; then
+    DPI=144
+    TOP_SIZE=34
+    TOP_ICON=20
+    DOCK_SIZE=54
+    DOCK_ICON=38
+else
+    DPI=96
+    TOP_SIZE=28
+    TOP_ICON=16
+    DOCK_SIZE=46
+    DOCK_ICON=30
+fi
+
+xfconf-query -c xfwm4 -p /general/theme -n -t string -s "EonLux-Dark" 2>/dev/null || true
+xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "|HMC" 2>/dev/null || true
+xfconf-query -c xfwm4 -p /general/title_alignment -n -t string -s "left" 2>/dev/null || true
+
+xfconf-query -c xsettings -p /Xft/DPI -n -t int -s "$DPI" 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /panels/panel-1/size -n -t uint -s "$TOP_SIZE" 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /panels/panel-1/icon-size -n -t uint -s "$TOP_ICON" 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /panels/panel-2/size -n -t uint -s "$DOCK_SIZE" 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /panels/panel-2/icon-size -n -t uint -s "$DOCK_ICON" 2>/dev/null || true
+
+xfconf-query -c xfce4-panel -p /panels/panel-2/position -n -t string -s "p=10;x=0;y=0" 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /panels/panel-2/position-locked -n -t bool -s true 2>/dev/null || true
+
+xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || true
+xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-home -n -t bool -s false 2>/dev/null || true
+xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-filesystem -n -t bool -s false 2>/dev/null || true
+xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-trash -n -t bool -s false 2>/dev/null || true
+xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-removable -n -t bool -s false 2>/dev/null || true
+
+CONNECTED_OUTS=$(xrandr --query 2>/dev/null | awk '/ connected/{print $1}')
+for monitor in monitor0 monitorVirtual1 monitor1 Virtual1 eDP-1 LVDS-1 HDMI-1 DP-1 VGA-1 $CONNECTED_OUTS; do
+    xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${monitor}/workspace0/image-style" -n -t int -s 5 2>/dev/null || true
+    xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${monitor}/workspace0/last-image" -n -t string -s "$WALLPAPER" 2>/dev/null || true
+done
+
+for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep "last-image" || true); do
+    xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null || true
+done
+for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep "image-style" || true); do
+    xfconf-query -c xfce4-desktop -p "$prop" -s 5 2>/dev/null || true
+done
+
+if pgrep -x xfdesktop >/dev/null 2>&1; then
+    xfdesktop --reload 2>/dev/null || true
+else
+    xfdesktop 2>/dev/null &
+fi
+
+# Aguarda brevemente o xfdesktop pintar o papel de parede antes de encerrar o Plymouth
+for _ in $(seq 1 15); do
+    if pgrep -x xfdesktop >/dev/null 2>&1; then
+        sleep 0.08
+        break
+    fi
+    sleep 0.05
+done
+
+sudo /usr/bin/plymouth quit 2>/dev/null || true
+EOF
+chmod +x /usr/local/bin/eonlux-apply-desktop
+
+# 2. Garante que o autostart do desktop rode com prioridade limpa na sessao XFCE
+mkdir -p /etc/xdg/autostart
+cat <<'EOF' > /etc/xdg/autostart/eonlux-apply-desktop.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Desktop Setup
+Exec=/usr/local/bin/eonlux-apply-desktop
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-Priority=10
+NoDisplay=true
+EOF
+
+echo "[EonLux Legacy] Transicao de boot e papel de parede otimizada."
