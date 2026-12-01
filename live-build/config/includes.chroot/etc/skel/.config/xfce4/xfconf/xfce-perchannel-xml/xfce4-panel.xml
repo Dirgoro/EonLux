@@ -18,7 +18,6 @@
         <value type="int" value="2"/>
         <value type="int" value="3"/>
         <value type="int" value="4"/>
-        <value type="int" value="20"/>
       </property>
     </property>
     <property name="panel-2" type="empty">
@@ -65,11 +64,7 @@
     </property>
     <property name="plugin-3" type="string" value="power-manager-plugin"/>
     <property name="plugin-4" type="string" value="clock">
-      <property name="digital-format" type="string" value="%a, %d %b  %H:%M  "/>
-    </property>
-    <property name="plugin-20" type="string" value="separator">
-      <property name="expand" type="bool" value="false"/>
-      <property name="style" type="uint" value="0"/>
+      <property name="digital-format" type="string" value="%a, %d %b  %H:%M   "/>
     </property>
     <property name="plugin-10" type="string" value="applicationsmenu">
       <property name="button-title" type="string" value="EonLux Legacy"/>
