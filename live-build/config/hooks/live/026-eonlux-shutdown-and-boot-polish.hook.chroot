@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando ajustes da barra superior sem delimitacoes, logo superior minimizar tudo e Launchpad..."
+echo "[EonLux Legacy] Aplicando botoes inferiores separados, dock suspensa e barra superior sem linhas..."
 
 # 1. Remove e oculta Dicionario, LibreOffice, Notas, Xarchiver e Xfburn na build live
 export DEBIAN_FRONTEND=noninteractive
@@ -119,7 +119,6 @@ fi
 EOF
 chmod +x /usr/local/bin/eonlux-show-desktop
 
-# Atalho da logo no canto superior esquerdo: minimiza todas as janelas e mostra a area de trabalho
 mkdir -p /usr/share/applications
 cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
 [Desktop Entry]
@@ -132,7 +131,122 @@ Categories=System;
 NoDisplay=true
 EOF
 
-# 7. Barra superior de menus em texto escrito (sem delimitacao visual, apenas icones e menus)
+# Botoes flutuantes separados nos cantos inferiores:
+# - Canto inferior esquerdo: icone de aplicativos (abre menu de aplicativos XFCE)
+# - Canto inferior direito: icone do Launchpad (abre eonlux-launchpad)
+cat <<'EOF' > /usr/local/bin/eonlux-corner-docks
+#!/usr/bin/env python3
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+
+class CornerButton(Gtk.Window):
+    def __init__(self, corner, icon_name, tooltip, cmd):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.cmd = cmd
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_accept_focus(False)
+        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.set_app_paintable(True)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+
+        display = Gdk.Display.get_default()
+        mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 720
+        if display:
+            primary = display.get_primary_monitor() or display.get_monitor(0)
+            if primary:
+                geo = primary.get_geometry()
+                mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
+
+        btn_size = max(40, min(58, int(mon_h * 0.062)))
+        margin = max(12, min(24, int(mon_h * 0.02)))
+        icon_px = max(22, int(btn_size * 0.56))
+
+        x_pos = (mon_x + margin) if corner == "left" else (mon_x + mon_w - btn_size - margin)
+        y_pos = mon_y + mon_h - btn_size - margin
+
+        self.move(x_pos, y_pos)
+        self.set_default_size(btn_size, btn_size)
+        self.set_size_request(btn_size, btn_size)
+
+        css = Gtk.CssProvider()
+        css.load_from_data(f"""
+            window.corner-dock-win {{
+                background: transparent;
+                background-color: transparent;
+                background-image: none;
+                border: none;
+                box-shadow: none;
+            }}
+            button.corner-btn {{
+                background-color: rgba(2, 11, 24, 0.56);
+                background-image: none;
+                border: 1px solid rgba(41, 197, 255, 0.45);
+                border-radius: 14px;
+                box-shadow: 0 4px 12px rgba(0, 102, 204, 0.25);
+                padding: 4px;
+            }}
+            button.corner-btn:hover {{
+                background-color: rgba(0, 102, 204, 0.62);
+                border-color: rgba(41, 197, 255, 0.75);
+            }}
+        """.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.get_style_context().add_class("corner-dock-win")
+
+        btn = Gtk.Button()
+        btn.set_tooltip_text(tooltip)
+        btn.get_style_context().add_class("corner-btn")
+
+        theme = Gtk.IconTheme.get_default()
+        try:
+            pixbuf = theme.load_icon(icon_name, icon_px, Gtk.IconLookupFlags.FORCE_SIZE)
+            img = Gtk.Image.new_from_pixbuf(pixbuf)
+        except Exception:
+            img = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.LARGE_TOOLBAR)
+
+        btn.add(img)
+        btn.connect("clicked", self.on_clicked)
+        self.add(btn)
+        self.show_all()
+
+    def on_clicked(self, _btn):
+        subprocess.Popen(self.cmd, shell=True)
+
+
+def main():
+    CornerButton("left", "eonlux-logo", "Aplicativos", "xfce4-popup-applicationsmenu")
+    CornerButton("right", "eonlux-launchpad", "Launchpad", "eonlux-launchpad")
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x /usr/local/bin/eonlux-corner-docks
+
+cat <<'EOF' > /etc/xdg/autostart/eonlux-corner-docks.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Corner Docks
+Exec=/usr/local/bin/eonlux-corner-docks
+OnlyShowIn=XFCE;
+NoDisplay=true
+EOF
+
+# 7. Barra superior de menus em texto escrito (sem nenhuma linha de separacao ou delimitacao)
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import subprocess
