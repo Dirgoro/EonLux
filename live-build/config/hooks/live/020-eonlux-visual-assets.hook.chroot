@@ -1,14 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Gerando ativos visuais, dock fixa no lugar e fundo uniforme nos itens..."
+echo "[EonLux Legacy] Gerando ativos visuais, papel de parede do sistema e dockbar uniforme..."
 
 XFWM_DIR="/usr/share/themes/EonLux-Dark/xfwm4"
 ICON_SVG_DIR="/usr/share/icons/hicolor/scalable/apps"
 ICON_32_DIR="/usr/share/icons/hicolor/32x32/apps"
 ICON_48_DIR="/usr/share/icons/hicolor/48x48/apps"
 BG_DIR="/usr/share/backgrounds/eonlux"
-mkdir -p "$XFWM_DIR" "$ICON_SVG_DIR" "$ICON_32_DIR" "$ICON_48_DIR" "$BG_DIR" "/usr/share/pixmaps"
+XFCONF_SKEL_DIR="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml"
+mkdir -p "$XFWM_DIR" "$ICON_SVG_DIR" "$ICON_32_DIR" "$ICON_48_DIR" "$BG_DIR" "/usr/share/pixmaps" "$XFCONF_SKEL_DIR"
 
 # Botoes das janelas em quadrados proximos e alinhados:
 # Minimizar = quadrado verde | Maximizar = quadrado amarelo | Fechar = quadrado vermelho
@@ -72,8 +73,7 @@ for n in 2 3 4 5; do
 done
 
 # Botoes no lado direito (|HMC): Minimizar, Maximizar, Fechar
-mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
-cat <<'EOF' > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
+cat <<'EOF' > "${XFCONF_SKEL_DIR}/xfwm4.xml"
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0">
   <property name="general" type="empty">
@@ -129,7 +129,9 @@ cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
 .xfce4-panel.dock-panel .button,
 .xfce4-panel.dock-panel tasklist button,
 .xfce4-panel.dock-panel tasklist button:checked,
-.xfce4-panel.dock-panel tasklist button:active {
+.xfce4-panel.dock-panel tasklist button:active,
+.xfce4-panel.dock-panel tasklist button:focus,
+.xfce4-panel.dock-panel tasklist button:selected {
     background-color: rgba(6, 24, 48, 0.62);
     background-image: none;
     border: 1px solid rgba(41, 197, 255, 0.24);
@@ -137,6 +139,7 @@ cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
     padding: 3px 6px;
     margin: 0 3px;
     box-shadow: none;
+    outline: none;
 }
 
 .xfce4-panel.dock-panel button:hover,
@@ -234,7 +237,7 @@ for dst in ("/usr/share/icons/hicolor/32x32/apps/eonlux-logo.png",
         f.write(png)
 PY
 
-if [ ! -f "${BG_DIR}/eonlux-wallpaper-1.jpg" ]; then
+if [ ! -f "${BG_DIR}/eonlux-wallpaper-1.jpg" ] && [ ! -f "${BG_DIR}/eonlux-wallpaper-1.png" ]; then
     python3 - <<'PY'
 import struct, zlib, math
 
@@ -261,6 +264,50 @@ with open("/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png", "wb") as f:
     f.write(png)
 PY
 fi
+
+WALLPAPER_DEFAULT="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
+[ ! -f "$WALLPAPER_DEFAULT" ] && WALLPAPER_DEFAULT="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png"
+
+# Preconfigura xfce4-desktop.xml no /etc/skel para nao usar o fundo padrao do XFCE no primeiro login
+cat <<EOF > "${XFCONF_SKEL_DIR}/xfce4-desktop.xml"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="${WALLPAPER_DEFAULT}"/>
+        </property>
+      </property>
+      <property name="monitorVirtual1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="${WALLPAPER_DEFAULT}"/>
+        </property>
+      </property>
+      <property name="monitor1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="${WALLPAPER_DEFAULT}"/>
+        </property>
+      </property>
+    </property>
+  </property>
+  <property name="desktop-icons" type="empty">
+    <property name="style" type="int" value="0"/>
+    <property name="file-icons" type="empty">
+      <property name="show-home" type="bool" value="false"/>
+      <property name="show-filesystem" type="bool" value="false"/>
+      <property name="show-trash" type="bool" value="false"/>
+      <property name="show-removable" type="bool" value="false"/>
+    </property>
+  </property>
+</channel>
+EOF
 
 for app_file in /usr/share/applications/exo-mail-reader.desktop \
                 /usr/share/applications/xfce4-mail-reader.desktop \
@@ -352,15 +399,15 @@ xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-trash -n -t bool
 xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-removable -n -t bool -s false 2>/dev/null || true
 
 CONNECTED_OUTS=$(xrandr --query 2>/dev/null | awk '/ connected/{print $1}')
-for monitor in monitor0 monitorVirtual1 Virtual1 eDP-1 LVDS-1 HDMI-1 DP-1 VGA-1 $CONNECTED_OUTS; do
+for monitor in monitor0 monitorVirtual1 monitor1 Virtual1 eDP-1 LVDS-1 HDMI-1 DP-1 VGA-1 $CONNECTED_OUTS; do
     xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${monitor}/workspace0/image-style" -n -t int -s 5 2>/dev/null || true
     xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${monitor}/workspace0/last-image" -n -t string -s "$WALLPAPER" 2>/dev/null || true
 done
 
-for prop in $(xfconf-query -c xfce4-desktop -l | grep "last-image" || true); do
+for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep "last-image" || true); do
     xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null || true
 done
-for prop in $(xfconf-query -c xfce4-desktop -l | grep "image-style" || true); do
+for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep "image-style" || true); do
     xfconf-query -c xfce4-desktop -p "$prop" -s 5 2>/dev/null || true
 done
 
