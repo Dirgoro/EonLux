@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Gerando ativos visuais, botoes a direita mais proximos, barra limpa e contorno translucido na dock..."
+echo "[EonLux Legacy] Gerando ativos visuais, dock com itens arredondados translucidos e logo limpa..."
 
 XFWM_DIR="/usr/share/themes/EonLux-Dark/xfwm4"
 ICON_SVG_DIR="/usr/share/icons/hicolor/scalable/apps"
@@ -86,30 +86,11 @@ cat <<'EOF' > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
 EOF
 
 # CSS do painel XFCE:
-# - Barra superior sem linhas/marcas extras, exibindo apenas as descricoes e icones
-# - Dock sem linhas/marcas divisórias internas e com contorno translucido azul do sistema
+# - Sem linhas/marcas visuais em toda a barra superior e sem linhas divisórias na dock
+# - Dock com contorno translucido na cor azul do sistema e fundo arredondado translucido nos itens
 mkdir -p /etc/skel/.config/gtk-3.0
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
 .xfce4-panel {
-    border: none;
-    box-shadow: none;
-}
-
-.xfce4-panel separator,
-.xfce4-panel .separator {
-    background: transparent;
-    background-color: transparent;
-    border: none;
-    box-shadow: none;
-    min-width: 0;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    color: transparent;
-}
-
-.xfce4-panel button,
-.xfce4-panel .button {
     background: transparent;
     background-color: transparent;
     background-image: none;
@@ -117,10 +98,58 @@ cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
     box-shadow: none;
 }
 
+.xfce4-panel separator,
+.xfce4-panel .separator,
+.xfce4-panel widget,
+.xfce4-panel box {
+    background: transparent;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    outline: none;
+}
+
+.xfce4-panel separator,
+.xfce4-panel .separator {
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    color: transparent;
+}
+
 .xfce4-panel.dock-panel {
-    border: 1px solid rgba(41, 197, 255, 0.42);
-    border-radius: 14px;
-    box-shadow: 0 0 12px rgba(0, 102, 204, 0.25);
+    background-color: rgba(2, 11, 24, 0.45);
+    border: 1px solid rgba(41, 197, 255, 0.45);
+    border-radius: 16px;
+    padding: 3px 8px;
+    box-shadow: 0 0 14px rgba(0, 102, 204, 0.28);
+}
+
+.xfce4-panel.dock-panel button,
+.xfce4-panel.dock-panel .button,
+.xfce4-panel.dock-panel tasklist button {
+    background-color: rgba(6, 24, 48, 0.52);
+    background-image: none;
+    border: 1px solid rgba(41, 197, 255, 0.22);
+    border-radius: 11px;
+    padding: 3px 5px;
+    margin: 0 2px;
+    box-shadow: none;
+}
+
+.xfce4-panel.dock-panel button:hover,
+.xfce4-panel.dock-panel .button:hover,
+.xfce4-panel.dock-panel tasklist button:hover {
+    background-color: rgba(0, 102, 204, 0.55);
+    border-color: rgba(41, 197, 255, 0.55);
+}
+
+.xfce4-panel.dock-panel button:checked,
+.xfce4-panel.dock-panel tasklist button:checked {
+    background-color: rgba(41, 197, 255, 0.28);
+    border-color: rgba(41, 197, 255, 0.65);
 }
 EOF
 
@@ -317,6 +346,7 @@ xfconf-query -c xfce4-panel -p /panels/panel-1/size -n -t uint -s "$TOP_SIZE" 2>
 xfconf-query -c xfce4-panel -p /panels/panel-1/icon-size -n -t uint -s "$TOP_ICON" 2>/dev/null || true
 xfconf-query -c xfce4-panel -p /panels/panel-2/size -n -t uint -s "$DOCK_SIZE" 2>/dev/null || true
 xfconf-query -c xfce4-panel -p /panels/panel-2/icon-size -n -t uint -s "$DOCK_ICON" 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /plugins/plugin-10/show-button-title -n -t bool -s false 2>/dev/null || true
 
 xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || true
 xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-home -n -t bool -s false 2>/dev/null || true
