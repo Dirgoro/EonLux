@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando polimento de encerramento, boot e interface..."
+echo "[EonLux Legacy] Aplicando polimento de encerramento, boot, barra superior e Launchpad..."
 
 # 1. Remove e oculta Dicionario, LibreOffice, Notas, Xarchiver e Xfburn na build live
 export DEBIAN_FRONTEND=noninteractive
@@ -180,27 +180,27 @@ class CornerButton(Gtk.Window):
         self.set_size_request(btn_size, btn_size)
 
         css = Gtk.CssProvider()
-        css.load_from_data(f"""
-            window.corner-dock-win {{
+        css.load_from_data(b"""
+            window.corner-dock-win {
                 background: transparent;
                 background-color: transparent;
                 background-image: none;
                 border: none;
                 box-shadow: none;
-            }}
-            button.corner-btn {{
+            }
+            button.corner-btn {
                 background-color: rgba(2, 11, 24, 0.56);
                 background-image: none;
                 border: 1px solid rgba(41, 197, 255, 0.45);
                 border-radius: 14px;
                 box-shadow: 0 4px 12px rgba(0, 102, 204, 0.25);
                 padding: 4px;
-            }}
-            button.corner-btn:hover {{
+            }
+            button.corner-btn:hover {
                 background-color: rgba(0, 102, 204, 0.62);
                 border-color: rgba(41, 197, 255, 0.75);
-            }}
-        """.encode("utf-8"))
+            }
+        """)
         Gtk.StyleContext.add_provider_for_screen(
             screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
@@ -246,7 +246,7 @@ OnlyShowIn=XFCE;
 NoDisplay=true
 EOF
 
-# 7. Barra superior de menus em texto escrito (sem nenhuma linha de separacao ou delimitacao)
+# 7. Barra superior de menus limpa (sem marcas de divisao e com opcoes uteis do sistema)
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import subprocess
@@ -258,37 +258,38 @@ from gi.repository import Gtk, Gdk
 
 MENUS = [
     ("Arquivo", [
-        ("Nova Janela de Ficheiros", "thunar"),
+        ("Nova Janela de Arquivos", "thunar"),
         ("Novo Documento de Texto", "mousepad"),
-        ("Capturar Ecrã", "xfce4-screenshooter"),
+        ("Capturar Tela", "xfce4-screenshooter"),
         ("---", None),
-        ("Terminar Sessão / Desligar...", "xfce4-session-logout"),
+        ("Encerrar Sessão / Desligar...", "xfce4-session-logout"),
     ]),
     ("Editar", [
-        ("Definições do Sistema", "xfce4-settings-manager"),
+        ("Configurações do Sistema", "xfce4-settings-manager"),
         ("Aparência e Temas", "xfce4-appearance-settings"),
         ("Teclado e Atalhos", "xfce4-keyboard-settings"),
-        ("Rato e Touchpad", "xfce4-mouse-settings"),
+        ("Mouse e Touchpad", "xfce4-mouse-settings"),
     ]),
     ("Visualizar", [
-        ("Abrir Launchpad (Aplicações)", "eonlux-launchpad"),
-        ("Definições de Ecrã / Resolução", "xfce4-display-settings"),
-        ("Fundo de Ambiente de Trabalho", "xfdesktop-settings"),
+        ("Abrir Launchpad", "eonlux-launchpad"),
+        ("Mostrar Área de Trabalho", "eonlux-show-desktop"),
+        ("Configurações de Tela / Resolução", "xfce4-display-settings"),
+        ("Papel de Parede", "xfdesktop-settings"),
     ]),
     ("Ir", [
         ("Pasta Pessoal", "thunar ~"),
-        ("Computador / Sistemas de Ficheiros", "thunar computer:///"),
-        ("Lixo", "thunar trash:///"),
+        ("Computador / Sistemas de Arquivos", "thunar computer:///"),
+        ("Lixeira", "thunar trash:///"),
         ("Navegador Web", "firefox-esr"),
     ]),
     ("Janela", [
-        ("Gestor de Janelas", "xfwm4-settings"),
-        ("Definições do Compositor", "xfwm4-tweaks-settings"),
+        ("Gerenciador de Janelas", "xfwm4-settings"),
+        ("Ajustes do Compositor", "xfwm4-tweaks-settings"),
         ("Áreas de Trabalho", "xfwm4-workspace-settings"),
     ]),
     ("Ajuda", [
-        ("Pesquisar Aplicações e Recursos", "eonlux-launchpad"),
-        ("Gestor de Tarefas", "xfce4-taskmanager"),
+        ("Buscar Aplicações", "eonlux-launchpad"),
+        ("Gerenciador de Tarefas", "xfce4-taskmanager"),
     ]),
 ]
 
@@ -322,7 +323,7 @@ class TopMenuBar(Gtk.Window):
         font_px = 12 if mon_h <= 640 else (16 if mon_h >= 2000 else (14 if mon_h >= 1400 else 13))
 
         self.move(mon_x + left_offset, mon_y)
-        self.set_default_size(430, bar_h)
+        self.set_default_size(460, bar_h)
 
         css_text = """
             window.top-menubar-win,
@@ -417,7 +418,7 @@ OnlyShowIn=XFCE;
 NoDisplay=true
 EOF
 
-# 8. Launchpad flutuante centralizada: proporcao adaptativa, sem vazar da area e legendas nitidas
+# 8. Launchpad flutuante centralizada: abertura confiavel, proporcao adaptativa e legendas nitidas
 cat <<'EOF' > /usr/local/bin/eonlux-launchpad
 #!/usr/bin/env python3
 import cairo
@@ -495,52 +496,51 @@ class LaunchpadWindow(Gtk.Window):
         font_search = max(12, min(16, round(13.0 * prop_scale, 1)))
         font_cat = max(11, min(15, round(12.0 * prop_scale, 1)))
 
-        css = Gtk.CssProvider()
-        css.load_from_data(f"""
-            window.launchpad-overlay {{
+        css_text = """
+            window.launchpad-overlay {
                 background: none;
                 background-color: transparent;
                 background-image: none;
-                font-family: "Inter", "Noto Sans", sans-serif;
-            }}
-            entry.search-box {{
+                font-family: Inter, Noto Sans, sans-serif;
+            }
+            entry.search-box {
                 background-color: rgba(4, 16, 34, 0.88);
                 color: #F0F9FF;
                 border: 1px solid rgba(41, 197, 255, 0.42);
                 border-radius: 10px;
                 padding: 6px 12px;
-                font-size: {font_search}px;
+                font-size: __FONT_SEARCH__px;
                 box-shadow: none;
-            }}
-            button.cat-btn {{
+            }
+            button.cat-btn {
                 background: none;
                 background-color: transparent;
                 border: none;
                 border-radius: 999px;
                 padding: 4px 12px;
                 color: rgba(235, 246, 255, 0.82);
-                font-size: {font_cat}px;
+                font-size: __FONT_CAT__px;
                 font-weight: 500;
                 box-shadow: none;
-            }}
-            button.cat-btn:hover {{
+            }
+            button.cat-btn:hover {
                 background-color: rgba(41, 197, 255, 0.18);
                 color: #FFFFFF;
-            }}
-            button.cat-active {{
+            }
+            button.cat-active {
                 background-color: rgba(0, 102, 204, 0.55);
                 color: #FFFFFF;
                 font-weight: 600;
-            }}
-            flowbox, flowboxchild, scrolledwindow, viewport {{
+            }
+            flowbox, flowboxchild, scrolledwindow, viewport {
                 background: none;
                 background-color: transparent;
                 background-image: none;
                 border: none;
                 padding: 0;
                 margin: 0;
-            }}
-            button.app-clean {{
+            }
+            button.app-clean {
                 background: none;
                 background-color: transparent;
                 background-image: none;
@@ -548,24 +548,27 @@ class LaunchpadWindow(Gtk.Window):
                 border-radius: 10px;
                 padding: 4px 2px;
                 box-shadow: none;
-            }}
-            button.app-clean:hover {{
+            }
+            button.app-clean:hover {
                 background-color: rgba(41, 197, 255, 0.18);
-            }}
-            label.app-caption {{
+            }
+            label.app-caption {
                 background-color: rgba(2, 11, 24, 0.78);
                 color: #FFFFFF;
                 border-radius: 6px;
                 padding: 2px 6px;
-                font-size: {font_caption}px;
+                font-size: __FONT_CAPTION__px;
                 font-weight: 600;
-            }}
-            label.section-heading {{
+            }
+            label.section-heading {
                 color: rgba(240, 249, 255, 0.94);
-                font-size: {font_search}px;
+                font-size: __FONT_SEARCH__px;
                 font-weight: 600;
-            }}
-        """.encode("utf-8"))
+            }
+        """.replace("__FONT_SEARCH__", str(font_search)).replace("__FONT_CAT__", str(font_cat)).replace("__FONT_CAPTION__", str(font_caption))
+
+        css = Gtk.CssProvider()
+        css.load_from_data(css_text.encode("utf-8"))
         Gtk.StyleContext.add_provider_for_screen(
             screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
@@ -580,7 +583,6 @@ class LaunchpadWindow(Gtk.Window):
         self.connect("draw", self.on_draw_card)
         self.connect("key-press-event", self.on_key_press)
         self.connect("button-press-event", self.on_button_event)
-        self.connect("button-release-event", self.on_button_event)
         self.connect("realize", self.on_realize)
 
         fixed = Gtk.Fixed()
@@ -640,28 +642,18 @@ class LaunchpadWindow(Gtk.Window):
         self.apps = self.load_apps()
         self.populate("", None)
         self.show_all()
-        GLib.idle_add(self.try_grab_pointer)
+        self.present()
+        GLib.idle_add(self.focus_search)
+
+    def focus_search(self):
+        self.present()
+        self.search_entry.grab_focus()
+        return False
 
     def on_realize(self, widget):
         gdk_win = widget.get_window()
         if gdk_win and self.has_rgba:
             gdk_win.set_background_rgba(Gdk.RGBA(0.0, 0.0, 0.0, 0.0))
-
-    def try_grab_pointer(self):
-        display = Gdk.Display.get_default()
-        gdk_win = self.get_window()
-        if display and gdk_win:
-            seat = display.get_default_seat()
-            if seat:
-                seat.grab(
-                    gdk_win,
-                    Gdk.SeatCapabilities.POINTER,
-                    True,
-                    None,
-                    None,
-                    None,
-                )
-        return False
 
     def rounded_rect_path(self, cr, x, y, w, h, r):
         cr.new_sub_path()
@@ -688,12 +680,12 @@ class LaunchpadWindow(Gtk.Window):
 
         self.rounded_rect_path(cr, x + 0.5, y + 0.5, w - 1.0, h - 1.0, r)
         grad = cairo.LinearGradient(x, y, x, y + h)
-        grad.add_color_stop_rgba(0.0, 0.006, 0.024, 0.055, 0.72)
-        grad.add_color_stop_rgba(1.0, 0.012, 0.050, 0.105, 0.76)
+        grad.add_color_stop_rgba(0.0, 0.006, 0.024, 0.055, 0.78)
+        grad.add_color_stop_rgba(1.0, 0.012, 0.050, 0.105, 0.82)
         cr.set_source(grad)
         cr.fill_preserve()
 
-        cr.set_source_rgba(0.16, 0.77, 1.0, 0.28)
+        cr.set_source_rgba(0.16, 0.77, 1.0, 0.34)
         cr.set_line_width(1.0)
         cr.stroke()
         return False
@@ -754,4 +746,73 @@ class LaunchpadWindow(Gtk.Window):
                 except Exception:
                     pass
             return Gtk.Image.new_from_gicon(icon, Gtk.IconSize.DIALOG)
-        return Gtk.Image.new_from_icon_name("application-x-executable
+        return Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
+
+    def populate(self, query, allowed_cats):
+        for child in self.flow.get_children():
+            self.flow.remove(child)
+        q = query.strip().lower()
+        for name, app_info, cats_set in self.apps:
+            if allowed_cats and not (cats_set & allowed_cats):
+                continue
+            if q and q not in name.lower():
+                continue
+
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("app-clean")
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            box.set_size_request(self.tile_w, self.tile_h)
+
+            img = self.resolve_icon(app_info)
+
+            lbl = Gtk.Label(label=name)
+            lbl.set_line_wrap(True)
+            lbl.set_max_width_chars(self.max_chars)
+            lbl.set_ellipsize(3)
+            lbl.set_justify(Gtk.Justification.CENTER)
+            lbl.set_halign(Gtk.Align.CENTER)
+            lbl.get_style_context().add_class("app-caption")
+
+            box.pack_start(img, False, False, 0)
+            box.pack_start(lbl, False, False, 0)
+            btn.add(box)
+            btn.connect("clicked", self.on_launch, app_info)
+            self.flow.add(btn)
+        self.flow.show_all()
+
+    def on_search_changed(self, entry):
+        cats = dict(CATEGORIES).get(self.active_category)
+        self.populate(entry.get_text(), cats)
+
+    def on_launch(self, _btn, app_info):
+        try:
+            app_info.launch([], None)
+        except Exception:
+            pass
+        Gtk.main_quit()
+
+    def on_button_event(self, _widget, event):
+        if event.type == Gdk.EventType.BUTTON_PRESS:
+            rx = event.x_root - self.mon_x
+            ry = event.y_root - self.mon_y
+            inside_x = self.card_x <= rx <= (self.card_x + self.card_w)
+            inside_y = self.card_y <= ry <= (self.card_y + self.card_h)
+            if not (inside_x and inside_y):
+                Gtk.main_quit()
+                return True
+        return False
+
+    def on_key_press(self, _widget, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    win = LaunchpadWindow()
+    Gtk.main()
+EOF
+chmod +x /usr/local/bin/eonlux-launchpad
+
+echo "[EonLux Legacy] Configuracao concluida."
