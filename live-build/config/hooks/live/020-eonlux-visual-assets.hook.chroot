@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Gerando ativos visuais, botoes a direita, barra limpa e contorno translucido na dock..."
+echo "[EonLux Legacy] Gerando ativos visuais, botoes a direita mais proximos, barra limpa e contorno translucido na dock..."
 
 XFWM_DIR="/usr/share/themes/EonLux-Dark/xfwm4"
 ICON_SVG_DIR="/usr/share/icons/hicolor/scalable/apps"
@@ -10,7 +10,7 @@ ICON_48_DIR="/usr/share/icons/hicolor/48x48/apps"
 BG_DIR="/usr/share/backgrounds/eonlux"
 mkdir -p "$XFWM_DIR" "$ICON_SVG_DIR" "$ICON_32_DIR" "$ICON_48_DIR" "$BG_DIR" "/usr/share/pixmaps"
 
-# Botoes das janelas em quadrados espacados:
+# Botoes das janelas em quadrados proximos e alinhados:
 # Minimizar = quadrado verde | Maximizar = quadrado amarelo | Fechar = quadrado vermelho
 gerar_botao_quadrado_xfwm() {
     local arquivo="$1"
@@ -18,8 +18,8 @@ gerar_botao_quadrado_xfwm() {
     local stroke_cor="$3"
 
     cat > "$arquivo" <<EOF
-<svg xmlns="http://www.w3.org/2000/svg" width="22" height="18" viewBox="0 0 22 18">
-  <rect x="5" y="3" width="12" height="12" rx="2" fill="${fill_cor}" stroke="${stroke_cor}" stroke-width="1.3"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18">
+  <rect x="3" y="3" width="12" height="12" rx="2" fill="${fill_cor}" stroke="${stroke_cor}" stroke-width="1.3"/>
 </svg>
 EOF
 }
@@ -43,7 +43,7 @@ active_text_color=#E6F4FF
 inactive_text_color=#7A96B2
 title_shadow_active=false
 title_shadow_inactive=false
-button_spacing=6
+button_spacing=2
 button_offset=6
 maximized_border_width=0
 border_width=2
