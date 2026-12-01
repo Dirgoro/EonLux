@@ -28,9 +28,10 @@
     </property>
     <property name="panel-2" type="empty">
       <property name="position" type="string" value="p=10;x=0;y=0"/>
-      <property name="length" type="uint" value="100"/>
+      <property name="length" type="uint" value="48"/>
+      <property name="length-adjust" type="bool" value="true"/>
       <property name="position-locked" type="bool" value="true"/>
-      <property name="size" type="uint" value="44"/>
+      <property name="size" type="uint" value="46"/>
       <property name="icon-size" type="uint" value="30"/>
       <property name="autohide-behavior" type="uint" value="0"/>
       <property name="keep-above" type="bool" value="false"/>
@@ -39,18 +40,16 @@
         <value type="double" value="0.007843"/>
         <value type="double" value="0.043137"/>
         <value type="double" value="0.094118"/>
-        <value type="double" value="0.450000"/>
+        <value type="double" value="0.480000"/>
       </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="10"/>
-        <value type="int" value="11"/>
         <value type="int" value="12"/>
         <value type="int" value="13"/>
         <value type="int" value="14"/>
         <value type="int" value="15"/>
         <value type="int" value="16"/>
         <value type="int" value="18"/>
-        <value type="int" value="17"/>
         <value type="int" value="19"/>
       </property>
     </property>
@@ -77,10 +76,6 @@
       <property name="button-icon" type="string" value="eonlux-logo"/>
       <property name="show-button-title" type="bool" value="false"/>
       <property name="show-generic-names" type="bool" value="false"/>
-    </property>
-    <property name="plugin-11" type="string" value="separator">
-      <property name="expand" type="bool" value="true"/>
-      <property name="style" type="uint" value="0"/>
     </property>
     <property name="plugin-12" type="string" value="launcher">
       <property name="items" type="array">
@@ -112,10 +107,6 @@
       <property name="show-labels" type="bool" value="false"/>
       <property name="flat-buttons" type="bool" value="false"/>
       <property name="include-all-workspaces" type="bool" value="true"/>
-    </property>
-    <property name="plugin-17" type="string" value="separator">
-      <property name="expand" type="bool" value="true"/>
-      <property name="style" type="uint" value="0"/>
     </property>
     <property name="plugin-19" type="string" value="launcher">
       <property name="items" type="array">
