@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando botoes inferiores separados, dock suspensa e barra superior sem linhas..."
+echo "[EonLux Legacy] Aplicando polimento de encerramento, boot e interface..."
 
 # 1. Remove e oculta Dicionario, LibreOffice, Notas, Xarchiver e Xfburn na build live
 export DEBIAN_FRONTEND=noninteractive
@@ -55,7 +55,7 @@ ExecStart=
 ExecStart=/bin/true
 EOF
 
-# 4. Servico dedicado ao encerramento (sem exibir frases de arranque)
+# 4. Servico dedicado ao encerramento (apenas status de encerramento, sem frases de arranque)
 cat <<'EOF' > /usr/local/bin/eonlux-run-shutdown-splash
 #!/bin/bash
 set +e
@@ -74,8 +74,8 @@ fi
 if [ -x /usr/bin/plymouth ]; then
     /usr/bin/plymouth change-mode --shutdown >/dev/null 2>&1
     /usr/bin/plymouth show-splash >/dev/null 2>&1
-    for pct in 15 35 55 75 90 100; do
-        /usr/bin/plymouth --update="A encerrar sessao (${pct}%)" >/dev/null 2>&1
+    for pct in 20 50 80 100; do
+        /usr/bin/plymouth --update="Encerrando o EonLux Legacy (${pct}%)" >/dev/null 2>&1
         sleep 0.2
     done
 fi
