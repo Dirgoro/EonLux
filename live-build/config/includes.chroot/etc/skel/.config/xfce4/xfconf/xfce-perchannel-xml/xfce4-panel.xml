@@ -11,7 +11,13 @@
       <property name="size" type="uint" value="28"/>
       <property name="icon-size" type="uint" value="16"/>
       <property name="autohide-behavior" type="uint" value="0"/>
-      <property name="background-style" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.007843"/>
+        <value type="double" value="0.043137"/>
+        <value type="double" value="0.094118"/>
+        <value type="double" value="0.350000"/>
+      </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="5"/>
         <value type="int" value="1"/>
@@ -33,7 +39,7 @@
         <value type="double" value="0.007843"/>
         <value type="double" value="0.043137"/>
         <value type="double" value="0.094118"/>
-        <value type="double" value="0.000000"/>
+        <value type="double" value="0.450000"/>
       </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="10"/>
