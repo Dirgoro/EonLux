@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando ajustes da Launchpad, menus superiores e encerramento..."
+echo "[EonLux Legacy] Aplicando ajustes da barra superior limpa, Launchpad e encerramento..."
 
 # 1. Remove e oculta Dicionario, LibreOffice, Notas, Xarchiver e Xfburn na build live
 export DEBIAN_FRONTEND=noninteractive
@@ -123,7 +123,7 @@ Categories=System;
 NoDisplay=true
 EOF
 
-# 7. Barra superior de menus em texto escrito (Arquivo, Editar, Visualizar, Ir, Janela, Ajuda)
+# 7. Barra superior de menus em texto escrito (apenas as descricoes, sem marcas/caixas)
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import subprocess
@@ -203,19 +203,18 @@ class TopMenuBar(Gtk.Window):
 
         css = Gtk.CssProvider()
         css.load_from_data(f"""
-            window.top-menubar-win, menubar, menuitem {{
+            window.top-menubar-win, menubar, menuitem, menubar > menuitem, menubar > menuitem:hover {{
                 background: none;
                 background-color: transparent;
                 background-image: none;
                 border: none;
+                border-width: 0;
                 box-shadow: none;
+                outline: none;
             }}
             menubar > menuitem {{
                 padding: 2px 9px;
-                border-radius: 6px;
-            }}
-            menubar > menuitem:hover {{
-                background-color: rgba(255, 255, 255, 0.14);
+                margin: 0;
             }}
             menubar > menuitem > label {{
                 color: #FFFFFF;
@@ -223,6 +222,9 @@ class TopMenuBar(Gtk.Window):
                 font-family: "Inter", "Noto Sans", sans-serif;
                 font-size: {font_px}px;
                 font-weight: 500;
+            }}
+            menubar > menuitem:hover > label {{
+                color: #29C5FF;
             }}
             menu {{
                 background-color: rgba(6, 24, 48, 0.96);
@@ -327,7 +329,6 @@ class LaunchpadWindow(Gtk.Window):
         self.set_default_size(self.mon_w, self.mon_h)
         self.set_size_request(self.mon_w, self.mon_h)
 
-        # Dimensoes do cartao proporcionais a tela e ao aspecto atual
         aspect = self.mon_w / max(1, self.mon_h)
         width_ratio = 0.64 if aspect >= 1.4 else 0.72
         height_ratio = 0.60 if self.mon_h >= 720 else 0.66
@@ -338,7 +339,6 @@ class LaunchpadWindow(Gtk.Window):
         self.card_y = max(34, (self.mon_h - self.card_h) // 2 - 8)
         self.radius = max(12, min(24, int(min(self.card_w, self.card_h) * 0.04)))
 
-        # Margens internas proporcionais ao cartao + folga para barra de rolagem
         pad_v = max(14, int(self.card_h * 0.04))
         pad_h = max(20, int(self.card_w * 0.04))
         scrollbar_reserve = 20
@@ -346,7 +346,6 @@ class LaunchpadWindow(Gtk.Window):
         grid_w = max(280, usable_w - scrollbar_reserve)
         grid_h = max(170, self.card_h - int(self.card_h * 0.33))
 
-        # Colunas e escala proporcionais a largura/altura da grade e da tela
         screen_scale = min(self.mon_w / 1280.0, self.mon_h / 720.0)
         cols = 5 if grid_w < 640 else (6 if grid_w < 920 else 7)
         col_spacing = max(6, int(8 * max(0.8, min(1.4, screen_scale))))
