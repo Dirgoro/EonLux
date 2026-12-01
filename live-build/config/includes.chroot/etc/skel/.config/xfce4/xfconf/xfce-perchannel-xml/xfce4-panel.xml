@@ -65,7 +65,7 @@
     </property>
     <property name="plugin-3" type="string" value="power-manager-plugin"/>
     <property name="plugin-4" type="string" value="clock">
-      <property name="digital-format" type="string" value="%a, %d %b  %H:%M"/>
+      <property name="digital-format" type="string" value="%a, %d %b  %H:%M  "/>
     </property>
     <property name="plugin-20" type="string" value="separator">
       <property name="expand" type="bool" value="false"/>
