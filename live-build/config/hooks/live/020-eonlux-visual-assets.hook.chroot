@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Gerando ativos visuais, dock suspensa com cantos arredondados e barra superior limpa..."
+echo "[EonLux Legacy] Gerando ativos visuais, dock fixa no lugar e fundo uniforme nos itens..."
 
 XFWM_DIR="/usr/share/themes/EonLux-Dark/xfwm4"
 ICON_SVG_DIR="/usr/share/icons/hicolor/scalable/apps"
@@ -87,7 +87,7 @@ EOF
 
 # CSS do painel XFCE:
 # - Barra superior sem linhas/marcas divisorias
-# - Dockbar suspensa (espaco abaixo), cantos arredondados e cores do sistema (#020B18 / #061830 / #29C5FF / #0066CC)
+# - Dockbar suspensa com cantos arredondados e mesmo fundo normal em todos os itens (incluindo tasklist)
 mkdir -p /etc/skel/.config/gtk-3.0
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
 .xfce4-panel,
@@ -127,7 +127,9 @@ cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
 
 .xfce4-panel.dock-panel button,
 .xfce4-panel.dock-panel .button,
-.xfce4-panel.dock-panel tasklist button {
+.xfce4-panel.dock-panel tasklist button,
+.xfce4-panel.dock-panel tasklist button:checked,
+.xfce4-panel.dock-panel tasklist button:active {
     background-color: rgba(6, 24, 48, 0.62);
     background-image: none;
     border: 1px solid rgba(41, 197, 255, 0.24);
@@ -142,12 +144,6 @@ cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
 .xfce4-panel.dock-panel tasklist button:hover {
     background-color: rgba(0, 102, 204, 0.58);
     border-color: rgba(41, 197, 255, 0.60);
-}
-
-.xfce4-panel.dock-panel button:checked,
-.xfce4-panel.dock-panel tasklist button:checked {
-    background-color: rgba(8, 76, 127, 0.72);
-    border-color: rgba(41, 197, 255, 0.72);
 }
 EOF
 
@@ -345,13 +341,9 @@ xfconf-query -c xfce4-panel -p /panels/panel-1/icon-size -n -t uint -s "$TOP_ICO
 xfconf-query -c xfce4-panel -p /panels/panel-2/size -n -t uint -s "$DOCK_SIZE" 2>/dev/null || true
 xfconf-query -c xfce4-panel -p /panels/panel-2/icon-size -n -t uint -s "$DOCK_ICON" 2>/dev/null || true
 
-# Centraliza o panel-2 horizontalmente e deixa espaco abaixo dele para parecer suspenso
-PANEL2_W=$((WIDTH * 44 / 100))
-[ "$PANEL2_W" -lt 260 ] && PANEL2_W=260
-PANEL2_X=$(( (WIDTH - PANEL2_W) / 2 ))
-PANEL2_Y=$((HEIGHT - DOCK_SIZE - 16))
-xfconf-query -c xfce4-panel -p /panels/panel-2/position-locked -n -t bool -s false 2>/dev/null || true
-xfconf-query -c xfce4-panel -p /panels/panel-2/position -n -t string -s "p=0;x=${PANEL2_X};y=${PANEL2_Y}" 2>/dev/null || true
+# Mantem o panel-2 ancorado na base central e bloqueado contra movimentacao
+xfconf-query -c xfce4-panel -p /panels/panel-2/position -n -t string -s "p=10;x=0;y=0" 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /panels/panel-2/position-locked -n -t bool -s true 2>/dev/null || true
 
 xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || true
 xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-home -n -t bool -s false 2>/dev/null || true
