@@ -284,7 +284,7 @@ OnlyShowIn=XFCE;
 NoDisplay=true
 EOF
 
-# 8. Launchpad flutuante centralizada: transparencia real e fechamento ao clicar fora
+# 8. Launchpad flutuante centralizada: tom escuro com transparencia ajustada sobre o wallpaper
 cat <<'EOF' > /usr/local/bin/eonlux-launchpad
 #!/usr/bin/env python3
 import cairo
@@ -360,7 +360,7 @@ class LaunchpadWindow(Gtk.Window):
                 font-family: "Inter", "Noto Sans", sans-serif;
             }}
             entry.search-box {{
-                background-color: rgba(6, 24, 48, 0.85);
+                background-color: rgba(4, 16, 34, 0.85);
                 color: #E6F4FF;
                 border: 1px solid rgba(41, 197, 255, 0.35);
                 border-radius: 10px;
@@ -532,7 +532,7 @@ class LaunchpadWindow(Gtk.Window):
             cr.set_source_rgba(0.0, 0.0, 0.0, 0.0)
             cr.paint()
         else:
-            cr.set_source_rgb(0.012, 0.055, 0.125)
+            cr.set_source_rgb(0.006, 0.024, 0.055)
             cr.paint()
         cr.restore()
 
@@ -542,8 +542,8 @@ class LaunchpadWindow(Gtk.Window):
 
         self.rounded_rect_path(cr, x + 0.5, y + 0.5, w - 1.0, h - 1.0, r)
         grad = cairo.LinearGradient(x, y, x, y + h)
-        grad.add_color_stop_rgba(0.0, 0.012, 0.055, 0.125, 0.86)
-        grad.add_color_stop_rgba(1.0, 0.028, 0.115, 0.225, 0.88)
+        grad.add_color_stop_rgba(0.0, 0.006, 0.024, 0.055, 0.72)
+        grad.add_color_stop_rgba(1.0, 0.012, 0.050, 0.105, 0.76)
         cr.set_source(grad)
         cr.fill_preserve()
 
