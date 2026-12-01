@@ -1,0 +1,175 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Configurando tela de desligamento limpa..."
+
+PLYMOUTH_DIR="/usr/share/plymouth/themes/eonlux-shutdown"
+mkdir -p "$PLYMOUTH_DIR"
+
+# Gera imagem de fundo escura na paleta do sistema (1280x720)
+python3 - <<'PY'
+import struct, zlib, math
+
+w, h = 1280, 720
+cx, cy = w * 0.5, h * 0.45
+max_d = math.hypot(cx, cy)
+raw = bytearray()
+
+for y in range(h):
+    raw.append(0)
+    for x in range(w):
+        t = min(1.0, math.hypot(x - cx, y - cy) / max_d)
+        k = (1.0 - t) ** 1.6
+        r = int(2 + k * 8)
+        g = int(11 + k * 34)
+        b = int(24 + k * 72)
+        raw.extend((r, g, b))
+
+def chunk(tag, data):
+    return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+
+ihdr = struct.pack("!IIBBBBB", w, h, 8, 2, 0, 0, 0)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
+with open("/usr/share/plymouth/themes/eonlux-shutdown/background.png", "wb") as f:
+    f.write(png)
+PY
+
+# Gera emblema do sistema (96x96)
+python3 - <<'PY'
+import struct, zlib, math
+
+w = h = 96
+cx = cy = 47.5
+raw = bytearray()
+
+for y in range(h):
+    raw.append(0)
+    for x in range(w):
+        dx = x - cx
+        dy = y - cy
+        dist = math.hypot(dx, dy)
+        r, g, b, a = 0, 0, 0, 0
+        if dist <= 41.0:
+            r, g, b, a = 2, 11, 24, 255
+        if 37.5 <= dist <= 41.5:
+            r, g, b, a = 41, 197, 255, 255
+        arc1 = abs((dy + 4.0) - (-0.015 * (dx * dx) + 10.0))
+        if dist < 35.0 and arc1 <= 3.2:
+            r, g, b, a = 41, 197, 255, 255
+        arc2 = abs((dy + 8.0) - (-0.012 * (dx * dx) + 7.5))
+        if dist < 32.0 and arc2 <= 2.6:
+            r, g, b, a = 0, 102, 204, 255
+        raw.extend((r, g, b, a))
+
+def chunk(tag, data):
+    return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+
+ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+with open("/usr/share/plymouth/themes/eonlux-shutdown/emblem.png", "wb") as f:
+    f.write(png)
+PY
+
+cat <<'EOF' > "${PLYMOUTH_DIR}/eonlux-shutdown.plymouth"
+[Plymouth Theme]
+Name=EonLux Shutdown
+Description=Tela de encerramento do EonLux Legacy
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/eonlux-shutdown
+ScriptFile=/usr/share/plymouth/themes/eonlux-shutdown/eonlux-shutdown.script
+EOF
+
+cat <<'EOF' > "${PLYMOUTH_DIR}/eonlux-shutdown.script"
+Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
+Window.SetBackgroundBottomColor(0.008, 0.043, 0.094);
+
+bg_raw = Image("background.png");
+emblem_raw = Image("emblem.png");
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+bg_img = bg_raw.Scale(screen_w, screen_h);
+bg_sprite = Sprite(bg_img);
+bg_sprite.SetPosition(0, 0, -10);
+
+emblem_sprite = Sprite(emblem_raw);
+emblem_x = screen_w / 2 - emblem_raw.GetWidth() / 2;
+emblem_y = screen_h / 2 - emblem_raw.GetHeight() / 2 - 20;
+emblem_sprite.SetPosition(emblem_x, emblem_y, 10);
+
+status_sprite = Sprite();
+status_sprite.SetPosition(0, emblem_y + emblem_raw.GetHeight() + 24, 20);
+
+fun render_status(msg_text) {
+    if (!msg_text || msg_text == "") {
+        msg_text = "Encerrando o sistema...";
+    }
+    txt_img = Image.Text(msg_text, 0.90, 0.96, 1.0, 1.0, "Sans 13");
+    tx = screen_w / 2 - txt_img.GetWidth() / 2;
+    status_sprite.SetImage(txt_img);
+    status_sprite.SetPosition(tx, emblem_y + emblem_raw.GetHeight() + 24, 20);
+}
+
+Plymouth.SetMessageFunction(fun (text) {
+    render_status("Encerrando o sistema...");
+});
+
+Plymouth.SetUpdateStatusFunction(fun (status) {
+    render_status("Encerrando o sistema...");
+});
+
+Plymouth.SetDisplayNormalFunction(fun () {
+    render_status("Encerrando o sistema...");
+});
+
+render_status("Encerrando o sistema...");
+EOF
+
+cat <<'EOF' > /usr/local/bin/eonlux-run-shutdown-splash
+#!/bin/bash
+set +e
+
+if [ -x /usr/sbin/plymouth-set-default-theme ]; then
+    /usr/sbin/plymouth-set-default-theme eonlux-shutdown >/dev/null 2>&1
+fi
+
+if ! pgrep -x plymouthd >/dev/null 2>&1; then
+    if [ -x /usr/sbin/plymouthd ]; then
+        /usr/sbin/plymouthd --mode=shutdown --attach-to-session >/dev/null 2>&1
+        sleep 0.2
+    fi
+fi
+
+if [ -x /usr/bin/plymouth ]; then
+    /usr/bin/plymouth change-mode --shutdown >/dev/null 2>&1
+    /usr/bin/plymouth show-splash >/dev/null 2>&1
+    /usr/bin/plymouth --update="Encerrando o sistema..." >/dev/null 2>&1
+    sleep 0.4
+fi
+
+exit 0
+EOF
+chmod +x /usr/local/bin/eonlux-run-shutdown-splash
+
+cat <<'EOF' > /etc/systemd/system/eonlux-plymouth-shutdown.service
+[Unit]
+Description=Exibe tela limpa do EonLux Legacy no desligamento
+DefaultDependencies=no
+Before=shutdown.target reboot.target halt.target poweroff.target
+After=systemd-remount-fs.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/eonlux-run-shutdown-splash
+TimeoutStartSec=5
+
+[Install]
+WantedBy=shutdown.target reboot.target halt.target poweroff.target
+EOF
+
+systemctl enable eonlux-plymouth-shutdown.service 2>/dev/null || true
+
+echo "[EonLux Legacy] Tela de desligamento configurada."
