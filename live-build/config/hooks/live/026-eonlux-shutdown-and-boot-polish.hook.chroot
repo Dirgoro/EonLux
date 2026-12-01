@@ -195,7 +195,7 @@ class TopMenuBar(Gtk.Window):
                 mon_x, mon_y, mon_h = geo.x, geo.y, geo.height
 
         bar_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
-        left_offset = 30 if mon_h <= 640 else (46 if mon_h >= 2000 else (38 if mon_h >= 1400 else 34))
+        left_offset = 32 if mon_h <= 640 else (48 if mon_h >= 2000 else (40 if mon_h >= 1400 else 36))
         font_px = 12 if mon_h <= 640 else (16 if mon_h >= 2000 else (14 if mon_h >= 1400 else 13))
 
         self.move(mon_x + left_offset, mon_y)
@@ -330,19 +330,20 @@ class LaunchpadWindow(Gtk.Window):
         self.radius = max(12, min(24, int(18 * (self.card_h / 460.0))))
 
         pad_v = max(14, int(self.card_h * 0.04))
-        pad_h = max(18, int(self.card_w * 0.04))
-        inner_w = self.card_w - (pad_h * 2)
+        pad_h = max(20, int(self.card_w * 0.045))
+        # Reserva extra de 20px para scrollbar vertical sem empurrar a ultima coluna
+        inner_w = self.card_w - (pad_h * 2) - 20
         grid_h = max(180, self.card_h - int(self.card_h * 0.34))
 
-        cols = 6 if inner_w < 760 else (7 if inner_w < 1040 else 8)
+        cols = 5 if inner_w < 680 else (6 if inner_w < 960 else 7)
         col_spacing = 8
         row_spacing = 10
-        self.tile_w = max(64, (inner_w - (cols - 1) * col_spacing) // cols)
-        self.scale_factor = max(0.75, min(1.55, self.tile_w / 105.0))
-        self.icon_px = max(28, min(52, int(min(self.tile_w * 0.44, 42 * self.scale_factor))))
-        self.tile_h = max(66, min(116, int(self.icon_px + 34)))
+        self.tile_w = max(62, (inner_w - (cols - 1) * col_spacing) // cols)
+        self.scale_factor = max(0.75, min(1.50, self.tile_w / 108.0))
+        self.icon_px = max(28, min(50, int(min(self.tile_w * 0.42, 40 * self.scale_factor))))
+        self.tile_h = max(66, min(114, int(self.icon_px + 34)))
 
-        search_w = max(200, min(360, int(inner_w * 0.42)))
+        search_w = max(200, min(360, int(inner_w * 0.44)))
         font_caption = max(10, min(14, int(11.5 * self.scale_factor)))
         font_search = max(12, min(16, int(13 * self.scale_factor)))
         font_cat = max(11, min(15, int(12 * self.scale_factor)))
@@ -587,4 +588,51 @@ class LaunchpadWindow(Gtk.Window):
             img = self.resolve_icon(app_info)
 
             lbl = Gtk.Label(label=name)
-            lbl
+            lbl.set_line_wrap(True)
+            lbl.set_max_width_chars(10)
+            lbl.set_ellipsize(3)
+            lbl.set_justify(Gtk.Justification.CENTER)
+            lbl.get_style_context().add_class("app-caption")
+
+            box.pack_start(img, False, False, 0)
+            box.pack_start(lbl, False, False, 0)
+            btn.add(box)
+            btn.connect("clicked", self.on_launch, app_info)
+            self.flow.add(btn)
+        self.flow.show_all()
+
+    def on_search_changed(self, entry):
+        cats = dict(CATEGORIES).get(self.active_category)
+        self.populate(entry.get_text(), cats)
+
+    def on_launch(self, _btn, app_info):
+        try:
+            app_info.launch([], None)
+        except Exception:
+            pass
+        Gtk.main_quit()
+
+    def on_click_anywhere(self, _widget, event):
+        if event.type == Gdk.EventType.BUTTON_PRESS:
+            inside_x = self.card_x <= event.x <= (self.card_x + self.card_w)
+            inside_y = self.card_y <= event.y <= (self.card_y + self.card_h)
+            if not (inside_x and inside_y):
+                Gtk.main_quit()
+                return True
+        return False
+
+    def on_key_press(self, _widget, event):
+        if event.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    win = LaunchpadWindow()
+    Gtk.main()
+EOF
+
+chmod +x /usr/local/bin/eonlux-launchpad
+
+echo "[EonLux Legacy] Configuracao concluida."
