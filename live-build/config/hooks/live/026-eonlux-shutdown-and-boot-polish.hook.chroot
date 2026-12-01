@@ -284,7 +284,7 @@ OnlyShowIn=XFCE;
 NoDisplay=true
 EOF
 
-# 8. Launchpad flutuante centralizada: tom escuro com transparencia ajustada sobre o wallpaper
+# 8. Launchpad flutuante centralizada: proporcao adaptativa, sem vazar da area e legendas nitidas
 cat <<'EOF' > /usr/local/bin/eonlux-launchpad
 #!/usr/bin/env python3
 import cairo
@@ -327,29 +327,43 @@ class LaunchpadWindow(Gtk.Window):
         self.set_default_size(self.mon_w, self.mon_h)
         self.set_size_request(self.mon_w, self.mon_h)
 
-        self.card_w = max(560, min(self.mon_w - 110, int(self.mon_w * 0.62)))
-        self.card_h = max(350, min(self.mon_h - 130, int(self.mon_h * 0.58)))
+        # Dimensoes do cartao proporcionais a tela e ao aspecto atual
+        aspect = self.mon_w / max(1, self.mon_h)
+        width_ratio = 0.64 if aspect >= 1.4 else 0.72
+        height_ratio = 0.60 if self.mon_h >= 720 else 0.66
+
+        self.card_w = max(520, min(self.mon_w - 84, int(self.mon_w * width_ratio)))
+        self.card_h = max(340, min(self.mon_h - 110, int(self.mon_h * height_ratio)))
         self.card_x = (self.mon_w - self.card_w) // 2
-        self.card_y = max(36, (self.mon_h - self.card_h) // 2 - 10)
-        self.radius = max(12, min(24, int(18 * (self.card_h / 460.0))))
+        self.card_y = max(34, (self.mon_h - self.card_h) // 2 - 8)
+        self.radius = max(12, min(24, int(min(self.card_w, self.card_h) * 0.04)))
 
+        # Margens internas proporcionais ao cartao + folga para barra de rolagem
         pad_v = max(14, int(self.card_h * 0.04))
-        pad_h = max(24, int(self.card_w * 0.05))
-        inner_w = self.card_w - (pad_h * 2) - 28
-        grid_h = max(180, self.card_h - int(self.card_h * 0.34))
+        pad_h = max(20, int(self.card_w * 0.04))
+        scrollbar_reserve = 20
+        usable_w = max(320, self.card_w - (pad_h * 2))
+        grid_w = max(280, usable_w - scrollbar_reserve)
+        grid_h = max(170, self.card_h - int(self.card_h * 0.33))
 
-        cols = 5 if inner_w < 720 else (6 if inner_w < 980 else 7)
-        col_spacing = 10
-        row_spacing = 10
-        self.tile_w = max(58, (inner_w - (cols - 1) * col_spacing) // cols)
-        self.scale_factor = max(0.75, min(1.45, self.tile_w / 108.0))
-        self.icon_px = max(26, min(48, int(min(self.tile_w * 0.40, 38 * self.scale_factor))))
-        self.tile_h = max(66, min(112, int(self.icon_px + 34)))
+        # Colunas e escala proporcionais a largura/altura da grade e da tela
+        screen_scale = min(self.mon_w / 1280.0, self.mon_h / 720.0)
+        cols = 5 if grid_w < 640 else (6 if grid_w < 920 else 7)
+        col_spacing = max(6, int(8 * max(0.8, min(1.4, screen_scale))))
+        row_spacing = max(8, int(10 * max(0.8, min(1.4, screen_scale))))
 
-        search_w = max(200, min(360, int(inner_w * 0.44)))
-        font_caption = max(10, min(13.5, int(11 * self.scale_factor)))
-        font_search = max(12, min(16, int(13 * self.scale_factor)))
-        font_cat = max(11, min(15, int(12 * self.scale_factor)))
+        self.tile_w = max(56, (grid_w - (cols - 1) * col_spacing) // cols)
+        card_scale = min(self.card_w / 820.0, self.card_h / 460.0)
+        prop_scale = max(0.75, min(1.50, (screen_scale * 0.55) + (card_scale * 0.45)))
+
+        self.icon_px = max(26, min(50, int(min(self.tile_w * 0.38, 38 * prop_scale))))
+        self.tile_h = max(72, min(120, int(self.icon_px + 42 * prop_scale)))
+        max_chars = max(9, min(15, int(self.tile_w / 7.5)))
+
+        search_w = max(190, min(360, int(usable_w * 0.44)))
+        font_caption = max(11, min(14.5, round(11.5 * prop_scale, 1)))
+        font_search = max(12, min(16, round(13.0 * prop_scale, 1)))
+        font_cat = max(11, min(15, round(12.0 * prop_scale, 1)))
 
         css = Gtk.CssProvider()
         css.load_from_data(f"""
@@ -360,9 +374,9 @@ class LaunchpadWindow(Gtk.Window):
                 font-family: "Inter", "Noto Sans", sans-serif;
             }}
             entry.search-box {{
-                background-color: rgba(4, 16, 34, 0.85);
-                color: #E6F4FF;
-                border: 1px solid rgba(41, 197, 255, 0.35);
+                background-color: rgba(4, 16, 34, 0.88);
+                color: #F0F9FF;
+                border: 1px solid rgba(41, 197, 255, 0.42);
                 border-radius: 10px;
                 padding: 6px 12px;
                 font-size: {font_search}px;
@@ -374,17 +388,17 @@ class LaunchpadWindow(Gtk.Window):
                 border: none;
                 border-radius: 999px;
                 padding: 4px 12px;
-                color: rgba(230, 244, 255, 0.78);
+                color: rgba(235, 246, 255, 0.82);
                 font-size: {font_cat}px;
                 font-weight: 500;
                 box-shadow: none;
             }}
             button.cat-btn:hover {{
-                background-color: rgba(41, 197, 255, 0.16);
+                background-color: rgba(41, 197, 255, 0.18);
                 color: #FFFFFF;
             }}
             button.cat-active {{
-                background-color: rgba(0, 102, 204, 0.50);
+                background-color: rgba(0, 102, 204, 0.55);
                 color: #FFFFFF;
                 font-weight: 600;
             }}
@@ -406,16 +420,18 @@ class LaunchpadWindow(Gtk.Window):
                 box-shadow: none;
             }}
             button.app-clean:hover {{
-                background-color: rgba(41, 197, 255, 0.16);
+                background-color: rgba(41, 197, 255, 0.18);
             }}
             label.app-caption {{
+                background-color: rgba(2, 11, 24, 0.78);
                 color: #FFFFFF;
-                text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+                border-radius: 6px;
+                padding: 2px 6px;
                 font-size: {font_caption}px;
-                font-weight: 500;
+                font-weight: 600;
             }}
             label.section-heading {{
-                color: rgba(230, 244, 255, 0.90);
+                color: rgba(240, 249, 255, 0.94);
                 font-size: {font_search}px;
                 font-weight: 600;
             }}
@@ -440,13 +456,9 @@ class LaunchpadWindow(Gtk.Window):
         fixed = Gtk.Fixed()
         self.add(fixed)
 
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=max(8, int(12 * self.scale_factor)))
-        outer.set_size_request(self.card_w, self.card_h)
-        outer.set_margin_top(pad_v)
-        outer.set_margin_bottom(pad_v)
-        outer.set_margin_start(pad_h)
-        outer.set_margin_end(pad_h + 12)
-        fixed.put(outer, self.card_x, self.card_y)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=max(8, int(11 * prop_scale)))
+        outer.set_size_request(usable_w, self.card_h - (pad_v * 2))
+        fixed.put(outer, self.card_x + pad_h, self.card_y + pad_v)
 
         self.search_entry = Gtk.SearchEntry()
         self.search_entry.get_style_context().add_class("search-box")
@@ -477,20 +489,24 @@ class LaunchpadWindow(Gtk.Window):
 
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_size_request(inner_w, grid_h)
-        scroller.set_propagate_natural_height(True)
+        scroller.set_size_request(usable_w, grid_h)
+        scroller.set_hexpand(False)
+        scroller.set_vexpand(True)
 
         self.flow = Gtk.FlowBox()
         self.flow.set_valign(Gtk.Align.START)
+        self.flow.set_halign(Gtk.Align.START)
         self.flow.set_max_children_per_line(cols)
         self.flow.set_min_children_per_line(cols)
         self.flow.set_column_spacing(col_spacing)
         self.flow.set_row_spacing(row_spacing)
         self.flow.set_homogeneous(True)
         self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.flow.set_size_request(grid_w, -1)
         scroller.add(self.flow)
         outer.pack_start(scroller, True, True, 0)
 
+        self.max_chars = max_chars
         self.apps = self.load_apps()
         self.populate("", None)
         self.show_all()
@@ -629,9 +645,10 @@ class LaunchpadWindow(Gtk.Window):
 
             lbl = Gtk.Label(label=name)
             lbl.set_line_wrap(True)
-            lbl.set_max_width_chars(10)
+            lbl.set_max_width_chars(self.max_chars)
             lbl.set_ellipsize(3)
             lbl.set_justify(Gtk.Justification.CENTER)
+            lbl.set_halign(Gtk.Align.CENTER)
             lbl.get_style_context().add_class("app-caption")
 
             box.pack_start(img, False, False, 0)
