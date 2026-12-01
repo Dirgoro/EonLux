@@ -1,10 +1,336 @@
-css.load_from_data(f"""
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Aplicando polimento de encerramento, boot e interface..."
+
+# 1. Remove e oculta Dicionario, LibreOffice, Notas, Xarchiver e Xfburn na build live
+export DEBIAN_FRONTEND=noninteractive
+apt-get purge -y \
+    xfce4-dict \
+    xfce4-notes \
+    xarchiver \
+    xfburn \
+    libreoffice-common \
+    libreoffice-core \
+    libreoffice-writer \
+    libreoffice-calc \
+    libreoffice-impress \
+    libreoffice-draw \
+    libreoffice-base \
+    libreoffice-math 2>/dev/null || true
+apt-get autoremove -y 2>/dev/null || true
+
+for pattern in "*dict*" "*notes*" "xarchiver*" "xfburn*" "libreoffice*"; do
+    for f in /usr/share/applications/${pattern}.desktop; do
+        if [ -f "$f" ]; then
+            if grep -q "^NoDisplay=" "$f"; then
+                sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$f"
+            else
+                echo "NoDisplay=true" >> "$f"
+            fi
+        fi
+    done
+done
+
+# 2. Silencia mensagens de kernel no console
+mkdir -p /etc/sysctl.d
+cat <<'EOF' > /etc/sysctl.d/98-eonlux-quiet-console.conf
+kernel.printk = 0 0 0 0
+EOF
+
+systemctl mask getty@tty1.service 2>/dev/null || true
+
+# 3. Evita que plymouth-quit mate o daemon antes da sessao grafica estar pronta
+mkdir -p /etc/systemd/system/plymouth-quit.service.d
+cat <<'EOF' > /etc/systemd/system/plymouth-quit.service.d/eonlux-hold.conf
+[Service]
+ExecStart=
+ExecStart=/bin/true
+EOF
+
+mkdir -p /etc/systemd/system/plymouth-quit-wait.service.d
+cat <<'EOF' > /etc/systemd/system/plymouth-quit-wait.service.d/eonlux-hold.conf
+[Service]
+ExecStart=
+ExecStart=/bin/true
+EOF
+
+# 4. Servico dedicado ao encerramento (apenas status de encerramento, sem frases de arranque)
+cat <<'EOF' > /usr/local/bin/eonlux-run-shutdown-splash
+#!/bin/bash
+set +e
+
+if [ -x /usr/sbin/plymouth-set-default-theme ]; then
+    /usr/sbin/plymouth-set-default-theme eonlux-shutdown >/dev/null 2>&1
+fi
+
+if ! pgrep -x plymouthd >/dev/null 2>&1; then
+    if [ -x /usr/sbin/plymouthd ]; then
+        /usr/sbin/plymouthd --mode=shutdown --attach-to-session >/dev/null 2>&1
+        sleep 0.25
+    fi
+fi
+
+if [ -x /usr/bin/plymouth ]; then
+    /usr/bin/plymouth change-mode --shutdown >/dev/null 2>&1
+    /usr/bin/plymouth show-splash >/dev/null 2>&1
+    for pct in 20 50 80 100; do
+        /usr/bin/plymouth --update="Encerrando o EonLux Legacy (${pct}%)" >/dev/null 2>&1
+        sleep 0.2
+    done
+fi
+
+exit 0
+EOF
+chmod +x /usr/local/bin/eonlux-run-shutdown-splash
+
+cat <<'EOF' > /etc/systemd/system/eonlux-plymouth-shutdown.service
+[Unit]
+Description=Ativa modo shutdown do Plymouth no encerramento
+DefaultDependencies=no
+Before=shutdown.target reboot.target halt.target poweroff.target
+After=systemd-remount-fs.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/eonlux-run-shutdown-splash
+TimeoutStartSec=6
+
+[Install]
+WantedBy=shutdown.target reboot.target halt.target poweroff.target
+EOF
+
+systemctl enable eonlux-plymouth-shutdown.service 2>/dev/null || true
+
+# 5. Permite encerrar o splash do Plymouth sem senha apos o ambiente de trabalho carregar
+mkdir -p /etc/sudoers.d
+cat <<'EOF' > /etc/sudoers.d/eonlux-plymouth
+%sudo ALL=(ALL) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth deactivate
+ALL ALL=(ALL) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth deactivate
+EOF
+chmod 0440 /etc/sudoers.d/eonlux-plymouth
+
+# 6. Script para minimizar todas as janelas e deixar apenas a area de trabalho inicial
+cat <<'EOF' > /usr/local/bin/eonlux-show-desktop
+#!/bin/bash
+if command -v wmctrl >/dev/null 2>&1; then
+    wmctrl -k on 2>/dev/null || true
+fi
+EOF
+chmod +x /usr/local/bin/eonlux-show-desktop
+
+mkdir -p /usr/share/applications
+cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
+[Desktop Entry]
+Type=Application
+Name=Área de Trabalho
+Exec=eonlux-show-desktop
+Icon=eonlux-logo
+Terminal=false
+Categories=System;
+NoDisplay=true
+EOF
+
+# Botoes flutuantes separados nos cantos inferiores:
+# - Canto inferior esquerdo: icone de aplicativos (abre menu de aplicativos XFCE)
+# - Canto inferior direito: icone do Launchpad (abre eonlux-launchpad)
+cat <<'EOF' > /usr/local/bin/eonlux-corner-docks
+#!/usr/bin/env python3
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+
+class CornerButton(Gtk.Window):
+    def __init__(self, corner, icon_name, tooltip, cmd):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.cmd = cmd
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_accept_focus(False)
+        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.set_app_paintable(True)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+
+        display = Gdk.Display.get_default()
+        mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 720
+        if display:
+            primary = display.get_primary_monitor() or display.get_monitor(0)
+            if primary:
+                geo = primary.get_geometry()
+                mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
+
+        btn_size = max(40, min(58, int(mon_h * 0.062)))
+        margin = max(12, min(24, int(mon_h * 0.02)))
+        icon_px = max(22, int(btn_size * 0.56))
+
+        x_pos = (mon_x + margin) if corner == "left" else (mon_x + mon_w - btn_size - margin)
+        y_pos = mon_y + mon_h - btn_size - margin
+
+        self.move(x_pos, y_pos)
+        self.set_default_size(btn_size, btn_size)
+        self.set_size_request(btn_size, btn_size)
+
+        css = Gtk.CssProvider()
+        css.load_from_data(f"""
+            window.corner-dock-win {{
+                background: transparent;
+                background-color: transparent;
+                background-image: none;
+                border: none;
+                box-shadow: none;
+            }}
+            button.corner-btn {{
+                background-color: rgba(2, 11, 24, 0.56);
+                background-image: none;
+                border: 1px solid rgba(41, 197, 255, 0.45);
+                border-radius: 14px;
+                box-shadow: 0 4px 12px rgba(0, 102, 204, 0.25);
+                padding: 4px;
+            }}
+            button.corner-btn:hover {{
+                background-color: rgba(0, 102, 204, 0.62);
+                border-color: rgba(41, 197, 255, 0.75);
+            }}
+        """.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.get_style_context().add_class("corner-dock-win")
+
+        btn = Gtk.Button()
+        btn.set_tooltip_text(tooltip)
+        btn.get_style_context().add_class("corner-btn")
+
+        theme = Gtk.IconTheme.get_default()
+        try:
+            pixbuf = theme.load_icon(icon_name, icon_px, Gtk.IconLookupFlags.FORCE_SIZE)
+            img = Gtk.Image.new_from_pixbuf(pixbuf)
+        except Exception:
+            img = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.LARGE_TOOLBAR)
+
+        btn.add(img)
+        btn.connect("clicked", self.on_clicked)
+        self.add(btn)
+        self.show_all()
+
+    def on_clicked(self, _btn):
+        subprocess.Popen(self.cmd, shell=True)
+
+
+def main():
+    CornerButton("left", "eonlux-logo", "Aplicativos", "xfce4-popup-applicationsmenu")
+    CornerButton("right", "eonlux-launchpad", "Launchpad", "eonlux-launchpad")
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x /usr/local/bin/eonlux-corner-docks
+
+cat <<'EOF' > /etc/xdg/autostart/eonlux-corner-docks.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Corner Docks
+Exec=/usr/local/bin/eonlux-corner-docks
+OnlyShowIn=XFCE;
+NoDisplay=true
+EOF
+
+# 7. Barra superior de menus em texto escrito (sem nenhuma linha de separacao ou delimitacao)
+cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
+#!/usr/bin/env python3
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+
+MENUS = [
+    ("Arquivo", [
+        ("Nova Janela de Ficheiros", "thunar"),
+        ("Novo Documento de Texto", "mousepad"),
+        ("Capturar Ecrã", "xfce4-screenshooter"),
+        ("---", None),
+        ("Terminar Sessão / Desligar...", "xfce4-session-logout"),
+    ]),
+    ("Editar", [
+        ("Definições do Sistema", "xfce4-settings-manager"),
+        ("Aparência e Temas", "xfce4-appearance-settings"),
+        ("Teclado e Atalhos", "xfce4-keyboard-settings"),
+        ("Rato e Touchpad", "xfce4-mouse-settings"),
+    ]),
+    ("Visualizar", [
+        ("Abrir Launchpad (Aplicações)", "eonlux-launchpad"),
+        ("Definições de Ecrã / Resolução", "xfce4-display-settings"),
+        ("Fundo de Ambiente de Trabalho", "xfdesktop-settings"),
+    ]),
+    ("Ir", [
+        ("Pasta Pessoal", "thunar ~"),
+        ("Computador / Sistemas de Ficheiros", "thunar computer:///"),
+        ("Lixo", "thunar trash:///"),
+        ("Navegador Web", "firefox-esr"),
+    ]),
+    ("Janela", [
+        ("Gestor de Janelas", "xfwm4-settings"),
+        ("Definições do Compositor", "xfwm4-tweaks-settings"),
+        ("Áreas de Trabalho", "xfwm4-workspace-settings"),
+    ]),
+    ("Ajuda", [
+        ("Pesquisar Aplicações e Recursos", "eonlux-launchpad"),
+        ("Gestor de Tarefas", "xfce4-taskmanager"),
+    ]),
+]
+
+
+class TopMenuBar(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_accept_focus(False)
+        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.set_app_paintable(True)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+
+        display = Gdk.Display.get_default()
+        mon_x, mon_y, mon_h = 0, 0, 768
+        if display:
+            primary = display.get_primary_monitor() or display.get_monitor(0)
+            if primary:
+                geo = primary.get_geometry()
+                mon_x, mon_y, mon_h = geo.x, geo.y, geo.height
+
+        bar_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
+        left_offset = 32 if mon_h <= 640 else (48 if mon_h >= 2000 else (40 if mon_h >= 1400 else 36))
+        font_px = 12 if mon_h <= 640 else (16 if mon_h >= 2000 else (14 if mon_h >= 1400 else 13))
+
+        self.move(mon_x + left_offset, mon_y)
+        self.set_default_size(430, bar_h)
+
+        css_text = """
             window.top-menubar-win,
             window.top-menubar-win *,
             menubar,
             menubar *,
             menuitem,
-            menuitem * {{
+            menuitem * {
                 background: none !important;
                 background-color: transparent !important;
                 background-image: none !important;
@@ -13,35 +339,419 @@ css.load_from_data(f"""
                 border-image: none !important;
                 box-shadow: none !important;
                 outline: none !important;
-            }}
-            menubar > menuitem {{
+            }
+            menubar > menuitem {
                 padding: 2px 9px;
                 margin: 0 !important;
-            }}
-            menubar > menuitem > label {{
+            }
+            menubar > menuitem > label {
                 color: #FFFFFF;
                 text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-                font-family: 'Inter', 'Noto Sans', sans-serif;
-                font-size: {font_px}px;
+                font-family: Inter, Noto Sans, sans-serif;
+                font-size: __FONT_PX__px;
                 font-weight: 500;
-            }}
-            menubar > menuitem:hover > label {{
+            }
+            menubar > menuitem:hover > label {
                 color: #29C5FF;
-            }}
-            menu {{
+            }
+            menu {
                 background-color: rgba(6, 24, 48, 0.96) !important;
                 border: 1px solid rgba(41, 197, 255, 0.32) !important;
                 border-radius: 10px !important;
                 padding: 5px !important;
-            }}
-            menu menuitem {{
+            }
+            menu menuitem {
                 padding: 6px 14px !important;
                 border-radius: 6px !important;
                 color: #E6F4FF !important;
-                font-size: {font_px}px;
-            }}
-            menu menuitem:hover {{
+                font-size: __FONT_PX__px;
+            }
+            menu menuitem:hover {
                 background-color: #0066CC !important;
                 color: #FFFFFF !important;
+            }
+        """.replace("__FONT_PX__", str(font_px))
+
+        css = Gtk.CssProvider()
+        css.load_from_data(css_text.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.get_style_context().add_class("top-menubar-win")
+
+        menubar = Gtk.MenuBar()
+        for title, entries in MENUS:
+            top_item = Gtk.MenuItem(label=title)
+            submenu = Gtk.Menu()
+            for label, cmd in entries:
+                if label == "---":
+                    submenu.append(Gtk.SeparatorMenuItem())
+                else:
+                    sub_item = Gtk.MenuItem(label=label)
+                    sub_item.connect("activate", self.on_run_cmd, cmd)
+                    submenu.append(sub_item)
+            top_item.set_submenu(submenu)
+            menubar.append(top_item)
+
+        self.add(menubar)
+        self.show_all()
+
+    def on_run_cmd(self, _item, cmd):
+        if cmd:
+            subprocess.Popen(cmd, shell=True)
+
+
+if __name__ == "__main__":
+    win = TopMenuBar()
+    Gtk.main()
+EOF
+chmod +x /usr/local/bin/eonlux-top-menubar
+
+mkdir -p /etc/xdg/autostart
+cat <<'EOF' > /etc/xdg/autostart/eonlux-top-menubar.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Top MenuBar
+Exec=/usr/local/bin/eonlux-top-menubar
+OnlyShowIn=XFCE;
+NoDisplay=true
+EOF
+
+# 8. Launchpad flutuante centralizada: proporcao adaptativa, sem vazar da area e legendas nitidas
+cat <<'EOF' > /usr/local/bin/eonlux-launchpad
+#!/usr/bin/env python3
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, Gio, GLib
+
+
+CATEGORIES = [
+    ("Todos", None),
+    ("Utilitários", {"Utility", "Accessories"}),
+    ("Internet", {"Network", "WebBrowser"}),
+    ("Gráficos", {"Graphics"}),
+    ("Escritório", {"Office"}),
+    ("Sistema", {"System", "Settings"}),
+]
+
+
+class LaunchpadWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("EonLux Launchpad")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_app_paintable(True)
+        self.active_category = "Todos"
+        self.has_rgba = False
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None and screen.is_composited():
+            self.set_visual(visual)
+            self.has_rgba = True
+
+        self.mon_w, self.mon_h, self.mon_x, self.mon_y = self.detect_active_monitor()
+        self.move(self.mon_x, self.mon_y)
+        self.set_default_size(self.mon_w, self.mon_h)
+        self.set_size_request(self.mon_w, self.mon_h)
+
+        aspect = self.mon_w / max(1, self.mon_h)
+        width_ratio = 0.64 if aspect >= 1.4 else 0.72
+        height_ratio = 0.60 if self.mon_h >= 720 else 0.66
+
+        self.card_w = max(520, min(self.mon_w - 84, int(self.mon_w * width_ratio)))
+        self.card_h = max(340, min(self.mon_h - 110, int(self.mon_h * height_ratio)))
+        self.card_x = (self.mon_w - self.card_w) // 2
+        self.card_y = max(34, (self.mon_h - self.card_h) // 2 - 8)
+        self.radius = max(12, min(24, int(min(self.card_w, self.card_h) * 0.04)))
+
+        pad_v = max(14, int(self.card_h * 0.04))
+        pad_h = max(20, int(self.card_w * 0.04))
+        scrollbar_reserve = 20
+        usable_w = max(320, self.card_w - (pad_h * 2))
+        grid_w = max(280, usable_w - scrollbar_reserve)
+        grid_h = max(170, self.card_h - int(self.card_h * 0.33))
+
+        screen_scale = min(self.mon_w / 1280.0, self.mon_h / 720.0)
+        cols = 5 if grid_w < 640 else (6 if grid_w < 920 else 7)
+        col_spacing = max(6, int(8 * max(0.8, min(1.4, screen_scale))))
+        row_spacing = max(8, int(10 * max(0.8, min(1.4, screen_scale))))
+
+        self.tile_w = max(56, (grid_w - (cols - 1) * col_spacing) // cols)
+        card_scale = min(self.card_w / 820.0, self.card_h / 460.0)
+        prop_scale = max(0.75, min(1.50, (screen_scale * 0.55) + (card_scale * 0.45)))
+
+        self.icon_px = max(26, min(50, int(min(self.tile_w * 0.38, 38 * prop_scale))))
+        self.tile_h = max(72, min(120, int(self.icon_px + 42 * prop_scale)))
+        max_chars = max(9, min(15, int(self.tile_w / 7.5)))
+
+        search_w = max(190, min(360, int(usable_w * 0.44)))
+        font_caption = max(11, min(14.5, round(11.5 * prop_scale, 1)))
+        font_search = max(12, min(16, round(13.0 * prop_scale, 1)))
+        font_cat = max(11, min(15, round(12.0 * prop_scale, 1)))
+
+        css = Gtk.CssProvider()
+        css.load_from_data(f"""
+            window.launchpad-overlay {{
+                background: none;
+                background-color: transparent;
+                background-image: none;
+                font-family: "Inter", "Noto Sans", sans-serif;
+            }}
+            entry.search-box {{
+                background-color: rgba(4, 16, 34, 0.88);
+                color: #F0F9FF;
+                border: 1px solid rgba(41, 197, 255, 0.42);
+                border-radius: 10px;
+                padding: 6px 12px;
+                font-size: {font_search}px;
+                box-shadow: none;
+            }}
+            button.cat-btn {{
+                background: none;
+                background-color: transparent;
+                border: none;
+                border-radius: 999px;
+                padding: 4px 12px;
+                color: rgba(235, 246, 255, 0.82);
+                font-size: {font_cat}px;
+                font-weight: 500;
+                box-shadow: none;
+            }}
+            button.cat-btn:hover {{
+                background-color: rgba(41, 197, 255, 0.18);
+                color: #FFFFFF;
+            }}
+            button.cat-active {{
+                background-color: rgba(0, 102, 204, 0.55);
+                color: #FFFFFF;
+                font-weight: 600;
+            }}
+            flowbox, flowboxchild, scrolledwindow, viewport {{
+                background: none;
+                background-color: transparent;
+                background-image: none;
+                border: none;
+                padding: 0;
+                margin: 0;
+            }}
+            button.app-clean {{
+                background: none;
+                background-color: transparent;
+                background-image: none;
+                border: none;
+                border-radius: 10px;
+                padding: 4px 2px;
+                box-shadow: none;
+            }}
+            button.app-clean:hover {{
+                background-color: rgba(41, 197, 255, 0.18);
+            }}
+            label.app-caption {{
+                background-color: rgba(2, 11, 24, 0.78);
+                color: #FFFFFF;
+                border-radius: 6px;
+                padding: 2px 6px;
+                font-size: {font_caption}px;
+                font-weight: 600;
+            }}
+            label.section-heading {{
+                color: rgba(240, 249, 255, 0.94);
+                font-size: {font_search}px;
+                font-weight: 600;
             }}
         """.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.get_style_context().add_class("launchpad-overlay")
+
+        self.add_events(
+            Gdk.EventMask.BUTTON_PRESS_MASK
+            | Gdk.EventMask.BUTTON_RELEASE_MASK
+            | Gdk.EventMask.KEY_PRESS_MASK
+            | Gdk.EventMask.FOCUS_CHANGE_MASK
+        )
+        self.connect("draw", self.on_draw_card)
+        self.connect("key-press-event", self.on_key_press)
+        self.connect("button-press-event", self.on_button_event)
+        self.connect("button-release-event", self.on_button_event)
+        self.connect("realize", self.on_realize)
+
+        fixed = Gtk.Fixed()
+        self.add(fixed)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=max(8, int(11 * prop_scale)))
+        outer.set_size_request(usable_w, self.card_h - (pad_v * 2))
+        fixed.put(outer, self.card_x + pad_h, self.card_y + pad_v)
+
+        self.search_entry = Gtk.SearchEntry()
+        self.search_entry.get_style_context().add_class("search-box")
+        self.search_entry.set_placeholder_text("Pesquisar aplicações")
+        self.search_entry.set_size_request(search_w, -1)
+        self.search_entry.set_halign(Gtk.Align.CENTER)
+        self.search_entry.connect("search-changed", self.on_search_changed)
+        outer.pack_start(self.search_entry, False, False, 0)
+
+        cat_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        cat_bar.set_halign(Gtk.Align.CENTER)
+        self.cat_buttons = {}
+        for label_pt, cats in CATEGORIES:
+            btn = Gtk.Button(label=label_pt)
+            ctx = btn.get_style_context()
+            ctx.add_class("cat-btn")
+            if label_pt == self.active_category:
+                ctx.add_class("cat-active")
+            btn.connect("clicked", self.on_category_clicked, label_pt, cats)
+            cat_bar.pack_start(btn, False, False, 0)
+            self.cat_buttons[label_pt] = btn
+        outer.pack_start(cat_bar, False, False, 0)
+
+        self.section_label = Gtk.Label(label="Aplicações")
+        self.section_label.set_halign(Gtk.Align.START)
+        self.section_label.get_style_context().add_class("section-heading")
+        outer.pack_start(self.section_label, False, False, 0)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_size_request(usable_w, grid_h)
+        scroller.set_hexpand(False)
+        scroller.set_vexpand(True)
+
+        self.flow = Gtk.FlowBox()
+        self.flow.set_valign(Gtk.Align.START)
+        self.flow.set_halign(Gtk.Align.START)
+        self.flow.set_max_children_per_line(cols)
+        self.flow.set_min_children_per_line(cols)
+        self.flow.set_column_spacing(col_spacing)
+        self.flow.set_row_spacing(row_spacing)
+        self.flow.set_homogeneous(True)
+        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.flow.set_size_request(grid_w, -1)
+        scroller.add(self.flow)
+        outer.pack_start(scroller, True, True, 0)
+
+        self.max_chars = max_chars
+        self.apps = self.load_apps()
+        self.populate("", None)
+        self.show_all()
+        GLib.idle_add(self.try_grab_pointer)
+
+    def on_realize(self, widget):
+        gdk_win = widget.get_window()
+        if gdk_win and self.has_rgba:
+            gdk_win.set_background_rgba(Gdk.RGBA(0.0, 0.0, 0.0, 0.0))
+
+    def try_grab_pointer(self):
+        display = Gdk.Display.get_default()
+        gdk_win = self.get_window()
+        if display and gdk_win:
+            seat = display.get_default_seat()
+            if seat:
+                seat.grab(
+                    gdk_win,
+                    Gdk.SeatCapabilities.POINTER,
+                    True,
+                    None,
+                    None,
+                    None,
+                )
+        return False
+
+    def rounded_rect_path(self, cr, x, y, w, h, r):
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -1.5707963, 0.0)
+        cr.arc(x + w - r, y + h - r, r, 0.0, 1.5707963)
+        cr.arc(x + r, y + h - r, r, 1.5707963, 3.14159265)
+        cr.arc(x + r, y + r, r, 3.14159265, 4.71238898)
+        cr.close_path()
+
+    def on_draw_card(self, _widget, cr):
+        cr.save()
+        if self.has_rgba:
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0.0, 0.0, 0.0, 0.0)
+            cr.paint()
+        else:
+            cr.set_source_rgb(0.006, 0.024, 0.055)
+            cr.paint()
+        cr.restore()
+
+        x, y = float(self.card_x), float(self.card_y)
+        w, h = float(self.card_w), float(self.card_h)
+        r = float(self.radius)
+
+        self.rounded_rect_path(cr, x + 0.5, y + 0.5, w - 1.0, h - 1.0, r)
+        grad = cairo.LinearGradient(x, y, x, y + h)
+        grad.add_color_stop_rgba(0.0, 0.006, 0.024, 0.055, 0.72)
+        grad.add_color_stop_rgba(1.0, 0.012, 0.050, 0.105, 0.76)
+        cr.set_source(grad)
+        cr.fill_preserve()
+
+        cr.set_source_rgba(0.16, 0.77, 1.0, 0.28)
+        cr.set_line_width(1.0)
+        cr.stroke()
+        return False
+
+    def detect_active_monitor(self):
+        display = Gdk.Display.get_default()
+        if display:
+            seat = display.get_default_seat()
+            if seat and seat.get_pointer():
+                _, px, py = seat.get_pointer().get_position()
+                monitor = display.get_monitor_at_point(px, py)
+                if monitor:
+                    geo = monitor.get_geometry()
+                    return geo.width, geo.height, geo.x, geo.y
+            primary = display.get_primary_monitor() or display.get_monitor(0)
+            if primary:
+                geo = primary.get_geometry()
+                return geo.width, geo.height, geo.x, geo.y
+        screen = self.get_screen()
+        return screen.get_width(), screen.get_height(), 0, 0
+
+    def load_apps(self):
+        items = []
+        seen = set()
+        for app_info in Gio.AppInfo.get_all():
+            if not app_info.should_show():
+                continue
+            name = app_info.get_display_name() or app_info.get_name()
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            cats_str = app_info.get_categories() or ""
+            cats_set = {c.strip() for c in cats_str.split(";") if c.strip()}
+            items.append((name, app_info, cats_set))
+        items.sort(key=lambda x: x[0].lower())
+        return items
+
+    def on_category_clicked(self, _btn, label_pt, cats):
+        self.active_category = label_pt
+        for k, b in self.cat_buttons.items():
+            b_ctx = b.get_style_context()
+            if k == label_pt:
+                b_ctx.add_class("cat-active")
+            else:
+                b_ctx.remove_class("cat-active")
+        self.section_label.set_text(label_pt if label_pt != "Todos" else "Aplicações")
+        self.populate(self.search_entry.get_text(), cats)
+
+    def resolve_icon(self, app_info):
+        theme = Gtk.IconTheme.get_default()
+        icon = app_info.get_icon()
+        if icon:
+            info = theme.lookup_by_gicon(icon, self.icon_px, Gtk.IconLookupFlags.FORCE_SIZE)
+            if info:
+                try:
+                    pixbuf = info.load_icon()
+                    return Gtk.Image.new_from_pixbuf(pixbuf)
+                except Exception:
+                    pass
+            return Gtk.Image.new_from_gicon(icon, Gtk.IconSize.DIALOG)
+        return Gtk.Image.new_from_icon_name("application-x-executable
