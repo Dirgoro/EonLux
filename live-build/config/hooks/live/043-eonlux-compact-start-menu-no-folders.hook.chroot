@@ -1,0 +1,330 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Atualizando Menu Iniciar para tamanho menor, sem pastas e com fundo na cor do sistema..."
+
+mkdir -p /usr/local/bin /usr/share/applications
+
+cat <<'EOF' > /usr/local/bin/eonlux-start-menu
+#!/usr/bin/env python3
+import shlex
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, Gio, GLib
+
+
+ESSENTIAL_APPS = [
+    ("Launchpad", "eonlux-launchpad", "eonlux-launchpad"),
+    ("Arquivos", "thunar", "system-file-manager"),
+    ("Navegador", "firefox-esr", "web-browser"),
+    ("Editor de Texto", "mousepad", "accessories-text-editor"),
+    ("Captura de Tela", "xfce4-screenshooter", "applets-screenshooter"),
+    ("Configurações", "xfce4-settings-manager", "preferences-system"),
+]
+
+
+class CompactStartMenu(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("Menu Iniciar")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_type_hint(Gdk.WindowTypeHint.POPUP_MENU)
+        self.pointer_grabbed = False
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None and screen.is_composited():
+            self.set_visual(visual)
+            self.set_app_paintable(True)
+
+        display = Gdk.Display.get_default()
+        mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 768
+        if display:
+            primary = display.get_primary_monitor() or display.get_monitor(0)
+            if primary:
+                geo = primary.get_geometry()
+                mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
+
+        top_bar_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
+        self.win_w = 270 if mon_w <= 1024 else 296
+        self.win_h = 300 if mon_h <= 640 else 335
+        self.win_x = mon_x + 8
+        self.win_y = mon_y + top_bar_h + 4
+
+        self.move(self.win_x, self.win_y)
+        self.set_default_size(self.win_w, self.win_h)
+        self.set_size_request(self.win_w, self.win_h)
+
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+            window.eonlux-compact-start {
+                background-color: rgba(2, 11, 24, 0.86);
+                background-image: linear-gradient(180deg, rgba(6, 24, 48, 0.90) 0%, rgba(2, 11, 24, 0.88) 100%);
+                border: 1px solid rgba(41, 197, 255, 0.38);
+                border-radius: 12px;
+                box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+                font-family: Inter, Noto Sans, sans-serif;
+            }
+            label.csm-title {
+                color: #E6F4FF;
+                font-size: 12.5px;
+                font-weight: 600;
+            }
+            entry.csm-search {
+                background-color: rgba(6, 24, 48, 0.78);
+                color: #F0F9FF;
+                border: 1px solid rgba(41, 197, 255, 0.28);
+                border-radius: 8px;
+                padding: 4px 9px;
+                font-size: 11.5px;
+                box-shadow: none;
+            }
+            entry.csm-search:focus {
+                border-color: rgba(41, 197, 255, 0.75);
+            }
+            scrolledwindow, viewport {
+                background: none;
+                background-color: transparent;
+                background-image: none;
+                border: none;
+                box-shadow: none;
+            }
+            button.csm-row {
+                background: none;
+                background-color: transparent;
+                background-image: none;
+                border: none;
+                border-radius: 7px;
+                padding: 4px 7px;
+                color: rgba(230, 244, 255, 0.92);
+                font-size: 11.5px;
+                box-shadow: none;
+            }
+            button.csm-row:hover {
+                background-color: rgba(0, 102, 204, 0.45);
+                color: #FFFFFF;
+            }
+            button.csm-power {
+                background-color: rgba(6, 24, 48, 0.75);
+                background-image: none;
+                border: 1px solid rgba(41, 197, 255, 0.22);
+                border-radius: 7px;
+                padding: 3px 8px;
+                color: rgba(230, 244, 255, 0.90);
+                font-size: 10.5px;
+                box-shadow: none;
+            }
+            button.csm-power:hover {
+                background-color: rgba(0, 102, 204, 0.58);
+                border-color: rgba(41, 197, 255, 0.55);
+                color: #FFFFFF;
+            }
+        """)
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.get_style_context().add_class("eonlux-compact-start")
+
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.KEY_PRESS_MASK)
+        self.connect("key-press-event", self.on_key_press)
+        self.connect("button-press-event", self.on_button_press)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        root.set_border_width(10)
+        self.add(root)
+
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
+        logo = self.make_icon("eonlux-logo", "system-run", 18)
+        lbl_title = Gtk.Label(label="EonLux Legacy")
+        lbl_title.set_halign(Gtk.Align.START)
+        lbl_title.get_style_context().add_class("csm-title")
+        header.pack_start(logo, False, False, 0)
+        header.pack_start(lbl_title, True, True, 0)
+        root.pack_start(header, False, False, 0)
+
+        self.search = Gtk.SearchEntry()
+        self.search.set_placeholder_text("Buscar aplicativo...")
+        self.search.get_style_context().add_class("csm-search")
+        self.search.connect("search-changed", self.on_search_changed)
+        self.search.connect("activate", self.on_search_activate)
+        root.pack_start(self.search, False, False, 0)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.apps_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        scroller.add(self.apps_list)
+        root.pack_start(scroller, True, True, 0)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        footer.set_homogeneous(True)
+        for label, cmd in [
+            ("Sair", "xfce4-session-logout --logout"),
+            ("Reiniciar", "xfce4-session-logout --reboot"),
+            ("Desligar", "xfce4-session-logout --halt"),
+        ]:
+            btn = Gtk.Button(label=label)
+            btn.get_style_context().add_class("csm-power")
+            btn.connect("clicked", lambda _w, c=cmd: self.run_and_close(c))
+            footer.pack_start(btn, True, True, 0)
+        root.pack_start(footer, False, False, 0)
+
+        self.all_apps = self.load_apps()
+        self.first_cmd = None
+        self.rebuild_list("")
+
+        self.show_all()
+        self.present()
+        GLib.idle_add(self.focus_and_grab)
+
+    def focus_and_grab(self):
+        self.present()
+        self.search.grab_focus()
+        display = Gdk.Display.get_default()
+        gdk_win = self.get_window()
+        if display and gdk_win:
+            seat = display.get_default_seat()
+            if seat:
+                status = seat.grab(
+                    gdk_win,
+                    Gdk.SeatCapabilities.POINTER,
+                    True,
+                    None,
+                    None,
+                    None,
+                )
+                self.pointer_grabbed = (status == Gdk.GrabStatus.SUCCESS)
+        return False
+
+    def close_menu(self):
+        if self.pointer_grabbed:
+            display = Gdk.Display.get_default()
+            if display:
+                seat = display.get_default_seat()
+                if seat:
+                    seat.ungrab()
+            self.pointer_grabbed = False
+        Gtk.main_quit()
+
+    def make_icon(self, primary_icon, fallback_icon, size):
+        theme = Gtk.IconTheme.get_default()
+        for name in (primary_icon, fallback_icon):
+            try:
+                pixbuf = theme.load_icon(name, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                if pixbuf:
+                    return Gtk.Image.new_from_pixbuf(pixbuf)
+            except Exception:
+                pass
+        return Gtk.Image.new_from_icon_name(fallback_icon, Gtk.IconSize.MENU)
+
+    def make_row(self, label, icon_name, fallback_icon, cmd):
+        btn = Gtk.Button()
+        btn.get_style_context().add_class("csm-row")
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        img = self.make_icon(icon_name, fallback_icon, 16)
+        lbl = Gtk.Label(label=label)
+        lbl.set_halign(Gtk.Align.START)
+        lbl.set_ellipsize(3)
+        box.pack_start(img, False, False, 0)
+        box.pack_start(lbl, True, True, 0)
+        btn.add(box)
+        btn.connect("clicked", lambda _b: self.run_and_close(cmd))
+        return btn
+
+    def load_apps(self):
+        items = []
+        seen = set()
+        for app_info in Gio.AppInfo.get_all():
+            if not app_info.should_show():
+                continue
+            name = app_info.get_display_name() or app_info.get_name()
+            cmd = app_info.get_commandline() or ""
+            if not name or not cmd or name in seen:
+                continue
+            seen.add(name)
+            clean_cmd = " ".join(p for p in shlex.split(cmd) if not p.startswith("%"))
+            icon_name = "application-x-executable"
+            gicon = app_info.get_icon()
+            if gicon and hasattr(gicon, "get_names") and gicon.get_names():
+                icon_name = gicon.get_names()[0]
+            items.append((name, clean_cmd, icon_name))
+        items.sort(key=lambda item: item[0].lower())
+        return items
+
+    def rebuild_list(self, query):
+        for child in self.apps_list.get_children():
+            self.apps_list.remove(child)
+
+        q = query.strip().lower()
+        if not q:
+            rows = ESSENTIAL_APPS
+        else:
+            rows = [(n, c, ic) for n, c, ic in self.all_apps if q in n.lower()][:8]
+
+        for name, cmd, icon_name in rows:
+            btn = self.make_row(name, icon_name, "application-x-executable", cmd)
+            self.apps_list.pack_start(btn, False, False, 0)
+
+        self.apps_list.show_all()
+        self.first_cmd = rows[0][1] if rows else None
+
+    def on_search_changed(self, entry):
+        self.rebuild_list(entry.get_text())
+
+    def on_search_activate(self, _entry):
+        if self.first_cmd:
+            self.run_and_close(self.first_cmd)
+
+    def run_and_close(self, cmd):
+        if cmd:
+            try:
+                subprocess.Popen(
+                    shlex.split(cmd),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            except Exception:
+                pass
+        self.close_menu()
+
+    def on_button_press(self, _widget, event):
+        if event.type == Gdk.EventType.BUTTON_PRESS:
+            alloc = self.get_allocation()
+            inside_x = 0 <= event.x <= alloc.width
+            inside_y = 0 <= event.y <= alloc.height
+            if not (inside_x and inside_y):
+                self.close_menu()
+                return True
+        return False
+
+    def on_key_press(self, _widget, event):
+        if event.keyval == Gdk.KEY_Escape:
+            self.close_menu()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    win = CompactStartMenu()
+    Gtk.main()
+EOF
+chmod +x /usr/local/bin/eonlux-start-menu
+
+cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
+[Desktop Entry]
+Type=Application
+Name=Menu Iniciar
+Exec=eonlux-start-menu
+Icon=eonlux-logo
+Terminal=false
+Categories=System;
+NoDisplay=true
+EOF
+
+echo "[EonLux Legacy] Menu Iniciar compacto, sem pastas e com fundo na cor do sistema aplicado."
