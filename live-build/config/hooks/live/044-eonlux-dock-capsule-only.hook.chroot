@@ -1,0 +1,153 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Aplicando formato de capsula arredondada na dockbar mantendo as configuracoes atuais..."
+
+mkdir -p /etc/skel/.config/gtk-3.0 /etc/xdg/gtk-3.0 /usr/local/bin
+
+cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
+window.xfce4-panel:not(.dock-panel),
+window.xfce4-panel:not(.dock-panel):backdrop,
+.xfce4-panel:not(.dock-panel),
+.xfce4-panel:not(.dock-panel):backdrop,
+.xfce4-panel:not(.dock-panel) *,
+.xfce4-panel:not(.dock-panel) *:backdrop,
+.xfce4-panel:not(.dock-panel) > box,
+.xfce4-panel:not(.dock-panel) > box > widget,
+.xfce4-panel:not(.dock-panel) separator,
+.xfce4-panel:not(.dock-panel) .separator,
+.xfce4-panel:not(.dock-panel) frame,
+.xfce4-panel:not(.dock-panel) border,
+.xfce4-panel:not(.dock-panel) button,
+.xfce4-panel:not(.dock-panel) button:hover,
+.xfce4-panel:not(.dock-panel) button:active,
+.xfce4-panel:not(.dock-panel) button:checked,
+.xfce4-panel:not(.dock-panel) button:focus,
+.xfce4-panel:not(.dock-panel) menubar,
+.xfce4-panel:not(.dock-panel) menuitem,
+#XfcePanelWindow:not(.dock-panel),
+#XfcePanelWindow:not(.dock-panel) *,
+window.eonlux-topbar-menus,
+window.eonlux-topbar-menus:backdrop,
+window.eonlux-topbar-menus *,
+window.eonlux-topbar-menus *:backdrop {
+    background: none !important;
+    background-color: rgba(0, 0, 0, 0) !important;
+    background-image: none !important;
+    border: 0px none transparent !important;
+    border-top: 0px none transparent !important;
+    border-bottom: 0px none transparent !important;
+    border-left: 0px none transparent !important;
+    border-right: 0px none transparent !important;
+    border-width: 0px !important;
+    border-style: none !important;
+    border-color: transparent !important;
+    border-image: none !important;
+    border-radius: 0px !important;
+    box-shadow: none !important;
+    outline: 0px none transparent !important;
+    outline-width: 0px !important;
+    outline-style: none !important;
+    -gtk-outline-radius: 0px !important;
+}
+
+.xfce4-panel:not(.dock-panel) separator,
+.xfce4-panel:not(.dock-panel) .separator {
+    min-width: 0px !important;
+    min-height: 0px !important;
+    margin: 0px !important;
+    padding: 0px !important;
+    opacity: 0 !important;
+}
+
+.xfce4-panel:not(.dock-panel) label,
+window.eonlux-topbar-menus menubar > menuitem > label {
+    color: #FFFFFF !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
+}
+
+window.eonlux-topbar-menus menubar > menuitem:hover > label {
+    color: #29C5FF !important;
+}
+
+window.eonlux-topbar-menus menu {
+    background-color: rgba(6, 24, 48, 0.96) !important;
+    background-image: none !important;
+    border: 1px solid rgba(41, 197, 255, 0.34) !important;
+    border-radius: 10px !important;
+    padding: 5px !important;
+}
+
+window.eonlux-topbar-menus menu menuitem {
+    padding: 6px 14px !important;
+    border-radius: 6px !important;
+    color: #E6F4FF !important;
+}
+
+window.eonlux-topbar-menus menu menuitem:hover {
+    background-color: #0066CC !important;
+    color: #FFFFFF !important;
+}
+
+/* Capsula arredondada da dockbar */
+window.xfce4-panel.dock-panel,
+window.xfce4-panel.dock-panel:backdrop,
+.xfce4-panel.dock-panel,
+.xfce4-panel.dock-panel > box {
+    background-color: rgba(2, 11, 24, 0.64) !important;
+    background-image: linear-gradient(180deg, rgba(6, 24, 48, 0.72) 0%, rgba(2, 11, 24, 0.64) 100%) !important;
+    border: 1px solid rgba(41, 197, 255, 0.38) !important;
+    border-radius: 999px !important;
+    padding: 4px 14px !important;
+    margin: 0 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), 0 0 14px rgba(0, 102, 204, 0.20) !important;
+}
+
+.xfce4-panel.dock-panel > box > widget,
+.xfce4-panel.dock-panel > box > box {
+    background: none !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 2px !important;
+    box-shadow: none !important;
+}
+
+.xfce4-panel.dock-panel button,
+.xfce4-panel.dock-panel .button,
+.xfce4-panel.dock-panel tasklist button,
+.xfce4-panel.dock-panel tasklist button:checked,
+.xfce4-panel.dock-panel tasklist button:active,
+.xfce4-panel.dock-panel tasklist button:focus,
+.xfce4-panel.dock-panel tasklist button:selected {
+    background-color: rgba(6, 24, 48, 0.50) !important;
+    background-image: none !important;
+    border: 1px solid rgba(41, 197, 255, 0.16) !important;
+    border-radius: 999px !important;
+    padding: 3px 6px !important;
+    margin: 0 3px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+.xfce4-panel.dock-panel button:hover,
+.xfce4-panel.dock-panel .button:hover,
+.xfce4-panel.dock-panel tasklist button:hover {
+    background-color: rgba(0, 102, 204, 0.58) !important;
+    border-color: rgba(41, 197, 255, 0.65) !important;
+}
+EOF
+
+cp /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
+
+# Garante que o eonlux-apply-desktop copie o gtk.css atualizado sem alterar as demais configuracoes do painel
+if [ -f /usr/local/bin/eonlux-apply-desktop ]; then
+    if ! grep -q "etc/skel/.config/gtk-3.0/gtk.css" /usr/local/bin/eonlux-apply-desktop; then
+        sed -i '/sudo \/usr\/bin\/plymouth quit/i mkdir -p "$HOME/.config/gtk-3.0" && cp -f /etc/skel/.config/gtk-3.0/gtk.css "$HOME/.config/gtk-3.0/gtk.css" 2>/dev/null || true' /usr/local/bin/eonlux-apply-desktop
+    fi
+fi
+
+echo "[EonLux Legacy] Capsula arredondada aplicada na dockbar."
