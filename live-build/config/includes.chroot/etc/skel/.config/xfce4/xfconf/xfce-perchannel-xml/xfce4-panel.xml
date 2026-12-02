@@ -31,6 +31,7 @@
       <property name="length" type="uint" value="1"/>
       <property name="length-adjust" type="bool" value="true"/>
       <property name="position-locked" type="bool" value="true"/>
+      <property name="disable-struts" type="bool" value="true"/>
       <property name="size" type="uint" value="42"/>
       <property name="icon-size" type="uint" value="28"/>
       <property name="autohide-behavior" type="uint" value="0"/>
