@@ -9,6 +9,7 @@
       <property name="length" type="uint" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="disable-struts" type="bool" value="true"/>
+      <property name="keep-above" type="bool" value="false"/>
       <property name="size" type="uint" value="28"/>
       <property name="icon-size" type="uint" value="16"/>
       <property name="autohide-behavior" type="uint" value="0"/>
@@ -34,7 +35,7 @@
       <property name="position-locked" type="bool" value="true"/>
       <property name="disable-struts" type="bool" value="true"/>
       <property name="keep-above" type="bool" value="false"/>
-      <property name="size" type="uint" value="42"/>
+      <property name="size" type="uint" value="44"/>
       <property name="icon-size" type="uint" value="28"/>
       <property name="autohide-behavior" type="uint" value="0"/>
       <property name="background-style" type="uint" value="1"/>
@@ -42,7 +43,7 @@
         <value type="double" value="0.007843"/>
         <value type="double" value="0.043137"/>
         <value type="double" value="0.094118"/>
-        <value type="double" value="0.520000"/>
+        <value type="double" value="0.550000"/>
       </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="17"/>
