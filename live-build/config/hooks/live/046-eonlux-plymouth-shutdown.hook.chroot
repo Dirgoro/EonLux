@@ -147,9 +147,9 @@ custom_msg = "";
 
 fun stage_text_for(p) {
     if (custom_msg != "") return custom_msg;
-    if (p < 0.45) return "Salvando sessao e configuracoes...";
-    if (p < 0.78) return "Encerrando servicos do sistema...";
-    return "Desmontando unidades e finalizando...";
+    if (p < 0.45) return "Salvando sessão e preferências do EonLux...";
+    if (p < 0.78) return "Encerrando processos e serviços do sistema...";
+    return "Desmontando discos e desligando o computador...";
 }
 
 fun build_fill_image(w, h) {
