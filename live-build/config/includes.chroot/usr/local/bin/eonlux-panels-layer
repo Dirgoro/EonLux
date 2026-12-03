@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+import subprocess
+import time
+import gi
+
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk
+
+
+def run_cmd(args):
+    try:
+        res = subprocess.run(
+            args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        )
+        return res.stdout.strip()
+    except Exception:
+        return ""
+
+
+def get_panel_windows():
+    out = run_cmd(["wmctrl", "-lG"])
+    top_ids = []
+    dock_candidates = []
+    if not out:
+        return top_ids, None
+    for line in out.splitlines():
+        parts = line.split(None, 7)
+        if len(parts) < 8:
+            continue
+        win_id = parts[0]
+        y = int(parts[3])
+        h = int(parts[5])
+        title = parts[7]
+        if "xfce4-panel" in title or "EonLux Top MenuBar" in title:
+            if y <= 60:
+                top_ids.append(win_id)
+            else:
+                dock_candidates.append((y, h, win_id))
+    dock_candidates.sort(key=lambda item: item[0], reverse=True)
+    dock_id = dock_candidates[0][2] if dock_candidates else None
+    return top_ids, dock_id
+
+
+def has_maximized_window(ignored_ids):
+    out = run_cmd(["wmctrl", "-l"])
+    if not out:
+        return False
+    ignored_lower = {wid.lower() for wid in ignored_ids if wid}
+    for line in out.splitlines():
+        parts = line.split(None, 3)
+        if not parts:
+            continue
+        win_id = parts[0]
+        if win_id.lower() in ignored_lower:
+            continue
+        state_out = run_cmd(["xprop", "-id", win_id, "_NET_WM_STATE"])
+        if (
+            "_NET_WM_STATE_MAXIMIZED_VERT" in state_out
+            or "_NET_WM_STATE_MAXIMIZED_HORZ" in state_out
+            or "_NET_WM_STATE_FULLSCREEN" in state_out
+        ):
+            return True
+    return False
+
+
+def get_pointer_geometry():
+    display = Gdk.Display.get_default()
+    if not display:
+        return 0, 768, 28, 46
+    seat = display.get_default_seat()
+    if not seat or not seat.get_pointer():
+        return 0, 768, 28, 46
+    _, px, py = seat.get_pointer().get_position()
+    monitor = display.get_monitor_at_point(px, py) or display.get_primary_monitor() or display.get_monitor(0)
+    if monitor:
+        geo = monitor.get_geometry()
+        mon_top = geo.y
+        mon_h = geo.height
+        top_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
+        dock_h = 38 if mon_h <= 640 else (62 if mon_h >= 2000 else (50 if mon_h >= 1400 else 46))
+    else:
+        mon_top = 0
+        mon_h = 768
+        top_h = 28
+        dock_h = 46
+    return py - mon_top, mon_h, top_h, dock_h
+
+
+def set_layer_state(win_ids, above):
+    for wid in win_ids:
+        if not wid:
+            continue
+        if above:
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,below"])
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,above"])
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,sticky"])
+        else:
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,above"])
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,below"])
+
+
+def main():
+    Gdk.init([])
+    top_revealed = False
+    dock_revealed = False
+
+    while True:
+        top_ids, dock_id = get_panel_windows()
+        all_panel_ids = list(top_ids) + ([dock_id] if dock_id else [])
+        maximized_active = has_maximized_window(all_panel_ids)
+        rel_y, mon_h, top_h, dock_h = get_pointer_geometry()
+
+        if maximized_active:
+            # Barra superior: atras da janela maximizada, sobe ao tocar o topo e volta ao sair
+            if rel_y <= 2:
+                if not top_revealed:
+                    set_layer_state(top_ids, True)
+                    top_revealed = True
+            elif top_revealed and rel_y > (top_h + 10):
+                set_layer_state(top_ids, False)
+                top_revealed = False
+            elif not top_revealed:
+                set_layer_state(top_ids, False)
+
+            # Dockbar: atras da janela maximizada, sobe ao tocar a base e volta ao sair
+            if rel_y >= (mon_h - 3):
+                if not dock_revealed:
+                    set_layer_state([dock_id], True)
+                    dock_revealed = True
+            elif dock_revealed and rel_y < (mon_h - dock_h - 14):
+                set_layer_state([dock_id], False)
+                dock_revealed = False
+            elif not dock_revealed:
+                set_layer_state([dock_id], False)
+        else:
+            if top_revealed:
+                for wid in top_ids:
+                    run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,below"])
+                top_revealed = False
+            if dock_revealed:
+                if dock_id:
+                    run_cmd(["wmctrl", "-i", "-r", dock_id, "-b", "remove,below"])
+                dock_revealed = False
+
+        time.sleep(0.05)
+
+
+if __name__ == "__main__":
+    main()
