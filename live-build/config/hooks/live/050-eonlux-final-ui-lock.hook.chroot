@@ -1,11 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux] Aplicando configuracao consolidada da UI, dock capsula flutuante e sincronizacao de boot..."
+echo "[EonLux] Aplicando visual global das janelas, botoes coloridos a direita e sincronizacao..."
 
 mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/xdg/gtk-3.0 \
          /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
+         /usr/share/themes/EonLux-Dark/xfwm4 \
+         /usr/share/themes/EonLux-Dark/gtk-3.0 \
          /usr/local/bin \
          /usr/share/applications \
          /etc/xdg/autostart \
@@ -23,6 +25,99 @@ cat <<'EOF' > /etc/systemd/system/plymouth-quit-wait.service.d/override.conf
 [Service]
 ExecStart=
 ExecStart=/bin/true
+EOF
+
+# 0b. Tema xfwm4 EonLux-Dark com botoes coloridos a direita (Minimizar, Maximizar, Fechar)
+cat <<'EOF' > /usr/share/themes/EonLux-Dark/xfwm4/themerc
+active_text_color=#E6F4FF
+inactive_text_color=#8BB4D9
+active_hilight_1=#29C5FF
+active_hilight_2=#0066CC
+active_shadow_1=#020B18
+active_shadow_2=#020B18
+inactive_hilight_1=#061830
+inactive_hilight_2=#020B18
+inactive_shadow_1=#020B18
+inactive_shadow_2=#020B18
+title_vertical_offset_active=1
+title_vertical_offset_inactive=1
+title_shadow_active=false
+title_shadow_inactive=false
+full_width_title=true
+button_offset=6
+button_spacing=6
+button_layout=O|HMC
+maximized_border_width=0
+border_width=2
+frame_border_top=2
+frame_border_bottom=2
+frame_border_left=2
+frame_border_right=2
+EOF
+
+render_xfwm_btn() {
+    local name="$1"
+    local color="$2"
+    local symbol_svg="$3"
+    local out_dir="/usr/share/themes/EonLux-Dark/xfwm4"
+
+    cat <<EOF > "/tmp/${name}.svg"
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="9.5" fill="${color}"/>
+  ${symbol_svg}
+</svg>
+EOF
+
+    if command -v rsvg-convert >/dev/null 2>&1; then
+        rsvg-convert -w 24 -h 24 "/tmp/${name}.svg" -o "${out_dir}/${name}.png"
+        cp -f "${out_dir}/${name}.png" "${out_dir}/${name}-active.png"
+        cp -f "${out_dir}/${name}.png" "${out_dir}/${name}-inactive.png"
+        cp -f "${out_dir}/${name}.png" "${out_dir}/${name}-prelight.png"
+        cp -f "${out_dir}/${name}.png" "${out_dir}/${name}-pressed.png"
+    fi
+    rm -f "/tmp/${name}.svg"
+}
+
+render_xfwm_btn "minimize" "#29C5FF" '<line x1="8" y1="13" x2="16" y2="13" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/>'
+render_xfwm_btn "maximize" "#0066CC" '<rect x="8" y="8" width="8" height="8" rx="1.5" fill="none" stroke="#E6F4FF" stroke-width="2"/>'
+render_xfwm_btn "close" "#FF5C6C" '<line x1="8.5" y1="8.5" x2="15.5" y2="15.5" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/><line x1="15.5" y1="8.5" x2="8.5" y2="15.5" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/>'
+
+for base_piece in top-left top-right top-mid left-mid right-mid bottom-left bottom-right bottom-mid title-1-left title-1-right title-2-left title-2-right title-3-left title-3-right title-4-left title-4-right title-5-left title-5-right; do
+    if command -v rsvg-convert >/dev/null 2>&1; then
+        cat <<EOF > "/tmp/${base_piece}.svg"
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="28" viewBox="0 0 16 28">
+  <rect x="0" y="0" width="16" height="28" fill="#061830"/>
+  <rect x="0" y="26" width="16" height="2" fill="#29C5FF" fill-opacity="0.35"/>
+</svg>
+EOF
+        rsvg-convert -w 16 -h 28 "/tmp/${base_piece}.svg" -o "/usr/share/themes/EonLux-Dark/xfwm4/${base_piece}-active.png"
+        rsvg-convert -w 16 -h 28 "/tmp/${base_piece}.svg" -o "/usr/share/themes/EonLux-Dark/xfwm4/${base_piece}-inactive.png"
+        rm -f "/tmp/${base_piece}.svg"
+    fi
+done
+
+# 0c. Configuracao do xfwm4 e xsettings para aplicar o tema EonLux-Dark
+XFW_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+cat <<'EOF' > "$XFW_SKEL"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="theme" type="string" value="EonLux-Dark"/>
+    <property name="button_layout" type="string" value="O|HMC"/>
+    <property name="use_compositing" type="bool" value="true"/>
+    <property name="title_alignment" type="string" value="left"/>
+  </property>
+</channel>
+EOF
+
+XSET_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
+cat <<'EOF' > "$XSET_SKEL"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="EonLux-Dark"/>
+  </property>
+</channel>
 EOF
 
 # 1. Botao superior esquerdo (logo do sistema) abre o Menu Iniciar
@@ -158,8 +253,55 @@ cat <<'EOF' > "$PANEL_SKEL"
 </channel>
 EOF
 
-# 3. CSS da barra superior transparente sem divisoes e dockbar capsula ~50% translucida
+# 3. CSS global: estilo EonLux nas janelas + barra superior transparente + dockbar capsula
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) {
+    background-color: #020B18;
+    color: #E6F4FF;
+    border-color: rgba(41, 197, 255, 0.25);
+}
+
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) .view,
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) textview text,
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view,
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) iconview.view,
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) entry {
+    background-color: #061830;
+    color: #E6F4FF;
+    border-color: rgba(41, 197, 255, 0.28);
+}
+
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view:selected,
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) iconview.view:selected {
+    background-color: #0066CC;
+    color: #FFFFFF;
+}
+
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button {
+    background-color: #061830;
+    background-image: none;
+    color: #E6F4FF;
+    border: 1px solid rgba(41, 197, 255, 0.28);
+    border-radius: 8px;
+}
+
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:hover {
+    background-color: #0066CC;
+    border-color: #29C5FF;
+    color: #FFFFFF;
+}
+
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) scrollbar slider {
+    background-color: rgba(41, 197, 255, 0.35);
+    border-radius: 999px;
+    min-width: 6px;
+    min-height: 6px;
+}
+
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) scrollbar slider:hover {
+    background-color: #29C5FF;
+}
+
 window.xfce4-panel:not(.dock-panel),
 window.xfce4-panel:not(.dock-panel):backdrop,
 window#XfcePanelWindow:not(.dock-panel),
@@ -1580,6 +1722,8 @@ for user_home in /home/*; do
         mkdir -p "$user_home/.config/gtk-3.0" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml"
         cp -f /etc/skel/.config/gtk-3.0/gtk.css "$user_home/.config/gtk-3.0/gtk.css"
         cp -f "$PANEL_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+        cp -f "$XFW_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+        cp -f "$XSET_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
         chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
 done
