@@ -1,17 +1,32 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando configuracao consolidada da UI (barra superior transparente, menus, menu iniciar, dock capsula e camadas)..."
+echo "[EonLux Legacy] Aplicando configuracao consolidada da UI (logo->menu iniciar, launchpad central, barra sem divisoes e menus superiores)..."
 
 mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/xdg/gtk-3.0 \
          /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
          /usr/local/bin \
+         /usr/share/applications \
          /etc/xdg/autostart
 
+# 1. Botao superior esquerdo (logo do sistema) abre o Menu Iniciar
+cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Menu EonLux
+Comment=Abrir Menu Iniciar do EonLux Legacy
+Exec=/usr/local/bin/eonlux-start-menu
+Icon=/usr/share/pixmaps/eonlux-logo.svg
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
+EOF
+
+# 2. Configuracao do xfce4-panel (panel-1 transparente sem bordas/divisoes e panel-2 dock capsula)
 PANEL_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
-if [ ! -f "$PANEL_SKEL" ]; then
-    cat <<'EOF' > "$PANEL_SKEL"
+cat <<'EOF' > "$PANEL_SKEL"
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfce4-panel" version="1.0">
   <property name="configver" type="int" value="2"/>
@@ -25,9 +40,15 @@ if [ ! -f "$PANEL_SKEL" ]; then
       <property name="disable-struts" type="bool" value="true"/>
       <property name="keep-above" type="bool" value="false"/>
       <property name="size" type="uint" value="28"/>
-      <property name="icon-size" type="uint" value="16"/>
+      <property name="icon-size" type="uint" value="18"/>
       <property name="autohide-behavior" type="uint" value="0"/>
-      <property name="background-style" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.000000"/>
+        <value type="double" value="0.000000"/>
+        <value type="double" value="0.000000"/>
+        <value type="double" value="0.000000"/>
+      </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="5"/>
         <value type="int" value="1"/>
@@ -121,9 +142,8 @@ if [ ! -f "$PANEL_SKEL" ]; then
   </property>
 </channel>
 EOF
-fi
 
-# 1. CSS da barra superior transparente (sem bordas/linhas) e dockbar em capsula arredondada
+# 3. CSS da barra superior 100% transparente sem marcas de divisao e dockbar em capsula
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
 window.xfce4-panel:not(.dock-panel),
 window.xfce4-panel:not(.dock-panel):backdrop,
@@ -131,23 +151,12 @@ window#XfcePanelWindow:not(.dock-panel),
 window#XfcePanelWindow:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel),
 .xfce4-panel:not(.dock-panel):backdrop,
-.xfce4-panel:not(.dock-panel) > *,
-.xfce4-panel:not(.dock-panel) > *:backdrop,
-.xfce4-panel:not(.dock-panel) > box,
-.xfce4-panel:not(.dock-panel) > box > widget,
-.xfce4-panel:not(.dock-panel) > box > widget > *,
-.xfce4-panel:not(.dock-panel) separator,
-.xfce4-panel:not(.dock-panel) .separator,
-.xfce4-panel:not(.dock-panel) frame,
-.xfce4-panel:not(.dock-panel) border,
-.xfce4-panel:not(.dock-panel) button,
-.xfce4-panel:not(.dock-panel) button:hover,
-.xfce4-panel:not(.dock-panel) button:active,
-.xfce4-panel:not(.dock-panel) button:checked,
-.xfce4-panel:not(.dock-panel) button:focus,
-.xfce4-panel:not(.dock-panel) menubar,
-.xfce4-panel:not(.dock-panel) menuitem,
+.xfce4-panel:not(.dock-panel) *,
+.xfce4-panel:not(.dock-panel) *:backdrop,
+#XfcePanelWindow:not(.dock-panel),
 #XfcePanelWindow:not(.dock-panel) *,
+#launcher-5,
+#launcher-5 *,
 window.eonlux-topbar-menus,
 window.eonlux-topbar-menus:backdrop,
 window.eonlux-topbar-menus *,
@@ -266,7 +275,7 @@ EOF
 
 cp -f /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
 
-# 2. Barra superior transparente com menus alinhados
+# 4. Barra superior transparente com menus visiveis
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import os
@@ -336,7 +345,7 @@ MENUS = [
 ]
 
 
-def wait_for_display(timeout_sec=15.0):
+def wait_for_display(timeout_sec=20.0):
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
         if os.environ.get("DISPLAY"):
@@ -352,9 +361,10 @@ class TopMenuBar(Gtk.Window):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.set_title("EonLux Top MenuBar")
         self.set_decorated(False)
+        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
-        self.set_accept_focus(False)
+        self.set_keep_above(True)
         self.set_app_paintable(True)
         self.has_rgba = False
 
@@ -473,10 +483,11 @@ class TopMenuBar(Gtk.Window):
         hbox.pack_start(menubar, False, False, 0)
         self.add(hbox)
         self.show_all()
-        GLib.timeout_add(800, self.ensure_visible)
+        GLib.timeout_add(1500, self.reassert_position)
 
-    def ensure_visible(self):
+    def reassert_position(self):
         self.show_all()
+        self.present()
         self.queue_draw()
         return False
 
@@ -515,13 +526,14 @@ class TopMenuBar(Gtk.Window):
 
 
 if __name__ == "__main__":
+    time.sleep(1.5)
     disp = wait_for_display()
     win = TopMenuBar(disp)
     Gtk.main()
 EOF
 chmod +x /usr/local/bin/eonlux-top-menubar
 
-# 3. Controlador de camadas para barra superior e dockbar com janela maximizada
+# 5. Controlador de camadas para barra superior e dockbar com janela maximizada
 cat <<'EOF' > /usr/local/bin/eonlux-panels-layer
 #!/usr/bin/env python3
 import subprocess
@@ -660,10 +672,10 @@ def main():
             elif not dock_revealed:
                 set_layer_state([dock_id], False)
         else:
-            if top_revealed:
-                for wid in top_ids:
-                    run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,below"])
-                top_revealed = False
+            for wid in top_ids:
+                run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,below"])
+                run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,above"])
+            top_revealed = False
             if dock_revealed:
                 if dock_id:
                     run_cmd(["wmctrl", "-i", "-r", dock_id, "-b", "remove,below"])
@@ -677,7 +689,7 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-panels-layer
 
-# 4. Autostart para iniciar a barra de menus e o controlador de camadas na sessao grafica
+# 6. Autostart para iniciar a barra de menus e o controlador de camadas na sessao grafica
 cat <<'EOF' > /etc/xdg/autostart/eonlux-top-menubar.desktop
 [Desktop Entry]
 Type=Application
@@ -696,15 +708,13 @@ OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
 
-# 5. Sincroniza para /home
+# 7. Sincroniza para /home
 for user_home in /home/*; do
     if [ -d "$user_home" ]; then
         uname=$(basename "$user_home")
         mkdir -p "$user_home/.config/gtk-3.0" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml"
         cp -f /etc/skel/.config/gtk-3.0/gtk.css "$user_home/.config/gtk-3.0/gtk.css"
-        if [ -f "$PANEL_SKEL" ]; then
-            cp -f "$PANEL_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
-        fi
+        cp -f "$PANEL_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
         chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
 done
