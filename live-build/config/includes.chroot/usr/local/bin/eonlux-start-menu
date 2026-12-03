@@ -4,6 +4,7 @@ import os
 import re
 import shlex
 import subprocess
+import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -12,9 +13,9 @@ from gi.repository import Gtk, Gdk, GLib
 
 START_MENU_CSS = """
 window.eonlux-start-menu {
-    background-color: rgba(2, 11, 24, 0.94);
+    background-color: rgba(2, 11, 24, 0.78);
     color: #E6F4FF;
-    border: 1px solid rgba(41, 197, 255, 0.42);
+    border: 1px solid rgba(41, 197, 255, 0.38);
     border-radius: 16px;
     font-family: Inter, Noto Sans, sans-serif;
 }
@@ -27,9 +28,9 @@ window.eonlux-start-menu {
 }
 
 entry.eonlux-sm-search {
-    background-color: rgba(6, 24, 48, 0.95);
+    background-color: rgba(6, 24, 48, 0.78);
     color: #FFFFFF;
-    border: 1px solid rgba(41, 197, 255, 0.35);
+    border: 1px solid rgba(41, 197, 255, 0.32);
     border-radius: 10px;
     padding: 7px 12px;
     font-size: 13px;
@@ -61,7 +62,7 @@ button.eonlux-sm-item:hover {
 }
 
 button.eonlux-sm-action {
-    background-color: rgba(6, 24, 48, 0.85);
+    background-color: rgba(6, 24, 48, 0.72);
     background-image: none;
     border: 1px solid rgba(41, 197, 255, 0.25);
     border-radius: 9px;
@@ -168,13 +169,16 @@ class StartMenuWindow(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_keep_above(True)
+        self.set_app_paintable(True)
         self.set_default_size(400, 500)
         self.get_style_context().add_class("eonlux-start-menu")
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
+        self.has_rgba = False
         if visual is not None:
             self.set_visual(visual)
+            self.has_rgba = True
 
         provider = Gtk.CssProvider()
         provider.load_from_data(START_MENU_CSS.encode("utf-8"))
@@ -195,6 +199,7 @@ class StartMenuWindow(Gtk.Window):
 
         self.apps = load_apps()
         self.first_cmd = None
+        self.closing_enabled = False
 
         root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         root_box.set_border_width(14)
@@ -239,10 +244,32 @@ class StartMenuWindow(Gtk.Window):
         footer.pack_start(btn_power, True, True, 0)
         root_box.pack_start(footer, False, False, 0)
 
+        self.connect("draw", self.on_draw)
         self.connect("key-press-event", self.on_key)
+        self.connect("focus-out-event", self.on_focus_out)
+
         self.populate("")
         self.show_all()
         GLib.idle_add(self.search.grab_focus)
+        GLib.timeout_add(250, self.enable_blur_close)
+
+    def enable_blur_close(self):
+        self.closing_enabled = True
+        return False
+
+    def on_focus_out(self, _widget, _event):
+        if self.closing_enabled:
+            Gtk.main_quit()
+        return False
+
+    def on_draw(self, _widget, cr):
+        if self.has_rgba:
+            cr.save()
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0.008, 0.043, 0.094, 0.78)
+            cr.paint()
+            cr.restore()
+        return False
 
     def populate(self, query):
         for child in self.list_box.get_children():
