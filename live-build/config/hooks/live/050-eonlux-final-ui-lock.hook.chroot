@@ -9,16 +9,134 @@ mkdir -p /etc/skel/.config/gtk-3.0 \
          /usr/local/bin \
          /etc/xdg/autostart
 
+# Garante xfce4-panel.xml base em /etc/skel se ainda nao existir
+PANEL_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+if [ ! -f "$PANEL_SKEL" ]; then
+    cat <<'EOF' > "$PANEL_SKEL"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <value type="int" value="2"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=6;x=0;y=0"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="disable-struts" type="bool" value="true"/>
+      <property name="keep-above" type="bool" value="false"/>
+      <property name="size" type="uint" value="28"/>
+      <property name="icon-size" type="uint" value="16"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="0"/>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="5"/>
+        <value type="int" value="1"/>
+        <value type="int" value="2"/>
+        <value type="int" value="3"/>
+        <value type="int" value="4"/>
+      </property>
+    </property>
+    <property name="panel-2" type="empty">
+      <property name="position" type="string" value="p=10;x=0;y=0"/>
+      <property name="length" type="uint" value="1"/>
+      <property name="length-adjust" type="bool" value="true"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="disable-struts" type="bool" value="true"/>
+      <property name="keep-above" type="bool" value="false"/>
+      <property name="size" type="uint" value="46"/>
+      <property name="icon-size" type="uint" value="30"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.007843"/>
+        <value type="double" value="0.043137"/>
+        <value type="double" value="0.094118"/>
+        <value type="double" value="0.580000"/>
+      </property>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="17"/>
+        <value type="int" value="12"/>
+        <value type="int" value="13"/>
+        <value type="int" value="14"/>
+        <value type="int" value="15"/>
+        <value type="int" value="16"/>
+        <value type="int" value="18"/>
+      </property>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+    <property name="plugin-5" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-1" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
+    <property name="plugin-2" type="string" value="systray">
+      <property name="square-icons" type="bool" value="true"/>
+      <property name="icon-size" type="uint" value="16"/>
+    </property>
+    <property name="plugin-3" type="string" value="power-manager-plugin"/>
+    <property name="plugin-4" type="string" value="clock">
+      <property name="digital-format" type="string" value="%a, %d %b  %H:%M   "/>
+    </property>
+    <property name="plugin-17" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-launchpad.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-12" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/thunar.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-13" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/firefox-esr.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-14" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/org.xfce.ristretto.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-15" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/xfce4-screenshooter.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-16" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/org.xfce.mousepad.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-18" type="string" value="tasklist">
+      <property name="show-only-minimized" type="bool" value="false"/>
+      <property name="show-labels" type="bool" value="false"/>
+      <property name="flat-buttons" type="bool" value="false"/>
+      <property name="include-all-workspaces" type="bool" value="true"/>
+    </property>
+  </property>
+</channel>
+EOF
+fi
+
 # 1. CSS da barra superior transparente (sem bordas/linhas) e dockbar em capsula arredondada
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
 window.xfce4-panel:not(.dock-panel),
 window.xfce4-panel:not(.dock-panel):backdrop,
+window#XfcePanelWindow:not(.dock-panel),
+window#XfcePanelWindow:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel),
 .xfce4-panel:not(.dock-panel):backdrop,
-.xfce4-panel:not(.dock-panel) *,
-.xfce4-panel:not(.dock-panel) *:backdrop,
+.xfce4-panel:not(.dock-panel) > *,
+.xfce4-panel:not(.dock-panel) > *:backdrop,
 .xfce4-panel:not(.dock-panel) > box,
 .xfce4-panel:not(.dock-panel) > box > widget,
+.xfce4-panel:not(.dock-panel) > box > widget > *,
 .xfce4-panel:not(.dock-panel) separator,
 .xfce4-panel:not(.dock-panel) .separator,
 .xfce4-panel:not(.dock-panel) frame,
@@ -30,7 +148,6 @@ window.xfce4-panel:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel) button:focus,
 .xfce4-panel:not(.dock-panel) menubar,
 .xfce4-panel:not(.dock-panel) menuitem,
-#XfcePanelWindow:not(.dock-panel),
 #XfcePanelWindow:not(.dock-panel) *,
 window.eonlux-topbar-menus,
 window.eonlux-topbar-menus:backdrop,
@@ -75,7 +192,8 @@ window.eonlux-topbar-menus menubar > menuitem:hover > label {
     color: #29C5FF !important;
 }
 
-window.eonlux-topbar-menus menu {
+window.eonlux-topbar-menus menu,
+menu.eonlux-topbar-popup {
     background-color: rgba(6, 24, 48, 0.96) !important;
     background-image: none !important;
     border: 1px solid rgba(41, 197, 255, 0.34) !important;
@@ -83,13 +201,15 @@ window.eonlux-topbar-menus menu {
     padding: 5px !important;
 }
 
-window.eonlux-topbar-menus menu menuitem {
+window.eonlux-topbar-menus menu menuitem,
+menu.eonlux-topbar-popup menuitem {
     padding: 6px 14px !important;
     border-radius: 6px !important;
     color: #E6F4FF !important;
 }
 
-window.eonlux-topbar-menus menu menuitem:hover {
+window.eonlux-topbar-menus menu menuitem:hover,
+menu.eonlux-topbar-popup menuitem:hover {
     background-color: #0066CC !important;
     color: #FFFFFF !important;
 }
@@ -145,7 +265,7 @@ window.xfce4-panel.dock-panel:backdrop,
 }
 EOF
 
-cp /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
+cp -f /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
 
 # 2. Barra superior transparente com menus alinhados
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
@@ -153,6 +273,7 @@ cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 import os
 import shlex
 import subprocess
+import time
 import cairo
 import gi
 
@@ -216,8 +337,19 @@ MENUS = [
 ]
 
 
+def wait_for_display(timeout_sec=15.0):
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if os.environ.get("DISPLAY"):
+            display = Gdk.Display.get_default()
+            if display is not None:
+                return display
+        time.sleep(0.25)
+    return Gdk.Display.get_default()
+
+
 class TopMenuBar(Gtk.Window):
-    def __init__(self):
+    def __init__(self, display):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.set_title("EonLux Top MenuBar")
         self.set_decorated(False)
@@ -229,11 +361,10 @@ class TopMenuBar(Gtk.Window):
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
-        if visual is not None and screen.is_composited():
+        if visual is not None:
             self.set_visual(visual)
             self.has_rgba = True
 
-        display = Gdk.Display.get_default()
         mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 768
         if display:
             primary = display.get_primary_monitor() or display.get_monitor(0)
@@ -252,6 +383,7 @@ class TopMenuBar(Gtk.Window):
 
         self.connect("draw", self.on_draw)
         self.connect("realize", self.on_realize)
+        self.connect("map", self.on_map)
 
         css_text = """
             window.eonlux-topbar-menus,
@@ -342,13 +474,19 @@ class TopMenuBar(Gtk.Window):
         hbox.pack_start(menubar, False, False, 0)
         self.add(hbox)
         self.show_all()
-        GLib.idle_add(self.ensure_visible)
+        GLib.timeout_add(800, self.ensure_visible)
 
     def ensure_visible(self):
         self.show_all()
+        self.queue_draw()
         return False
 
     def on_realize(self, widget):
+        gdk_win = widget.get_window()
+        if gdk_win and self.has_rgba:
+            gdk_win.set_background_rgba(Gdk.RGBA(0.0, 0.0, 0.0, 0.0))
+
+    def on_map(self, widget):
         gdk_win = widget.get_window()
         if gdk_win and self.has_rgba:
             gdk_win.set_background_rgba(Gdk.RGBA(0.0, 0.0, 0.0, 0.0))
@@ -378,7 +516,8 @@ class TopMenuBar(Gtk.Window):
 
 
 if __name__ == "__main__":
-    win = TopMenuBar()
+    disp = wait_for_display()
+    win = TopMenuBar(disp)
     Gtk.main()
 EOF
 chmod +x /usr/local/bin/eonlux-top-menubar
@@ -539,13 +678,34 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-panels-layer
 
-# 4. Sincroniza para /home
+# 4. Autostart para iniciar a barra de menus e o controlador de camadas na sessao grafica
+cat <<'EOF' > /etc/xdg/autostart/eonlux-top-menubar.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Top MenuBar
+Exec=/usr/local/bin/eonlux-top-menubar
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
+
+cat <<'EOF' > /etc/xdg/autostart/eonlux-panels-layer.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Panels Layer
+Exec=/usr/local/bin/eonlux-panels-layer
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
+
+# 5. Sincroniza para /home
 for user_home in /home/*; do
     if [ -d "$user_home" ]; then
         uname=$(basename "$user_home")
         mkdir -p "$user_home/.config/gtk-3.0" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml"
         cp -f /etc/skel/.config/gtk-3.0/gtk.css "$user_home/.config/gtk-3.0/gtk.css"
-        cp -f /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+        if [ -f "$PANEL_SKEL" ]; then
+            cp -f "$PANEL_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+        fi
         chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
 done
