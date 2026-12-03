@@ -1,0 +1,666 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Aplicando bloqueio final de UI (barra superior transparente + menus + dock capsula + camadas)..."
+
+mkdir -p /etc/skel/.config/gtk-3.0 \
+         /etc/xdg/gtk-3.0 \
+         /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
+         /usr/local/bin \
+         /etc/xdg/autostart
+
+# 1. Configuracao do xfce4-panel (barra superior transparente sem struts + dockbar expansivel em capsula)
+cat <<'EOF' > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <value type="int" value="2"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=6;x=0;y=0"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="disable-struts" type="bool" value="true"/>
+      <property name="keep-above" type="bool" value="false"/>
+      <property name="size" type="uint" value="28"/>
+      <property name="icon-size" type="uint" value="16"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="0"/>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="5"/>
+        <value type="int" value="1"/>
+        <value type="int" value="2"/>
+        <value type="int" value="3"/>
+        <value type="int" value="4"/>
+      </property>
+    </property>
+    <property name="panel-2" type="empty">
+      <property name="position" type="string" value="p=10;x=0;y=0"/>
+      <property name="length" type="uint" value="1"/>
+      <property name="length-adjust" type="bool" value="true"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="disable-struts" type="bool" value="true"/>
+      <property name="keep-above" type="bool" value="false"/>
+      <property name="size" type="uint" value="46"/>
+      <property name="icon-size" type="uint" value="30"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.007843"/>
+        <value type="double" value="0.043137"/>
+        <value type="double" value="0.094118"/>
+        <value type="double" value="0.580000"/>
+      </property>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="17"/>
+        <value type="int" value="12"/>
+        <value type="int" value="13"/>
+        <value type="int" value="14"/>
+        <value type="int" value="15"/>
+        <value type="int" value="16"/>
+        <value type="int" value="18"/>
+      </property>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+    <property name="plugin-5" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-1" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
+    <property name="plugin-2" type="string" value="systray">
+      <property name="square-icons" type="bool" value="true"/>
+      <property name="icon-size" type="uint" value="16"/>
+    </property>
+    <property name="plugin-3" type="string" value="power-manager-plugin"/>
+    <property name="plugin-4" type="string" value="clock">
+      <property name="digital-format" type="string" value="%a, %d %b  %H:%M   "/>
+    </property>
+    <property name="plugin-17" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-launchpad.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-12" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/thunar.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-13" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/firefox-esr.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-14" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/org.xfce.ristretto.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-15" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/xfce4-screenshooter.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-16" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/org.xfce.mousepad.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-18" type="string" value="tasklist">
+      <property name="show-only-minimized" type="bool" value="false"/>
+      <property name="show-labels" type="bool" value="false"/>
+      <property name="flat-buttons" type="bool" value="false"/>
+      <property name="include-all-workspaces" type="bool" value="true"/>
+    </property>
+  </property>
+</channel>
+EOF
+
+# 2. CSS final: barra superior totalmente transparente sem demarcacoes + dockbar em capsula arredondada
+cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
+window.xfce4-panel:not(.dock-panel),
+window.xfce4-panel:not(.dock-panel):backdrop,
+.xfce4-panel:not(.dock-panel),
+.xfce4-panel:not(.dock-panel):backdrop,
+.xfce4-panel:not(.dock-panel) *,
+.xfce4-panel:not(.dock-panel) *:backdrop,
+.xfce4-panel:not(.dock-panel) > box,
+.xfce4-panel:not(.dock-panel) > box > widget,
+.xfce4-panel:not(.dock-panel) separator,
+.xfce4-panel:not(.dock-panel) .separator,
+.xfce4-panel:not(.dock-panel) frame,
+.xfce4-panel:not(.dock-panel) border,
+.xfce4-panel:not(.dock-panel) button,
+.xfce4-panel:not(.dock-panel) button:hover,
+.xfce4-panel:not(.dock-panel) button:active,
+.xfce4-panel:not(.dock-panel) button:checked,
+.xfce4-panel:not(.dock-panel) button:focus,
+.xfce4-panel:not(.dock-panel) menubar,
+.xfce4-panel:not(.dock-panel) menuitem,
+#XfcePanelWindow:not(.dock-panel),
+#XfcePanelWindow:not(.dock-panel) *,
+window.eonlux-topbar-menus,
+window.eonlux-topbar-menus:backdrop,
+window.eonlux-topbar-menus *,
+window.eonlux-topbar-menus *:backdrop {
+    background: none !important;
+    background-color: rgba(0, 0, 0, 0) !important;
+    background-image: none !important;
+    border: 0px none transparent !important;
+    border-top: 0px none transparent !important;
+    border-bottom: 0px none transparent !important;
+    border-left: 0px none transparent !important;
+    border-right: 0px none transparent !important;
+    border-width: 0px !important;
+    border-style: none !important;
+    border-color: transparent !important;
+    border-image: none !important;
+    border-radius: 0px !important;
+    box-shadow: none !important;
+    outline: 0px none transparent !important;
+    outline-width: 0px !important;
+    outline-style: none !important;
+    -gtk-outline-radius: 0px !important;
+}
+
+.xfce4-panel:not(.dock-panel) separator,
+.xfce4-panel:not(.dock-panel) .separator {
+    min-width: 0px !important;
+    min-height: 0px !important;
+    margin: 0px !important;
+    padding: 0px !important;
+    opacity: 0 !important;
+}
+
+.xfce4-panel:not(.dock-panel) label,
+window.eonlux-topbar-menus menubar > menuitem > label {
+    color: #FFFFFF !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
+}
+
+window.eonlux-topbar-menus menubar > menuitem:hover > label {
+    color: #29C5FF !important;
+}
+
+window.eonlux-topbar-menus menu {
+    background-color: rgba(6, 24, 48, 0.96) !important;
+    background-image: none !important;
+    border: 1px solid rgba(41, 197, 255, 0.34) !important;
+    border-radius: 10px !important;
+    padding: 5px !important;
+}
+
+window.eonlux-topbar-menus menu menuitem {
+    padding: 6px 14px !important;
+    border-radius: 6px !important;
+    color: #E6F4FF !important;
+}
+
+window.eonlux-topbar-menus menu menuitem:hover {
+    background-color: #0066CC !important;
+    color: #FFFFFF !important;
+}
+
+/* Dockbar em formato de capsula arredondada nas cores do EonLux Legacy */
+window.xfce4-panel.dock-panel,
+window.xfce4-panel.dock-panel:backdrop,
+.xfce4-panel.dock-panel,
+.xfce4-panel.dock-panel > box {
+    background-color: rgba(2, 11, 24, 0.66) !important;
+    background-image: linear-gradient(180deg, rgba(6, 24, 48, 0.74) 0%, rgba(2, 11, 24, 0.66) 100%) !important;
+    border: 1px solid rgba(41, 197, 255, 0.40) !important;
+    border-radius: 999px !important;
+    padding: 4px 14px !important;
+    margin: 0 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), 0 0 14px rgba(0, 102, 204, 0.22) !important;
+}
+
+.xfce4-panel.dock-panel > box > widget,
+.xfce4-panel.dock-panel > box > box {
+    background: none !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 2px !important;
+    box-shadow: none !important;
+}
+
+.xfce4-panel.dock-panel button,
+.xfce4-panel.dock-panel .button,
+.xfce4-panel.dock-panel tasklist button,
+.xfce4-panel.dock-panel tasklist button:checked,
+.xfce4-panel.dock-panel tasklist button:active,
+.xfce4-panel.dock-panel tasklist button:focus,
+.xfce4-panel.dock-panel tasklist button:selected {
+    background-color: rgba(6, 24, 48, 0.52) !important;
+    background-image: none !important;
+    border: 1px solid rgba(41, 197, 255, 0.16) !important;
+    border-radius: 999px !important;
+    padding: 3px 6px !important;
+    margin: 0 3px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+.xfce4-panel.dock-panel button:hover,
+.xfce4-panel.dock-panel .button:hover,
+.xfce4-panel.dock-panel tasklist button:hover {
+    background-color: rgba(0, 102, 204, 0.58) !important;
+    border-color: rgba(41, 197, 255, 0.65) !important;
+}
+EOF
+
+cp /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
+
+# 3. Menus da barra superior transparentes e alinhados
+cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
+#!/usr/bin/env python3
+import os
+import shlex
+import subprocess
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib
+
+
+HOME_DIR = os.path.expanduser("~")
+DOCS_DIR = os.path.join(HOME_DIR, "Documentos") if os.path.isdir(os.path.join(HOME_DIR, "Documentos")) else HOME_DIR
+DOWN_DIR = os.path.join(HOME_DIR, "Downloads") if os.path.isdir(os.path.join(HOME_DIR, "Downloads")) else HOME_DIR
+
+MENUS = [
+    ("Arquivo", [
+        ("Nova Janela de Arquivos", "thunar"),
+        ("Novo Documento de Texto", "mousepad"),
+        ("Capturar Tela", "xfce4-screenshooter"),
+        ("---", None),
+        ("Encerrar Sessão...", "xfce4-session-logout --logout"),
+        ("Reiniciar...", "xfce4-session-logout --reboot"),
+        ("Desligar...", "xfce4-session-logout --halt"),
+    ]),
+    ("Editar", [
+        ("Configurações do Sistema", "xfce4-settings-manager"),
+        ("Aparência e Temas", "xfce4-appearance-settings"),
+        ("Teclado e Atalhos", "xfce4-keyboard-settings"),
+        ("Mouse e Touchpad", "xfce4-mouse-settings"),
+        ("Gerenciador de Energia", "xfce4-power-manager-settings"),
+    ]),
+    ("Visualizar", [
+        ("Abrir Launchpad", "eonlux-launchpad"),
+        ("Abrir Menu Iniciar", "eonlux-start-menu"),
+        ("Mostrar Área de Trabalho", "eonlux-show-desktop"),
+        ("---", None),
+        ("Resolução e Monitores", "xfce4-display-settings"),
+        ("Papel de Parede", "xfdesktop-settings"),
+    ]),
+    ("Ir", [
+        ("Pasta Pessoal", f"thunar {shlex.quote(HOME_DIR)}"),
+        ("Documentos", f"thunar {shlex.quote(DOCS_DIR)}"),
+        ("Downloads", f"thunar {shlex.quote(DOWN_DIR)}"),
+        ("Computador", "thunar computer:///"),
+        ("Lixeira", "thunar trash:///"),
+        ("---", None),
+        ("Navegador Web", "firefox-esr"),
+    ]),
+    ("Janela", [
+        ("Minimizar Todas as Janelas", "eonlux-show-desktop"),
+        ("---", None),
+        ("Gerenciador de Janelas", "xfwm4-settings"),
+        ("Ajustes do Compositor", "xfwm4-tweaks-settings"),
+        ("Áreas de Trabalho", "xfwm4-workspace-settings"),
+    ]),
+    ("Ajuda", [
+        ("Gerenciador de Tarefas", "xfce4-taskmanager"),
+        ("Buscar Aplicações", "eonlux-launchpad"),
+        ("---", None),
+        ("Eonlux Care Center", "eonlux-care-center"),
+        ("Eorlux Safe Guard", "eorlux-safe-guard"),
+        ("Eonlux Shell", "eonlux-shell"),
+    ]),
+]
+
+
+class TopMenuBar(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("EonLux Top MenuBar")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_accept_focus(False)
+        self.set_app_paintable(True)
+        self.has_rgba = False
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None and screen.is_composited():
+            self.set_visual(visual)
+            self.has_rgba = True
+
+        display = Gdk.Display.get_default()
+        mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 768
+        if display:
+            primary = display.get_primary_monitor() or display.get_monitor(0)
+            if primary:
+                geo = primary.get_geometry()
+                mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
+
+        bar_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
+        left_offset = 34 if mon_h <= 640 else (50 if mon_h >= 2000 else (42 if mon_h >= 1400 else 38))
+        font_px = 12 if mon_h <= 640 else (15 if mon_h >= 2000 else (13.5 if mon_h >= 1400 else 13))
+        bar_w = max(380, min(540, mon_w - left_offset - 240))
+
+        self.move(mon_x + left_offset, mon_y)
+        self.set_default_size(bar_w, bar_h)
+        self.set_size_request(bar_w, bar_h)
+
+        self.connect("draw", self.on_draw)
+        self.connect("realize", self.on_realize)
+
+        css_text = """
+            window.eonlux-topbar-menus,
+            window.eonlux-topbar-menus:backdrop,
+            window.eonlux-topbar-menus *,
+            window.eonlux-topbar-menus *:backdrop,
+            menubar,
+            menubar *,
+            menuitem,
+            menuitem * {
+                background: none !important;
+                background-color: rgba(0, 0, 0, 0) !important;
+                background-image: none !important;
+                border: 0px none transparent !important;
+                border-width: 0px !important;
+                border-style: none !important;
+                border-image: none !important;
+                box-shadow: none !important;
+                outline: 0px none transparent !important;
+                outline-width: 0px !important;
+            }
+            menubar {
+                padding: 0 2px !important;
+                margin: 0 !important;
+            }
+            menubar > menuitem {
+                padding: 2px 9px !important;
+                margin: 0 !important;
+            }
+            menubar > menuitem > label {
+                color: #FFFFFF !important;
+                text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
+                font-family: Inter, Noto Sans, sans-serif;
+                font-size: __FONT_PX__px;
+                font-weight: 500;
+            }
+            menubar > menuitem:hover > label {
+                color: #29C5FF !important;
+            }
+            menu {
+                background-color: rgba(6, 24, 48, 0.96) !important;
+                background-image: none !important;
+                border: 1px solid rgba(41, 197, 255, 0.34) !important;
+                border-radius: 10px !important;
+                padding: 5px !important;
+            }
+            menu menuitem {
+                padding: 6px 14px !important;
+                border-radius: 6px !important;
+                color: #E6F4FF !important;
+                font-size: __FONT_PX__px;
+            }
+            menu menuitem:hover {
+                background-color: #0066CC !important;
+                color: #FFFFFF !important;
+            }
+        """.replace("__FONT_PX__", str(font_px))
+
+        css = Gtk.CssProvider()
+        css.load_from_data(css_text.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, css, Gtk.STYLE_PROVIDER_PRIORITY_USER
+        )
+        self.get_style_context().add_class("eonlux-topbar-menus")
+
+        hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        hbox.set_valign(Gtk.Align.CENTER)
+
+        menubar = Gtk.MenuBar()
+        menubar.set_pack_direction(Gtk.PackDirection.LTR)
+        menubar.set_valign(Gtk.Align.CENTER)
+
+        for title, entries in MENUS:
+            top_item = Gtk.MenuItem(label=title)
+            top_item.set_valign(Gtk.Align.CENTER)
+            submenu = Gtk.Menu()
+            submenu.set_reserve_toggle_size(False)
+            for label, cmd in entries:
+                if label == "---":
+                    submenu.append(Gtk.SeparatorMenuItem())
+                else:
+                    sub_item = Gtk.MenuItem(label=label)
+                    sub_item.connect("activate", self.on_run_cmd, cmd)
+                    submenu.append(sub_item)
+            top_item.set_submenu(submenu)
+            menubar.append(top_item)
+
+        hbox.pack_start(menubar, False, False, 0)
+        self.add(hbox)
+        self.show_all()
+        GLib.idle_add(self.ensure_visible)
+
+    def ensure_visible(self):
+        self.show_all()
+        return False
+
+    def on_realize(self, widget):
+        gdk_win = widget.get_window()
+        if gdk_win and self.has_rgba:
+            gdk_win.set_background_rgba(Gdk.RGBA(0.0, 0.0, 0.0, 0.0))
+
+    def on_draw(self, _widget, cr):
+        if self.has_rgba:
+            cr.save()
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0.0, 0.0, 0.0, 0.0)
+            cr.paint()
+            cr.restore()
+        return False
+
+    def on_run_cmd(self, _item, cmd):
+        if cmd:
+            try:
+                args = shlex.split(cmd)
+                subprocess.Popen(
+                    args,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            except Exception:
+                pass
+
+
+if __name__ == "__main__":
+    win = TopMenuBar()
+    Gtk.main()
+EOF
+chmod +x /usr/local/bin/eonlux-top-menubar
+
+# 4. Controlador unificado de camadas para barra superior e dockbar com janela maximizada
+cat <<'EOF' > /usr/local/bin/eonlux-panels-layer
+#!/usr/bin/env python3
+import subprocess
+import time
+import gi
+
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk
+
+
+def run_cmd(args):
+    try:
+        res = subprocess.run(
+            args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        )
+        return res.stdout.strip()
+    except Exception:
+        return ""
+
+
+def get_panel_windows():
+    out = run_cmd(["wmctrl", "-lG"])
+    top_ids = []
+    dock_candidates = []
+    if not out:
+        return top_ids, None
+    for line in out.splitlines():
+        parts = line.split(None, 7)
+        if len(parts) < 8:
+            continue
+        win_id = parts[0]
+        y = int(parts[3])
+        h = int(parts[5])
+        title = parts[7]
+        if "xfce4-panel" in title or "EonLux Top MenuBar" in title:
+            if y <= 60:
+                top_ids.append(win_id)
+            else:
+                dock_candidates.append((y, h, win_id))
+    dock_candidates.sort(key=lambda item: item[0], reverse=True)
+    dock_id = dock_candidates[0][2] if dock_candidates else None
+    return top_ids, dock_id
+
+
+def has_maximized_window(ignored_ids):
+    out = run_cmd(["wmctrl", "-l"])
+    if not out:
+        return False
+    ignored_lower = {wid.lower() for wid in ignored_ids if wid}
+    for line in out.splitlines():
+        parts = line.split(None, 3)
+        if not parts:
+            continue
+        win_id = parts[0]
+        if win_id.lower() in ignored_lower:
+            continue
+        state_out = run_cmd(["xprop", "-id", win_id, "_NET_WM_STATE"])
+        if (
+            "_NET_WM_STATE_MAXIMIZED_VERT" in state_out
+            or "_NET_WM_STATE_MAXIMIZED_HORZ" in state_out
+            or "_NET_WM_STATE_FULLSCREEN" in state_out
+        ):
+            return True
+    return False
+
+
+def get_pointer_geometry():
+    display = Gdk.Display.get_default()
+    if not display:
+        return 0, 768, 28, 46
+    seat = display.get_default_seat()
+    if not seat or not seat.get_pointer():
+        return 0, 768, 28, 46
+    _, px, py = seat.get_pointer().get_position()
+    monitor = display.get_monitor_at_point(px, py) or display.get_primary_monitor() or display.get_monitor(0)
+    if monitor:
+        geo = monitor.get_geometry()
+        mon_top = geo.y
+        mon_h = geo.height
+        top_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
+        dock_h = 38 if mon_h <= 640 else (62 if mon_h >= 2000 else (50 if mon_h >= 1400 else 46))
+    else:
+        mon_top = 0
+        mon_h = 768
+        top_h = 28
+        dock_h = 46
+    return py - mon_top, mon_h, top_h, dock_h
+
+
+def set_layer_state(win_ids, above):
+    for wid in win_ids:
+        if not wid:
+            continue
+        if above:
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,below"])
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,above"])
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,sticky"])
+        else:
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,above"])
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,below"])
+
+
+def main():
+    Gdk.init([])
+    top_revealed = False
+    dock_revealed = False
+
+    while True:
+        top_ids, dock_id = get_panel_windows()
+        all_panel_ids = list(top_ids) + ([dock_id] if dock_id else [])
+        maximized_active = has_maximized_window(all_panel_ids)
+        rel_y, mon_h, top_h, dock_h = get_pointer_geometry()
+
+        if maximized_active:
+            if rel_y <= 2:
+                if not top_revealed:
+                    set_layer_state(top_ids, True)
+                    top_revealed = True
+            elif top_revealed and rel_y > (top_h + 10):
+                set_layer_state(top_ids, False)
+                top_revealed = False
+            elif not top_revealed:
+                set_layer_state(top_ids, False)
+
+            if rel_y >= (mon_h - 3):
+                if not dock_revealed:
+                    set_layer_state([dock_id], True)
+                    dock_revealed = True
+            elif dock_revealed and rel_y < (mon_h - dock_h - 14):
+                set_layer_state([dock_id], False)
+                dock_revealed = False
+            elif not dock_revealed:
+                set_layer_state([dock_id], False)
+        else:
+            if top_revealed:
+                for wid in top_ids:
+                    run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,below"])
+                top_revealed = False
+            if dock_revealed:
+                if dock_id:
+                    run_cmd(["wmctrl", "-i", "-r", dock_id, "-b", "remove,below"])
+                dock_revealed = False
+
+        time.sleep(0.05)
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x /usr/local/bin/eonlux-panels-layer
+
+# 5. Sincroniza configuracoes para qualquer usuario ja existente no /home
+for user_home in /home/*; do
+    if [ -d "$user_home" ]; then
+        uname=$(basename "$user_home")
+        mkdir -p "$user_home/.config/gtk-3.0" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml"
+        cp -f /etc/skel/.config/gtk-3.0/gtk.css "$user_home/.config/gtk-3.0/gtk.css"
+        cp -f /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+        chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
+    fi
+done
+
+echo "[EonLux Legacy] Bloqueio final de UI aplicado com sucesso."
