@@ -1645,7 +1645,7 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-panels-layer
 
-# 8. Sincronizador de boot: segura a tela de loading ate a area de trabalho estar 100% pronta
+# 8. Sincronizador de boot: segura a tela de loading ate papel de parede, barra superior e dockbar estarem prontos
 cat <<'EOF' > /usr/local/bin/eonlux-boot-ready
 #!/bin/bash
 set -euo pipefail
@@ -1656,29 +1656,39 @@ notify_splash() {
     fi
 }
 
-notify_splash "Carregando drivers ..."
-sleep 0.4
-
-notify_splash "Analisando seu hardware ..."
+notify_splash "Carregando kernel e modulos do sistema..."
 for _ in $(seq 1 40); do
-    if [ -n "${DISPLAY:-}" ] && pgrep -x xfce4-panel >/dev/null 2>&1; then
+    if [ -n "${DISPLAY:-}" ] && xdpyinfo >/dev/null 2>&1; then
         break
     fi
     sleep 0.25
 done
 
-notify_splash "Otimizando memoria ..."
-for _ in $(seq 1 20); do
+notify_splash "Analisando hardware e dispositivos..."
+for _ in $(seq 1 40); do
+    if pgrep -x xfdesktop >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.25
+done
+
+notify_splash "Iniciando servicos essenciais..."
+for _ in $(seq 1 40); do
+    if pgrep -x xfce4-panel >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.25
+done
+
+notify_splash "Carregando papel de parede, barra superior e dockbar..."
+for _ in $(seq 1 40); do
     if pgrep -f eonlux-top-menubar >/dev/null 2>&1 && pgrep -f eonlux-panels-layer >/dev/null 2>&1; then
         break
     fi
-    sleep 0.2
+    sleep 0.25
 done
 
-notify_splash "Configurando o sistema ..."
-sleep 0.5
-
-notify_splash "Preparando sua area de trabalho ..."
+notify_splash "Finalizando area de trabalho..."
 sleep 0.6
 
 if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
