@@ -1,0 +1,115 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux] Configurando tema visual do bootloader GRUB..."
+
+GRUB_THEME_DIR="/boot/grub/themes/eonlux"
+PIXMAPS_DIR="/usr/share/pixmaps"
+mkdir -p "$GRUB_THEME_DIR" "$PIXMAPS_DIR"
+
+# Copia ou converte a logo oficial para o tema do GRUB
+if command -v rsvg-convert >/dev/null 2>&1 && [ -f "$PIXMAPS_DIR/eonlux-logo.svg" ]; then
+    rsvg-convert -w 220 -h 220 "$PIXMAPS_DIR/eonlux-logo.svg" -o "$GRUB_THEME_DIR/logo.png"
+elif [ -f "$PIXMAPS_DIR/eonlux-logo.png" ]; then
+    cp -f "$PIXMAPS_DIR/eonlux-logo.png" "$GRUB_THEME_DIR/logo.png"
+fi
+
+# Gera o papel de fundo no estilo da imagem de referencia (1920x1080)
+if command -v rsvg-convert >/dev/null 2>&1; then
+    cat <<'EOF' > /tmp/eonlux_grub_bg.svg
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#020B18"/>
+      <stop offset="55%" stop-color="#041226"/>
+      <stop offset="100%" stop-color="#061830"/>
+    </linearGradient>
+    <radialGradient id="centerGlow" cx="50%" cy="55%" r="35%">
+      <stop offset="0%" stop-color="#0066CC" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#020B18" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="topBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0066CC" stop-opacity="0.15"/>
+      <stop offset="50%" stop-color="#29C5FF" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#0066CC" stop-opacity="0.15"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bgGrad)"/>
+  <rect width="1920" height="1080" fill="url(#centerGlow)"/>
+  <circle cx="120" cy="40" r="360" fill="none" stroke="#29C5FF" stroke-opacity="0.28" stroke-width="2"/>
+  <circle cx="1820" cy="1040" r="380" fill="none" stroke="#29C5FF" stroke-opacity="0.28" stroke-width="2"/>
+  <line x1="0" y1="18" x2="1920" y2="18" stroke="url(#topBeam)" stroke-width="3"/>
+</svg>
+EOF
+    rsvg-convert -w 1920 -h 1080 /tmp/eonlux_grub_bg.svg -o "$GRUB_THEME_DIR/background.png"
+    rm -f /tmp/eonlux_grub_bg.svg
+fi
+
+cat <<'EOF' > "$GRUB_THEME_DIR/theme.txt"
+# EonLux GRUB Theme
+title-text: "EonLux"
+title-color: "#E6F4FF"
+title-font: "DejaVu Sans Bold 18"
+desktop-color: "#020B18"
+terminal-box: "box_*.png"
+terminal-font: "DejaVu Sans Mono 14"
+
++ image {
+    top = 11%
+    left = 50%-110
+    width = 220
+    height = 220
+    file = "logo.png"
+}
+
++ label {
+    top = 35%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "EonLux"
+    color = "#E6F4FF"
+    font = "DejaVu Sans Bold 20"
+}
+
++ boot_menu {
+    left = 30%
+    top = 42%
+    width = 40%
+    height = 36%
+    item_font = "DejaVu Sans 15"
+    selected_item_font = "DejaVu Sans Bold 15"
+    item_color = "#E6F4FF"
+    selected_item_color = "#020B18"
+    selected_item_bgcolor = "#FFFFFF"
+    item_height = 34
+    item_padding = 8
+    item_spacing = 6
+    icon_width = 0
+    icon_height = 0
+    scrollbar = false
+}
+
++ label {
+    top = 87%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "EonLux"
+    color = "#E6F4FF"
+    font = "DejaVu Sans 16"
+}
+
++ label {
+    id = "__timeout__"
+    top = 92%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "Inicializando em %d s"
+    color = "#29C5FF"
+    font = "DejaVu Sans 12"
+}
+EOF
+
+echo "[EonLux] Tema do GRUB instalado em $GRUB_THEME_DIR."
