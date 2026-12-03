@@ -7,6 +7,7 @@ mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
          /etc/skel/.config/Thunar \
          /usr/local/bin \
          /usr/share/applications \
+         /usr/share/backgrounds/eonlux \
          /etc/xdg/autostart
 
 # 1. Garante Thunar como gerenciador de arquivos padrao
@@ -56,21 +57,23 @@ cat <<'EOF' > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
 </channel>
 EOF
 
-# 3. Utilitario de controle de configuracoes da area de trabalho
+# 3. Utilitario CLI para configuracoes completas da area de trabalho
 cat <<'EOF' > /usr/local/bin/eonlux-desktop-ctl
 #!/usr/bin/env bash
 set -euo pipefail
 
 usage() {
     cat <<'USAGE'
-Uso: eonlux-desktop-ctl <comando> [valor]
+Uso: eonlux-desktop-ctl <comando> [argumentos...]
 
 Comandos:
-  dock-pos <bottom|left|right>   Move a dockbar para inferior, esquerda ou direita
-  scale <percentual>             Ajusta escala de DPI (ex.: 100, 125, 150)
-  brightness <percentual>        Ajusta brilho da tela (ex.: 30, 70, 100)
-  blue-light <kelvin|off>        Ajusta temperatura de cor (ex.: 4000) ou desliga (off)
-  wallpaper <caminho_imagem>     Define o papel de parede atual
+  dock-pos <bottom|left|right>          Move a dockbar para inferior, esquerda ou direita
+  scale <percentual>                    Ajusta escala DPI percentual (ex.: 100, 125, 150)
+  brightness <percentual>               Ajusta brilho da tela (ex.: 20..100)
+  blue-light <kelvin|off>               Ajusta filtro de luz azul (ex.: 4000) ou desliga (off)
+  wallpaper <caminho_imagem>            Define o papel de parede atual
+  display-set <saida> <res> <hz> <rot>  Aplica resolucao, Hz e orientacao via xrandr
+  multi-monitor <prim> <sec> <pos>      Posiciona segundo monitor (right-of|left-of|above|below|mirror)
 USAGE
 }
 
@@ -125,6 +128,28 @@ case "${1:-}" in
         xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -s "$img"
         xfdesktop --reload 2>/dev/null || true
         ;;
+    display-set)
+        out="${2:-}"
+        res="${3:-}"
+        hz="${4:-}"
+        rot="${5:-normal}"
+        [ -n "$out" ] && command -v xrandr >/dev/null 2>&1 || { echo "Saida ou xrandr ausente." >&2; exit 1; }
+        args=(--output "$out" --rotate "$rot")
+        [ -n "$res" ] && [ "$res" != "auto" ] && args+=(--mode "$res")
+        [ -n "$hz" ] && [ "$hz" != "auto" ] && args+=(--rate "$hz")
+        xrandr "${args[@]}"
+        ;;
+    multi-monitor)
+        prim="${2:-}"
+        sec="${3:-}"
+        rel="${4:-right-of}"
+        [ -n "$prim" ] && [ -n "$sec" ] && command -v xrandr >/dev/null 2>&1 || { echo "Monitores ou xrandr ausentes." >&2; exit 1; }
+        if [ "$rel" = "mirror" ]; then
+            xrandr --output "$prim" --primary --auto --output "$sec" --auto --same-as "$prim"
+        else
+            xrandr --output "$prim" --primary --auto --output "$sec" --auto "--${rel}" "$prim"
+        fi
+        ;;
     *)
         usage
         exit 1
@@ -133,7 +158,716 @@ esac
 EOF
 chmod +x /usr/local/bin/eonlux-desktop-ctl
 
-# 4. Launcher central do Eonlux Desktop (acesso rapido a apps, ajustes e utilitarios exclusivos)
+# 4. Central de Configuracoes do Eonlux Desktop (GTK 3)
+cat <<'EOF' > /usr/local/bin/eonlux-desktop-settings
+#!/usr/bin/env python3
+import glob
+import os
+import re
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+SETTINGS_CSS = """
+window.eonlux-cfg-win {
+    background-color: #020B18;
+    color: #E6F4FF;
+    font-family: Inter, Noto Sans, sans-serif;
+}
+
+.eonlux-cfg-sidebar {
+    background-color: #030F21;
+    border-right: 1px solid rgba(41, 197, 255, 0.16);
+}
+
+.eonlux-cfg-main {
+    background-color: #051429;
+}
+
+.eonlux-cfg-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.eonlux-cfg-sub {
+    font-size: 11px;
+    color: #7FA4C7;
+}
+
+.eonlux-cfg-kicker {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #29C5FF;
+}
+
+.eonlux-cfg-h1 {
+    font-size: 26px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.eonlux-cfg-card {
+    background-color: #081D38;
+    border: 1px solid rgba(41, 197, 255, 0.16);
+    border-radius: 12px;
+    padding: 16px 18px;
+}
+
+.eonlux-cfg-card-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #F0F8FF;
+}
+
+.eonlux-cfg-card-desc {
+    font-size: 11.5px;
+    color: #8FB2D4;
+}
+
+entry.eonlux-cfg-search {
+    background-color: #071930;
+    color: #E6F4FF;
+    border: 1px solid rgba(41, 197, 255, 0.22);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+}
+
+button.eonlux-nav-btn {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: #B8D4EE;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+button.eonlux-nav-btn:hover {
+    background-color: rgba(41, 197, 255, 0.10);
+    color: #FFFFFF;
+}
+
+button.eonlux-nav-btn.active-nav {
+    background-color: #0066CC;
+    background-image: none;
+    border-color: #29C5FF;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+button.eonlux-theme-tile {
+    background-color: #051429;
+    background-image: none;
+    border: 1px solid rgba(41, 197, 255, 0.20);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: #D8ECFF;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+button.eonlux-theme-tile.active-tile {
+    border: 2px solid #29C5FF;
+    background-color: #0B264A;
+    color: #FFFFFF;
+}
+
+button.eonlux-pill-btn {
+    background-color: #051429;
+    background-image: none;
+    border: 1px solid rgba(41, 197, 255, 0.26);
+    border-radius: 8px;
+    padding: 7px 12px;
+    color: #E6F4FF;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+button.eonlux-pill-btn:hover,
+button.eonlux-pill-btn.active-pill {
+    background-color: #0066CC;
+    border-color: #29C5FF;
+    color: #FFFFFF;
+}
+
+combobox button,
+entry.eonlux-small-entry {
+    background-color: #051429;
+    color: #E6F4FF;
+    border: 1px solid rgba(41, 197, 255, 0.25);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 12px;
+}
+"""
+
+
+def run_out(cmd):
+    try:
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False)
+        return res.stdout.strip()
+    except Exception:
+        return ""
+
+
+def run_bg(cmd):
+    try:
+        subprocess.Popen(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except Exception:
+        pass
+
+
+def parse_xrandr():
+    raw = run_out(["xrandr", "--query"])
+    outputs = []
+    current = None
+    for line in raw.splitlines():
+        m_out = re.match(r"^([A-Za-z0-9\-]+)\s+(connected|disconnected)(.*)$", line)
+        if m_out:
+            if current:
+                outputs.append(current)
+            name, status, rest = m_out.groups()
+            current = {
+                "name": name,
+                "status": status,
+                "primary": "primary" in rest,
+                "modes": [],
+                "rates": [],
+                "rotation": "normal",
+            }
+            m_rot = re.search(r"\b(normal|left|right|inverted)\b", rest)
+            if m_rot:
+                current["rotation"] = m_rot.group(1)
+        elif current and re.match(r"^\s+\d+x\d+", line):
+            parts = line.strip().split()
+            mode = parts[0]
+            if mode not in current["modes"]:
+                current["modes"].append(mode)
+            for token in parts[1:]:
+                clean = token.replace("*", "").replace("+", "")
+                if re.match(r"^\d+(\.\d+)?$", clean):
+                    if clean not in current["rates"]:
+                        current["rates"].append(clean)
+    if current:
+        outputs.append(current)
+    return outputs
+
+
+def find_wallpapers():
+    imgs = []
+    for pattern in (
+        "/usr/share/backgrounds/eonlux/*.png",
+        "/usr/share/backgrounds/eonlux/*.jpg",
+        "/usr/share/backgrounds/eonlux/*.webp",
+        "/usr/share/backgrounds/xfce/*.jpg",
+        "/usr/share/backgrounds/xfce/*.png",
+    ):
+        imgs.extend(glob.glob(pattern))
+    return sorted(set(imgs))
+
+
+def make_card(title_txt, desc_txt, right_widget=None):
+    card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+    card.get_style_context().add_class("eonlux-cfg-card")
+
+    left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    lbl_t = Gtk.Label(label=title_txt)
+    lbl_t.set_xalign(0.0)
+    lbl_t.get_style_context().add_class("eonlux-cfg-card-title")
+
+    lbl_d = Gtk.Label(label=desc_txt)
+    lbl_d.set_xalign(0.0)
+    lbl_d.set_line_wrap(True)
+    lbl_d.get_style_context().add_class("eonlux-cfg-card-desc")
+
+    left.pack_start(lbl_t, False, False, 0)
+    left.pack_start(lbl_d, False, False, 0)
+    card.pack_start(left, True, True, 0)
+
+    if right_widget is not None:
+        card.pack_start(right_widget, False, False, 0)
+    return card
+
+
+class EonluxDesktopSettings(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Configurações — Eonlux Desktop")
+        self.set_default_size(1120, 680)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.get_style_context().add_class("eonlux-cfg-win")
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(SETTINGS_CSS.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            self.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER
+        )
+
+        root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        self.add(root)
+
+        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        sidebar.set_size_request(230, -1)
+        sidebar.get_style_context().add_class("eonlux-cfg-sidebar")
+        sidebar.set_border_width(14)
+        root.pack_start(sidebar, False, False, 0)
+
+        brand_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        brand_title = Gtk.Label(label="Configurações")
+        brand_title.set_xalign(0.0)
+        brand_title.get_style_context().add_class("eonlux-cfg-title")
+        brand_sub = Gtk.Label(label="Preferências do Eonlux Desktop")
+        brand_sub.set_xalign(0.0)
+        brand_sub.get_style_context().add_class("eonlux-cfg-sub")
+        brand_box.pack_start(brand_title, False, False, 0)
+        brand_box.pack_start(brand_sub, False, False, 0)
+        sidebar.pack_start(brand_box, False, False, 4)
+
+        search = Gtk.Entry()
+        search.set_placeholder_text("Buscar ajustes...")
+        search.get_style_context().add_class("eonlux-cfg-search")
+        search.connect("changed", self.on_search_changed)
+        sidebar.pack_start(search, False, False, 4)
+
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_duration(140)
+
+        sections = [
+            ("aparencia", "Aparência e Dock", self.build_appearance_page()),
+            ("tela", "Tela e Monitores", self.build_display_page()),
+            ("luz", "Brilho e Luz Azul", self.build_light_page()),
+            ("ferramentas", "Ferramentas Desktop", self.build_tools_page()),
+            ("rede_som", "Rede, Som e Sistema", self.build_system_page()),
+        ]
+
+        self.nav_buttons = {}
+        for sec_id, label_txt, page_widget in sections:
+            self.stack.add_named(page_widget, sec_id)
+            btn = Gtk.Button(label=label_txt)
+            btn.get_style_context().add_class("eonlux-nav-btn")
+            btn.connect("clicked", self.on_nav_clicked, sec_id)
+            sidebar.pack_start(btn, False, False, 0)
+            self.nav_buttons[sec_id] = btn
+
+        main_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        main_area.get_style_context().add_class("eonlux-cfg-main")
+        main_area.pack_start(self.stack, True, True, 0)
+        root.pack_start(main_area, True, True, 0)
+
+        self.select_section("aparencia")
+        self.connect("key-press-event", self.on_key_press)
+        self.show_all()
+
+    def select_section(self, sec_id):
+        self.stack.set_visible_child_name(sec_id)
+        for k, b in self.nav_buttons.items():
+            ctx = b.get_style_context()
+            if k == sec_id:
+                ctx.add_class("active-nav")
+            else:
+                ctx.remove_class("active-nav")
+
+    def on_nav_clicked(self, _btn, sec_id):
+        self.select_section(sec_id)
+
+    def on_search_changed(self, entry):
+        q = entry.get_text().strip().lower()
+        if not q:
+            return
+        mapping = {
+            "aparencia": ["tema", "escuro", "claro", "vidro", "dock", "wallpaper", "papel", "cor"],
+            "tela": ["tela", "resolucao", "hz", "taxa", "escala", "monitor", "rotacao", "orientacao"],
+            "luz": ["brilho", "luz", "azul", "noturno", "kelvin"],
+            "ferramentas": ["thunar", "care", "guard", "shell", "launchpad", "atalho", "ferramenta"],
+            "rede_som": ["rede", "wi-fi", "som", "audio", "notificacao", "sobre"],
+        }
+        for sec_id, keys in mapping.items():
+            if any(k in q for k in keys):
+                self.select_section(sec_id)
+                break
+
+    def wrap_page(self, kicker, title_txt, cards):
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_border_width(28)
+
+        lbl_k = Gtk.Label(label=kicker.upper())
+        lbl_k.set_xalign(0.0)
+        lbl_k.get_style_context().add_class("eonlux-cfg-kicker")
+
+        lbl_h1 = Gtk.Label(label=title_txt)
+        lbl_h1.set_xalign(0.0)
+        lbl_h1.get_style_context().add_class("eonlux-cfg-h1")
+
+        box.pack_start(lbl_k, False, False, 0)
+        box.pack_start(lbl_h1, False, False, 6)
+
+        for c in cards:
+            box.pack_start(c, False, False, 0)
+
+        scroll.add(box)
+        return scroll
+
+    def build_appearance_page(self):
+        # 1. Tema do sistema
+        theme_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.theme_btns = {}
+        for mode_id, mode_lbl in [("light", "Claro"), ("dark", "Escuro"), ("auto", "Automático")]:
+            b = Gtk.Button(label=mode_lbl)
+            b.get_style_context().add_class("eonlux-theme-tile")
+            if mode_id == "dark":
+                b.get_style_context().add_class("active-tile")
+            b.connect("clicked", self.on_theme_mode, mode_id)
+            theme_row.pack_start(b, False, False, 0)
+            self.theme_btns[mode_id] = b
+
+        c_theme = make_card("Tema do sistema", "Escolha como as janelas e os controles EonLux são exibidos.", theme_row)
+
+        # 2. Chaves de comportamento visual
+        sw_night = Gtk.Switch()
+        sw_night.set_active(True)
+        c_night = make_card("Modo noturno automático", "Ativar o tema escuro após o pôr do sol.", sw_night)
+
+        sw_transp = Gtk.Switch()
+        sw_transp.set_active(True)
+        c_transp = make_card("Efeitos de transparência", "Permitir translucidez em menus, barra superior e dockbar.", sw_transp)
+
+        sw_anim = Gtk.Switch()
+        sw_anim.set_active(True)
+        c_anim = make_card("Animações da interface", "Movimentos suaves ao alternar entre janelas e aplicativos.", sw_anim)
+
+        # 3. Intensidade do vidro (slider)
+        glass_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        glass_box.set_size_request(280, -1)
+        lbl_op = Gtk.Label(label="Opaco")
+        lbl_op.get_style_context().add_class("eonlux-cfg-card-desc")
+        glass_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 10, 95, 5)
+        glass_scale.set_value(50)
+        glass_scale.set_draw_value(False)
+        glass_scale.set_hexpand(True)
+        glass_scale.connect("value-changed", self.on_glass_changed)
+        lbl_tr = Gtk.Label(label="Transparente")
+        lbl_tr.get_style_context().add_class("eonlux-cfg-card-desc")
+        glass_box.pack_start(lbl_op, False, False, 0)
+        glass_box.pack_start(glass_scale, True, True, 0)
+        glass_box.pack_start(lbl_tr, False, False, 0)
+        c_glass = make_card("Intensidade do vidro", "Ajuste a transparência da cápsula da dockbar e superfícies.", glass_box)
+
+        # 4. Posicao da dockbar (Inferior, Esquerda, Direita)
+        dock_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.dock_btns = {}
+        for pos_id, pos_lbl in [("bottom", "Inferior"), ("left", "Esquerda"), ("right", "Direita")]:
+            b = Gtk.Button(label=pos_lbl)
+            b.get_style_context().add_class("eonlux-pill-btn")
+            if pos_id == "bottom":
+                b.get_style_context().add_class("active-pill")
+            b.connect("clicked", self.on_dock_pos, pos_id)
+            dock_box.pack_start(b, False, False, 0)
+            self.dock_btns[pos_id] = b
+        c_dock = make_card("Posição da dockbar", "Ancore a cápsula flutuante na parte inferior, esquerda ou direita.", dock_box)
+
+        # 5. Papel de parede (Wallpaper)
+        wp_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.wp_combo = Gtk.ComboBoxText()
+        imgs = find_wallpapers()
+        for img in imgs:
+            self.wp_combo.append_text(img)
+        if imgs:
+            self.wp_combo.set_active(0)
+        btn_wp_apply = Gtk.Button(label="Aplicar")
+        btn_wp_apply.get_style_context().add_class("eonlux-pill-btn")
+        btn_wp_apply.connect("clicked", self.on_apply_wallpaper)
+        btn_wp_dlg = Gtk.Button(label="Escolher...")
+        btn_wp_dlg.get_style_context().add_class("eonlux-pill-btn")
+        btn_wp_dlg.connect("clicked", lambda *_: run_bg(["xfdesktop-settings"]))
+        wp_box.pack_start(self.wp_combo, False, False, 0)
+        wp_box.pack_start(btn_wp_apply, False, False, 0)
+        wp_box.pack_start(btn_wp_dlg, False, False, 0)
+        c_wp = make_card("Papel de parede", "Defina o wallpaper atual da área de trabalho ou abra o seletor completo.", wp_box)
+
+        return self.wrap_page(
+            "Preferências do sistema",
+            "Aparência",
+            [c_theme, c_night, c_transp, c_anim, c_glass, c_dock, c_wp],
+        )
+
+    def build_display_page(self):
+        outputs = parse_xrandr()
+        conn_names = [o["name"] for o in outputs if o["status"] == "connected"] or ["eDP-1", "HDMI-1"]
+        modes_list = ["auto", "1920x1080", "1600x900", "1366x768", "1280x720"]
+        rates_list = ["auto", "144", "120", "75", "60"]
+
+        # 1. Dimensao (Resolucao) e Taxa de Atualizacao (Hz)
+        disp_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.out_combo = Gtk.ComboBoxText()
+        for c in conn_names:
+            self.out_combo.append_text(c)
+        self.out_combo.set_active(0)
+
+        self.res_combo = Gtk.ComboBoxText()
+        for m in modes_list:
+            self.res_combo.append_text(m)
+        self.res_combo.set_active(0)
+
+        self.hz_combo = Gtk.ComboBoxText()
+        for r in rates_list:
+            self.hz_combo.append_text(r)
+        self.hz_combo.set_active(0)
+
+        btn_disp_apply = Gtk.Button(label="Aplicar Tela")
+        btn_disp_apply.get_style_context().add_class("eonlux-pill-btn")
+        btn_disp_apply.connect("clicked", self.on_apply_display)
+
+        disp_box.pack_start(self.out_combo, False, False, 0)
+        disp_box.pack_start(self.res_combo, False, False, 0)
+        disp_box.pack_start(self.hz_combo, False, False, 0)
+        disp_box.pack_start(btn_disp_apply, False, False, 0)
+        c_disp = make_card("Resolução e taxa de atualização", "Ajuste saída de vídeo, resolução e frequência em Hz.", disp_box)
+
+        # 2. Escala em percentagem
+        scale_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.scale_spin = Gtk.SpinButton.new_with_range(75, 200, 25)
+        self.scale_spin.set_value(100)
+        btn_scale_apply = Gtk.Button(label="Aplicar %")
+        btn_scale_apply.get_style_context().add_class("eonlux-pill-btn")
+        btn_scale_apply.connect("clicked", self.on_apply_scale)
+        scale_box.pack_start(self.scale_spin, False, False, 0)
+        scale_box.pack_start(btn_scale_apply, False, False, 0)
+        c_scale = make_card("Escala da interface (%)", "Ajuste o fator de escala de texto e elementos (ex.: 100%, 125%, 150%).", scale_box)
+
+        # 3. Orientacao da tela
+        rot_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.rot_combo = Gtk.ComboBoxText()
+        for rot in ["normal", "left", "right", "inverted"]:
+            self.rot_combo.append_text(rot)
+        self.rot_combo.set_active(0)
+        btn_rot_apply = Gtk.Button(label="Girar Tela")
+        btn_rot_apply.get_style_context().add_class("eonlux-pill-btn")
+        btn_rot_apply.connect("clicked", self.on_apply_rotation)
+        rot_box.pack_start(self.rot_combo, False, False, 0)
+        rot_box.pack_start(btn_rot_apply, False, False, 0)
+        c_rot = make_card("Orientação da tela", "Rotacione a tela selecionada entre normal, esquerda, direita ou invertida.", rot_box)
+
+        # 4. Varias telas (Multiplos monitores)
+        multi_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.sec_combo = Gtk.ComboBoxText()
+        for c in conn_names:
+            self.sec_combo.append_text(c)
+        self.sec_combo.set_active(1 if len(conn_names) > 1 else 0)
+
+        self.rel_combo = Gtk.ComboBoxText()
+        for rel in ["right-of", "left-of", "above", "below", "mirror"]:
+            self.rel_combo.append_text(rel)
+        self.rel_combo.set_active(0)
+
+        btn_multi = Gtk.Button(label="Configurar Monitores")
+        btn_multi.get_style_context().add_class("eonlux-pill-btn")
+        btn_multi.connect("clicked", self.on_apply_multi)
+
+        btn_native_disp = Gtk.Button(label="Painel Avançado")
+        btn_native_disp.get_style_context().add_class("eonlux-pill-btn")
+        btn_native_disp.connect("clicked", lambda *_: run_bg(["xfce4-display-settings"]))
+
+        multi_box.pack_start(self.sec_combo, False, False, 0)
+        multi_box.pack_start(self.rel_combo, False, False, 0)
+        multi_box.pack_start(btn_multi, False, False, 0)
+        multi_box.pack_start(btn_native_disp, False, False, 0)
+        c_multi = make_card("Várias telas e monitores", "Estenda ou espelhe múltiplos monitores conectados ao sistema.", multi_box)
+
+        return self.wrap_page(
+            "Configurações de vídeo",
+            "Tela e Monitores",
+            [c_disp, c_scale, c_rot, c_multi],
+        )
+
+    def build_light_page(self):
+        # 1. Brilho da tela
+        bright_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        bright_box.set_size_request(260, -1)
+        self.bright_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 5, 100, 5)
+        self.bright_scale.set_value(80)
+        self.bright_scale.set_hexpand(True)
+        btn_br = Gtk.Button(label="Aplicar Brilho")
+        btn_br.get_style_context().add_class("eonlux-pill-btn")
+        btn_br.connect("clicked", self.on_apply_brightness)
+        bright_box.pack_start(self.bright_scale, True, True, 0)
+        bright_box.pack_start(btn_br, False, False, 0)
+        c_br = make_card("Brilho da tela", "Controle a intensidade do brilho do monitor ou notebook.", bright_box)
+
+        # 2. Luz noturna / filtro de luz azul
+        bl_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.bl_combo = Gtk.ComboBoxText()
+        for k in ["6500", "5000", "4200", "3500", "off"]:
+            self.bl_combo.append_text(k)
+        self.bl_combo.set_active(4)
+        btn_bl = Gtk.Button(label="Aplicar Filtro")
+        btn_bl.get_style_context().add_class("eonlux-pill-btn")
+        btn_bl.connect("clicked", self.on_apply_bluelight)
+        bl_box.pack_start(self.bl_combo, False, False, 0)
+        bl_box.pack_start(btn_bl, False, False, 0)
+        c_bl = make_card("Luz noturna e filtro de luz azul", "Reduza a emissão de luz azul ajustando a temperatura de cor em Kelvin ou desligue.", bl_box)
+
+        return self.wrap_page(
+            "Conforto visual",
+            "Brilho e Luz Azul",
+            [c_br, c_bl],
+        )
+
+    def build_tools_page(self):
+        grid = Gtk.Grid()
+        grid.set_column_spacing(10)
+        grid.set_row_spacing(10)
+        grid.set_column_homogeneous(True)
+
+        tools = [
+            ("Thunar (Arquivos)", ["thunar"], 0, 0),
+            ("Eonlux Care Center", ["eonlux-care-center"], 1, 0),
+            ("Eorlux Safe Guard", ["eorlux-safe-guard"], 0, 1),
+            ("Eonlux Shell", ["eonlux-shell"], 1, 1),
+            ("Eonlux Launchpad", ["eonlux-launchpad"], 0, 2),
+            ("Mostrar Área de Trabalho", ["eonlux-show-desktop"], 1, 2),
+        ]
+
+        for lbl_txt, cmd, col, row in tools:
+            b = Gtk.Button(label=lbl_txt)
+            b.get_style_context().add_class("eonlux-pill-btn")
+            b.connect("clicked", lambda _btn, c=cmd: run_bg(c))
+            grid.attach(b, col, row, 1, 1)
+
+        c_tools = make_card("Ferramentas do Eonlux Desktop", "Acesse utilitários exclusivos e ações rápidas da área de trabalho.", grid)
+        return self.wrap_page(
+            "Utilitários integrados",
+            "Ferramentas Desktop",
+            [c_tools],
+        )
+
+    def build_system_page(self):
+        btn_net = Gtk.Button(label="Configurar Rede")
+        btn_net.get_style_context().add_class("eonlux-pill-btn")
+        btn_net.connect("clicked", lambda *_: run_bg(["nm-connection-editor"]))
+
+        btn_snd = Gtk.Button(label="Controle de Som")
+        btn_snd.get_style_context().add_class("eonlux-pill-btn")
+        btn_snd.connect("clicked", lambda *_: run_bg(["pavucontrol"]))
+
+        btn_all = Gtk.Button(label="Todas as Configurações")
+        btn_all.get_style_context().add_class("eonlux-pill-btn")
+        btn_all.connect("clicked", lambda *_: run_bg(["xfce4-settings-manager"]))
+
+        c_net = make_card("Rede e internet", "Gerencie conexões Ethernet e Wi-Fi do sistema.", btn_net)
+        c_snd = make_card("Som e áudio", "Ajuste dispositivos de entrada, saída e volumes.", btn_snd)
+        c_about = make_card("Sobre o EonLux", "Ambiente Eonlux Desktop • Kernel e utilitários modulares.", btn_all)
+
+        return self.wrap_page(
+            "Sistema e conectividade",
+            "Rede, Som e Sistema",
+            [c_net, c_snd, c_about],
+        )
+
+    def on_theme_mode(self, _btn, mode_id):
+        for k, b in self.theme_btns.items():
+            ctx = b.get_style_context()
+            if k == mode_id:
+                ctx.add_class("active-tile")
+            else:
+                ctx.remove_class("active-tile")
+        theme_name = "EonLux-Dark" if mode_id in ("dark", "auto") else "Adwaita"
+        run_bg(["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-s", theme_name])
+        if mode_id in ("dark", "auto"):
+            run_bg(["xfconf-query", "-c", "xfwm4", "-p", "/general/theme", "-s", "EonLux-Dark"])
+
+    def on_glass_changed(self, scale):
+        alpha = round(scale.get_value() / 100.0, 2)
+        run_bg(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-2/background-rgba", "-s", "0.007843", "-s", "0.043137", "-s", "0.094118", "-s", str(alpha)])
+
+    def on_dock_pos(self, _btn, pos_id):
+        for k, b in self.dock_btns.items():
+            ctx = b.get_style_context()
+            if k == pos_id:
+                ctx.add_class("active-pill")
+            else:
+                ctx.remove_class("active-pill")
+        run_bg(["eonlux-desktop-ctl", "dock-pos", pos_id])
+
+    def on_apply_wallpaper(self, _btn):
+        img = self.wp_combo.get_active_text()
+        if img:
+            run_bg(["eonlux-desktop-ctl", "wallpaper", img])
+
+    def on_apply_display(self, _btn):
+        out = self.out_combo.get_active_text() or ""
+        res = self.res_combo.get_active_text() or "auto"
+        hz = self.hz_combo.get_active_text() or "auto"
+        rot = self.rot_combo.get_active_text() or "normal"
+        if out:
+            run_bg(["eonlux-desktop-ctl", "display-set", out, res, hz, rot])
+
+    def on_apply_scale(self, _btn):
+        pct = str(int(self.scale_spin.get_value()))
+        run_bg(["eonlux-desktop-ctl", "scale", pct])
+
+    def on_apply_rotation(self, _btn):
+        out = self.out_combo.get_active_text() or ""
+        rot = self.rot_combo.get_active_text() or "normal"
+        if out:
+            run_bg(["eonlux-desktop-ctl", "display-set", out, "auto", "auto", rot])
+
+    def on_apply_multi(self, _btn):
+        prim = self.out_combo.get_active_text() or ""
+        sec = self.sec_combo.get_active_text() or ""
+        rel = self.rel_combo.get_active_text() or "right-of"
+        if prim and sec:
+            run_bg(["eonlux-desktop-ctl", "multi-monitor", prim, sec, rel])
+
+    def on_apply_brightness(self, _btn):
+        pct = str(int(self.bright_scale.get_value()))
+        run_bg(["eonlux-desktop-ctl", "brightness", pct])
+
+    def on_apply_bluelight(self, _btn):
+        mode = self.bl_combo.get_active_text() or "off"
+        run_bg(["eonlux-desktop-ctl", "blue-light", mode])
+
+    def on_key_press(self, _widget, event):
+        if event.keyval == 65307:
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    win = EonluxDesktopSettings()
+    Gtk.main()
+EOF
+chmod +x /usr/local/bin/eonlux-desktop-settings
+
+cat <<'EOF' > /usr/share/applications/eonlux-desktop-settings.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Configurações do Eonlux Desktop
+Comment=Configurações completas de aparência, tela, dockbar, brilho, luz azul e ferramentas
+Exec=/usr/local/bin/eonlux-desktop-settings
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;
+StartupNotify=false
+EOF
+
+# 5. Launcher central do Eonlux Desktop (acesso rapido a apps, ajustes e utilitarios exclusivos)
 cat <<'EOF' > /usr/local/bin/eonlux-desktop-hub
 #!/usr/bin/env python3
 import os
@@ -238,7 +972,7 @@ class EonluxDesktopHub(Gtk.Window):
 
         items = [
             ("Arquivos (Thunar)", ["thunar"], 0, 0),
-            ("Ajustes da Área de Trabalho", ["xfce4-display-settings"], 1, 0),
+            ("Configurações do Desktop", ["eonlux-desktop-settings"], 1, 0),
             ("Eonlux Care Center", ["eonlux-care-center"], 0, 1),
             ("Eorlux Safe Guard", ["eorlux-safe-guard"], 1, 1),
             ("Eonlux Shell", ["eonlux-shell"], 0, 2),
@@ -255,7 +989,7 @@ class EonluxDesktopHub(Gtk.Window):
         self.show_all()
 
     def on_key(self, _widget, event):
-        if event.keyval == 65307:  # Escape
+        if event.keyval == 65307:
             Gtk.main_quit()
             return True
         return False
@@ -280,7 +1014,7 @@ Categories=System;Utility;
 StartupNotify=false
 EOF
 
-# 5. Sincroniza configuracoes para /home
+# 6. Sincroniza configuracoes para /home
 for user_home in /home/*; do
     if [ -d "$user_home" ]; then
         uname=$(basename "$user_home")
