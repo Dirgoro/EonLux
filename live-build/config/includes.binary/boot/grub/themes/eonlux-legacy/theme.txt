@@ -1,0 +1,84 @@
+# ==========================================================================
+# EonLux Legacy — GRUB2 Bootloader Theme
+# ==========================================================================
+
+title-text: ""
+desktop-color: "#020B18"
+desktop-image: "eonlux-boot-bg.png"
+terminal-box: "menu_*.png"
+terminal-font: "DejaVu Sans Mono 13"
+
+# Logo / Identidade do sistema no topo da tela inicial
++ label {
+    top = 7%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "EONLUX LEGACY"
+    color = "#29C5FF"
+    font = "DejaVu Sans Bold 28"
+}
+
++ label {
+    top = 13%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "Selecione como deseja iniciar o sistema"
+    color = "#E6F4FF"
+    font = "DejaVu Sans Regular 14"
+}
+
+# Se a logo PNG existir em boot/grub/themes/eonlux-legacy/eonlux-logo.png, exibe logo abaixo do titulo
++ image {
+    top = 18%
+    left = 50%-48
+    width = 96
+    height = 96
+    file = "eonlux-logo.png"
+}
+
+# Menu principal (Modo Live / Instalacao)
++ boot_menu {
+    left = 20%
+    top = 34%
+    width = 60%
+    height = 42%
+    item_font = "DejaVu Sans Bold 15"
+    selected_item_font = "DejaVu Sans Bold 15"
+    item_color = "#E6F4FF"
+    selected_item_color = "#FFFFFF"
+    selected_item_bgcolor = "#0066CC"
+    item_height = 42
+    item_padding = 12
+    item_spacing = 8
+    icon_width = 24
+    icon_height = 24
+    scrollbar = true
+    scrollbar_width = 8
+    scrollbar_thumb = "#29C5FF"
+}
+
+# Rodape com atalhos de navegacao
++ label {
+    top = 84%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "Setas: Navegar   |   Enter: Iniciar   |   E: Editar opcoes   |   C: Console GRUB"
+    color = "#94B8D8"
+    font = "DejaVu Sans Regular 12"
+}
+
++ progress_bar {
+    id = "__timeout__"
+    left = 25%
+    top = 89%
+    width = 50%
+    height = 10
+    fg_color = "#29C5FF"
+    bg_color = "#061830"
+    border_color = "#29C5FF"
+    text_color = "#E6F4FF"
+    text = "@TIMEOUT_NOTIFICATION_SHORT@"
+}
