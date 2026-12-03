@@ -12,7 +12,6 @@ PIXMAPS_DIR="/usr/share/pixmaps"
 SRC_LOADING_DIR="/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux-loading"
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
-# 1. Localiza o arquivo de fundo salvo na pasta eonlux-loading
 BG_SOURCE=""
 for candidate in \
     "$SRC_LOADING_DIR/Fundo Loading.png" \
@@ -30,7 +29,6 @@ if [ -n "$BG_SOURCE" ] && [ "$BG_SOURCE" != "$THEME_DIR/background.png" ]; then
     cp -f "$BG_SOURCE" "$THEME_DIR/background.png"
 fi
 
-# 2. Puxa a logo oficial do sistema a partir do arquivo SVG em alta resolucao
 if [ -f "$PIXMAPS_DIR/eonlux-logo.svg" ]; then
     if command -v rsvg-convert >/dev/null 2>&1; then
         rsvg-convert -w 512 -h 512 "$PIXMAPS_DIR/eonlux-logo.svg" -o "$THEME_DIR/logo.png"
@@ -58,7 +56,6 @@ EOF
 
 cat <<'EOF' > "$THEME_DIR/eonlux-loading.script"
 # EonLux Boot Splash Script (eonlux-loading)
-# Fundo base #020B18 / #061830 + imagem de fundo + logo SVG + barra + frases abaixo
 
 Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
 Window.SetBackgroundBottomColor(0.024, 0.094, 0.188);
@@ -66,7 +63,6 @@ Window.SetBackgroundBottomColor(0.024, 0.094, 0.188);
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
 
-# 1. Fundo da tela de loading
 raw_bg = Image("background.png");
 if (raw_bg) {
     bg_w = raw_bg.GetWidth();
@@ -83,7 +79,6 @@ if (raw_bg) {
     bg_sprite.SetZ(-10);
 }
 
-# 2. Logo do sistema (puxada do SVG convertido para logo.png), centralizada acima
 logo_size = Math.Int(Math.Min(screen_w * 0.20, screen_h * 0.24));
 if (logo_size < 130) logo_size = 130;
 if (logo_size > 220) logo_size = 220;
@@ -100,7 +95,6 @@ if (raw_logo) {
     logo_bottom_y = Math.Int(screen_h * 0.36);
 }
 
-# 3. Barra de carregamento centralizada abaixo da logo
 bar_w = Math.Int(screen_w * 0.44);
 if (bar_w < 320) bar_w = 320;
 if (bar_w > 680) bar_w = 680;
@@ -138,7 +132,6 @@ fill_sprite.SetX(bar_x + 2);
 fill_sprite.SetY(bar_y + 2);
 fill_sprite.SetZ(20);
 
-# 4. Frase indicativa abaixo da barra de carregamento
 status_sprite = Sprite();
 status_sprite.SetZ(25);
 
