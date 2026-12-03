@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando bloqueio final de UI (barra superior transparente + menus + dock capsula + camadas)..."
+echo "[EonLux Legacy] Aplicando configuracao consolidada da UI (barra superior transparente, menus, dock capsula e camadas)..."
 
 mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/xdg/gtk-3.0 \
@@ -9,119 +9,7 @@ mkdir -p /etc/skel/.config/gtk-3.0 \
          /usr/local/bin \
          /etc/xdg/autostart
 
-# 1. Configuracao do xfce4-panel (barra superior transparente sem struts + dockbar expansivel em capsula)
-cat <<'EOF' > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="xfce4-panel" version="1.0">
-  <property name="configver" type="int" value="2"/>
-  <property name="panels" type="array">
-    <value type="int" value="1"/>
-    <value type="int" value="2"/>
-    <property name="panel-1" type="empty">
-      <property name="position" type="string" value="p=6;x=0;y=0"/>
-      <property name="length" type="uint" value="100"/>
-      <property name="position-locked" type="bool" value="true"/>
-      <property name="disable-struts" type="bool" value="true"/>
-      <property name="keep-above" type="bool" value="false"/>
-      <property name="size" type="uint" value="28"/>
-      <property name="icon-size" type="uint" value="16"/>
-      <property name="autohide-behavior" type="uint" value="0"/>
-      <property name="background-style" type="uint" value="0"/>
-      <property name="plugin-ids" type="array">
-        <value type="int" value="5"/>
-        <value type="int" value="1"/>
-        <value type="int" value="2"/>
-        <value type="int" value="3"/>
-        <value type="int" value="4"/>
-      </property>
-    </property>
-    <property name="panel-2" type="empty">
-      <property name="position" type="string" value="p=10;x=0;y=0"/>
-      <property name="length" type="uint" value="1"/>
-      <property name="length-adjust" type="bool" value="true"/>
-      <property name="position-locked" type="bool" value="true"/>
-      <property name="disable-struts" type="bool" value="true"/>
-      <property name="keep-above" type="bool" value="false"/>
-      <property name="size" type="uint" value="46"/>
-      <property name="icon-size" type="uint" value="30"/>
-      <property name="autohide-behavior" type="uint" value="0"/>
-      <property name="background-style" type="uint" value="1"/>
-      <property name="background-rgba" type="array">
-        <value type="double" value="0.007843"/>
-        <value type="double" value="0.043137"/>
-        <value type="double" value="0.094118"/>
-        <value type="double" value="0.580000"/>
-      </property>
-      <property name="plugin-ids" type="array">
-        <value type="int" value="17"/>
-        <value type="int" value="12"/>
-        <value type="int" value="13"/>
-        <value type="int" value="14"/>
-        <value type="int" value="15"/>
-        <value type="int" value="16"/>
-        <value type="int" value="18"/>
-      </property>
-    </property>
-  </property>
-  <property name="plugins" type="empty">
-    <property name="plugin-5" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/>
-      </property>
-    </property>
-    <property name="plugin-1" type="string" value="separator">
-      <property name="expand" type="bool" value="true"/>
-      <property name="style" type="uint" value="0"/>
-    </property>
-    <property name="plugin-2" type="string" value="systray">
-      <property name="square-icons" type="bool" value="true"/>
-      <property name="icon-size" type="uint" value="16"/>
-    </property>
-    <property name="plugin-3" type="string" value="power-manager-plugin"/>
-    <property name="plugin-4" type="string" value="clock">
-      <property name="digital-format" type="string" value="%a, %d %b  %H:%M   "/>
-    </property>
-    <property name="plugin-17" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/eonlux-launchpad.desktop"/>
-      </property>
-    </property>
-    <property name="plugin-12" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/thunar.desktop"/>
-      </property>
-    </property>
-    <property name="plugin-13" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/firefox-esr.desktop"/>
-      </property>
-    </property>
-    <property name="plugin-14" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/org.xfce.ristretto.desktop"/>
-      </property>
-    </property>
-    <property name="plugin-15" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/xfce4-screenshooter.desktop"/>
-      </property>
-    </property>
-    <property name="plugin-16" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/org.xfce.mousepad.desktop"/>
-      </property>
-    </property>
-    <property name="plugin-18" type="string" value="tasklist">
-      <property name="show-only-minimized" type="bool" value="false"/>
-      <property name="show-labels" type="bool" value="false"/>
-      <property name="flat-buttons" type="bool" value="false"/>
-      <property name="include-all-workspaces" type="bool" value="true"/>
-    </property>
-  </property>
-</channel>
-EOF
-
-# 2. CSS final: barra superior totalmente transparente sem demarcacoes + dockbar em capsula arredondada
+# 1. CSS da barra superior transparente (sem bordas/linhas) e dockbar em capsula arredondada
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
 window.xfce4-panel:not(.dock-panel),
 window.xfce4-panel:not(.dock-panel):backdrop,
@@ -206,7 +94,6 @@ window.eonlux-topbar-menus menu menuitem:hover {
     color: #FFFFFF !important;
 }
 
-/* Dockbar em formato de capsula arredondada nas cores do EonLux Legacy */
 window.xfce4-panel.dock-panel,
 window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel,
@@ -260,7 +147,7 @@ EOF
 
 cp /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
 
-# 3. Menus da barra superior transparentes e alinhados
+# 2. Barra superior transparente com menus alinhados
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import os
@@ -496,7 +383,7 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-top-menubar
 
-# 4. Controlador unificado de camadas para barra superior e dockbar com janela maximizada
+# 3. Controlador de camadas para barra superior e dockbar com janela maximizada
 cat <<'EOF' > /usr/local/bin/eonlux-panels-layer
 #!/usr/bin/env python3
 import subprocess
@@ -652,7 +539,7 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-panels-layer
 
-# 5. Sincroniza configuracoes para qualquer usuario ja existente no /home
+# 4. Sincroniza para /home
 for user_home in /home/*; do
     if [ -d "$user_home" ]; then
         uname=$(basename "$user_home")
@@ -663,4 +550,4 @@ for user_home in /home/*; do
     fi
 done
 
-echo "[EonLux Legacy] Bloqueio final de UI aplicado com sucesso."
+echo "[EonLux Legacy] Configuracao consolidada da UI aplicada."
