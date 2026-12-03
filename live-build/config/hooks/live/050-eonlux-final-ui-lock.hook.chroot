@@ -1,176 +1,39 @@
-#!/usr/bin/env python3
-import subprocess
-import time
-import gi
+# Serviço que alimenta o Plymouth com as etapas reais do sistema e encerra o splash somente quando a UI estiver pronta
+cat <<'EOF' > /usr/local/bin/eonlux-boot-ready
+#!/bin/bash
+set -euo pipefail
 
-gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk
+notify_splash() {
+    if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
+        plymouth message --text="$1" >/dev/null 2>&1 || true
+    fi
+}
 
+notify_splash "Carregando componentes do ambiente grafico..."
+for _ in $(seq 1 40); do
+    if [ -n "${DISPLAY:-}" ] && pgrep -x xfce4-panel >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.25
+done
 
-def run_cmd(args):
-    try:
-        res = subprocess.run(
-            args,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            check=False,
-        )
-        return res.stdout.strip()
-    except Exception:
-        return ""
+notify_splash "Iniciando menus superiores e controle de janelas..."
+sleep 1.0
 
+notify_splash "Area de trabalho pronta."
+sleep 0.3
 
-def get_panel_windows():
-    out = run_cmd(["wmctrl", "-lG"])
-    top_ids = []
-    dock_candidates = []
-    if not out:
-        return top_ids, None
-    for line in out.splitlines():
-        parts = line.split(None, 7)
-        if len(parts) < 8:
-            continue
-        win_id = parts[0]
-        y = int(parts[3])
-        h = int(parts[5])
-        title = parts[7]
-        if "xfce4-panel" in title or "EonLux Top MenuBar" in title:
-            if y <= 60:
-                top_ids.append(win_id)
-            else:
-                dock_candidates.append((y, h, win_id))
-    dock_candidates.sort(key=lambda item: item[0], reverse=True)
-    dock_id = dock_candidates[0][2] if dock_candidates else None
-    return top_ids, dock_id
+if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
+    plymouth --quit >/dev/null 2>&1 || true
+fi
+EOF
+chmod +x /usr/local/bin/eonlux-boot-ready
 
-
-def get_maximized_or_fullscreen_windows(ignored_ids):
-    out = run_cmd(["wmctrl", "-lG"])
-    if not out:
-        return []
-    ignored_lower = {wid.lower() for wid in ignored_ids if wid}
-    targets = []
-    for line in out.splitlines():
-        parts = line.split(None, 7)
-        if len(parts) < 8:
-            continue
-        win_id = parts[0]
-        if win_id.lower() in ignored_lower:
-            continue
-        x = int(parts[2])
-        y = int(parts[3])
-        w = int(parts[4])
-        h = int(parts[5])
-        state_out = run_cmd(["xprop", "-id", win_id, "_NET_WM_STATE"])
-        has_max = (
-            "_NET_WM_STATE_MAXIMIZED_VERT" in state_out
-            or "_NET_WM_STATE_MAXIMIZED_HORZ" in state_out
-        )
-        has_fs = "_NET_WM_STATE_FULLSCREEN" in state_out
-        if has_max or has_fs:
-            targets.append((win_id, x, y, w, h, has_max, has_fs))
-    return targets
-
-
-def get_pointer_and_monitor():
-    display = Gdk.Display.get_default()
-    if not display:
-        return 0, 0, 1280, 768, 28, 46
-    seat = display.get_default_seat()
-    if not seat or not seat.get_pointer():
-        return 0, 0, 1280, 768, 28, 46
-    _, px, py = seat.get_pointer().get_position()
-    monitor = display.get_monitor_at_point(px, py) or display.get_primary_monitor() or display.get_monitor(0)
-    if monitor:
-        geo = monitor.get_geometry()
-        mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
-        top_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
-        dock_h = 38 if mon_h <= 640 else (62 if mon_h >= 2000 else (50 if mon_h >= 1400 else 46))
-    else:
-        mon_x, mon_y, mon_w, mon_h, top_h, dock_h = 0, 0, 1280, 768, 28, 46
-    return py - mon_y, mon_x, mon_y, mon_w, mon_h, top_h, dock_h
-
-
-def set_window_layer(wid, layer):
-    if not wid:
-        return
-    if layer == "above":
-        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,below"])
-        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,above"])
-    elif layer == "below":
-        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,above"])
-        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,below"])
-    else:
-        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,above,below"])
-
-
-def main():
-    Gdk.init([])
-    top_dropped = False
-    dock_shown = False
-    tracked_max_ids = set()
-
-    while True:
-        top_ids, dock_id = get_panel_windows()
-        all_panel_ids = list(top_ids) + ([dock_id] if dock_id else [])
-        targets = get_maximized_or_fullscreen_windows(all_panel_ids)
-        rel_y, mon_x, mon_y, mon_w, mon_h, top_h, dock_h = get_pointer_and_monitor()
-
-        has_active_max = len(targets) > 0
-
-        if has_active_max:
-            for wid, _x, _y, _w, _h, has_max, _has_fs in targets:
-                if has_max:
-                    tracked_max_ids.add(wid)
-
-            # Topo: janela desce ate o limite inferior da barra superior ao encostar no topo
-            if rel_y <= 3 and not top_dropped:
-                for wid, _x, _y, _w, _h, has_max, has_fs in targets:
-                    if has_fs:
-                        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,fullscreen"])
-                    if has_max:
-                        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,maximized_vert,maximized_horz"])
-                    target_y = mon_y + top_h
-                    target_h = max(200, mon_h - top_h)
-                    run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{target_y},{mon_w},{target_h}"])
-                for t_wid in top_ids:
-                    set_window_layer(t_wid, "above")
-                top_dropped = True
-            elif top_dropped and rel_y > (top_h + 14):
-                for wid, _x, _y, _w, _h, _has_max, _has_fs in targets:
-                    run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{mon_y},{mon_w},{mon_h}"])
-                    run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,maximized_vert,maximized_horz"])
-                for t_wid in top_ids:
-                    set_window_layer(t_wid, "normal")
-                top_dropped = False
-
-            # Rodape / dockbar: fica atras da janela maximizada e aparece ao encostar na borda inferior
-            if dock_id:
-                if rel_y >= (mon_h - 4) and not dock_shown:
-                    set_window_layer(dock_id, "above")
-                    dock_shown = True
-                elif dock_shown and rel_y < (mon_h - dock_h - 16):
-                    set_window_layer(dock_id, "below")
-                    dock_shown = False
-                elif not dock_shown:
-                    set_window_layer(dock_id, "below")
-        else:
-            if top_dropped:
-                for wid in list(tracked_max_ids):
-                    run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{mon_y},{mon_w},{mon_h}"])
-                    run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,maximized_vert,maximized_horz"])
-                for t_wid in top_ids:
-                    set_window_layer(t_wid, "normal")
-                top_dropped = False
-            tracked_max_ids.clear()
-
-            if dock_id and dock_shown:
-                set_window_layer(dock_id, "normal")
-                dock_shown = False
-
-        time.sleep(0.05)
-
-
-if __name__ == "__main__":
-    main()
+cat <<'EOF' > /etc/xdg/autostart/eonlux-boot-ready.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Boot Ready
+Exec=/usr/local/bin/eonlux-boot-ready
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
