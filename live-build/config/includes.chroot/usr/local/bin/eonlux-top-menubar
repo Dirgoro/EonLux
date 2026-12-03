@@ -2,6 +2,7 @@
 import os
 import shlex
 import subprocess
+import time
 import cairo
 import gi
 
@@ -65,8 +66,19 @@ MENUS = [
 ]
 
 
+def wait_for_display(timeout_sec=15.0):
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if os.environ.get("DISPLAY"):
+            display = Gdk.Display.get_default()
+            if display is not None:
+                return display
+        time.sleep(0.25)
+    return Gdk.Display.get_default()
+
+
 class TopMenuBar(Gtk.Window):
-    def __init__(self):
+    def __init__(self, display):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.set_title("EonLux Top MenuBar")
         self.set_decorated(False)
@@ -78,11 +90,10 @@ class TopMenuBar(Gtk.Window):
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
-        if visual is not None and screen.is_composited():
+        if visual is not None:
             self.set_visual(visual)
             self.has_rgba = True
 
-        display = Gdk.Display.get_default()
         mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 768
         if display:
             primary = display.get_primary_monitor() or display.get_monitor(0)
@@ -101,6 +112,7 @@ class TopMenuBar(Gtk.Window):
 
         self.connect("draw", self.on_draw)
         self.connect("realize", self.on_realize)
+        self.connect("map", self.on_map)
 
         css_text = """
             window.eonlux-topbar-menus,
@@ -191,13 +203,19 @@ class TopMenuBar(Gtk.Window):
         hbox.pack_start(menubar, False, False, 0)
         self.add(hbox)
         self.show_all()
-        GLib.idle_add(self.ensure_visible)
+        GLib.timeout_add(800, self.ensure_visible)
 
     def ensure_visible(self):
         self.show_all()
+        self.queue_draw()
         return False
 
     def on_realize(self, widget):
+        gdk_win = widget.get_window()
+        if gdk_win and self.has_rgba:
+            gdk_win.set_background_rgba(Gdk.RGBA(0.0, 0.0, 0.0, 0.0))
+
+    def on_map(self, widget):
         gdk_win = widget.get_window()
         if gdk_win and self.has_rgba:
             gdk_win.set_background_rgba(Gdk.RGBA(0.0, 0.0, 0.0, 0.0))
@@ -227,5 +245,6 @@ class TopMenuBar(Gtk.Window):
 
 
 if __name__ == "__main__":
-    win = TopMenuBar()
+    disp = wait_for_display()
+    win = TopMenuBar(disp)
     Gtk.main()
