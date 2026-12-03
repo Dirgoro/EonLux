@@ -2,15 +2,18 @@
    EonLux Legacy — GTK3 Stylesheet (/etc/skel/.config/gtk-3.0/gtk.css e /etc/xdg/gtk-3.0/gtk.css)
    ========================================================================== */
 
-/* 1. Barra superior totalmente transparente e sem linhas/demarcacoes */
+/* 1. Barra superior (panel-1) totalmente transparente e sem bordas/linhas */
 window.xfce4-panel:not(.dock-panel),
 window.xfce4-panel:not(.dock-panel):backdrop,
+window#XfcePanelWindow:not(.dock-panel),
+window#XfcePanelWindow:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel),
 .xfce4-panel:not(.dock-panel):backdrop,
-.xfce4-panel:not(.dock-panel) *,
-.xfce4-panel:not(.dock-panel) *:backdrop,
+.xfce4-panel:not(.dock-panel) > *,
+.xfce4-panel:not(.dock-panel) > *:backdrop,
 .xfce4-panel:not(.dock-panel) > box,
 .xfce4-panel:not(.dock-panel) > box > widget,
+.xfce4-panel:not(.dock-panel) > box > widget > *,
 .xfce4-panel:not(.dock-panel) separator,
 .xfce4-panel:not(.dock-panel) .separator,
 .xfce4-panel:not(.dock-panel) frame,
@@ -22,7 +25,6 @@ window.xfce4-panel:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel) button:focus,
 .xfce4-panel:not(.dock-panel) menubar,
 .xfce4-panel:not(.dock-panel) menuitem,
-#XfcePanelWindow:not(.dock-panel),
 #XfcePanelWindow:not(.dock-panel) *,
 window.eonlux-topbar-menus,
 window.eonlux-topbar-menus:backdrop,
@@ -68,7 +70,8 @@ window.eonlux-topbar-menus menubar > menuitem:hover > label {
 }
 
 /* Submenus suspensos da barra superior nas cores do sistema */
-window.eonlux-topbar-menus menu {
+window.eonlux-topbar-menus menu,
+menu.eonlux-topbar-popup {
     background-color: rgba(6, 24, 48, 0.96) !important;
     background-image: none !important;
     border: 1px solid rgba(41, 197, 255, 0.34) !important;
@@ -76,13 +79,15 @@ window.eonlux-topbar-menus menu {
     padding: 5px !important;
 }
 
-window.eonlux-topbar-menus menu menuitem {
+window.eonlux-topbar-menus menu menuitem,
+menu.eonlux-topbar-popup menuitem {
     padding: 6px 14px !important;
     border-radius: 6px !important;
     color: #E6F4FF !important;
 }
 
-window.eonlux-topbar-menus menu menuitem:hover {
+window.eonlux-topbar-menus menu menuitem:hover,
+menu.eonlux-topbar-popup menuitem:hover {
     background-color: #0066CC !important;
     color: #FFFFFF !important;
 }
