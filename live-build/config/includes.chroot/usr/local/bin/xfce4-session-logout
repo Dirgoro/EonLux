@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+
+# Se receber argumentos diretos de acao do sistema, executa com seguranca
+if [ "$#" -gt 0 ]; then
+    case "$1" in
+        --halt|--poweroff)
+            exec systemctl poweroff || exec /usr/bin/xfce4-session-logout "$@"
+            ;;
+        --reboot)
+            exec systemctl reboot || exec /usr/bin/xfce4-session-logout "$@"
+            ;;
+        --logout)
+            if [ -n "${USER:-}" ]; then
+                exec pkill -KILL -u "$USER" || exec /usr/bin/xfce4-session-logout "$@"
+            fi
+            ;;
+    esac
+fi
+
+if [ -x /usr/local/bin/eonlux-logout ]; then
+    exec /usr/local/bin/eonlux-logout
+fi
+
+exec /usr/bin/xfce4-session-logout "$@"
