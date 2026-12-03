@@ -27,6 +27,8 @@ unrar-free
 xz-utils
 rclone
 fuse3
+wmctrl
+x11-utils
 
 # Aplicativos Essenciais e Fontes
 firefox-esr
