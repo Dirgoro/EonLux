@@ -1,66 +1,139 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Configurando tema do bootloader GRUB2 com logo e modos Live / Instalacao..."
+echo "[EonLux Legacy] Configurando tema e logo do bootloader (GRUB)..."
 
 THEME_DIR="/boot/grub/themes/eonlux-legacy"
+SVG_LOGO="/usr/share/pixmaps/eonlux-logo.svg"
+PNG_LOGO="$THEME_DIR/logo.png"
+
 mkdir -p "$THEME_DIR"
 
-# Gera imagem de fundo nas cores do sistema (#020B18 -> #061830 com detalhe em #29C5FF) se Python3 + PIL ou Cairo estiver disponivel
-python3 - <<'PY'
-import os
+# 1. Converte eonlux-logo.svg para PNG (256x256) compativel com GRUB2
+if [ -f "$SVG_LOGO" ]; then
+    if command -v rsvg-convert >/dev/null 2>&1; then
+        rsvg-convert -w 256 -h 256 "$SVG_LOGO" -o "$PNG_LOGO"
+    elif command -v convert >/dev/null 2>&1; then
+        convert -background none -resize 256x256 "$SVG_LOGO" "$PNG_LOGO"
+    elif command -v inkscape >/dev/null 2>&1; then
+        inkscape "$SVG_LOGO" --export-type=png --export-filename="$PNG_LOGO" -w 256 -h 256 >/dev/null 2>&1 || true
+    elif command -v python3 >/dev/null 2>&1; then
+        python3 - "$SVG_LOGO" "$PNG_LOGO" <<'PYEOF' || true
+import sys
+import gi
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
 
-out_bg = "/boot/grub/themes/eonlux-legacy/eonlux-boot-bg.png"
-os.makedirs(os.path.dirname(out_bg), exist_ok=True)
+svg_path, png_path = sys.argv[1], sys.argv[2]
+pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(svg_path, 256, 256, True)
+pb.savev(png_path, "png", [], [])
+PYEOF
+    fi
+fi
 
-try:
-    import cairo
-    w, h = 1280, 720
-    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
-    cr = cairo.Context(surf)
+# Fallback caso haja um PNG ja pronto em pixmaps ou backgrounds
+if [ ! -f "$PNG_LOGO" ]; then
+    for candidate_logo in \
+        "/usr/share/pixmaps/eonlux-logo.png" \
+        "/usr/share/backgrounds/eonlux-logo.png" \
+        "/usr/share/eonlux/logo.png"
+    do
+        if [ -f "$candidate_logo" ]; then
+            cp -f "$candidate_logo" "$PNG_LOGO"
+            break
+        fi
+    done
+fi
 
-    grad = cairo.LinearGradient(0, 0, 0, h)
-    grad.add_color_stop_rgb(0.0, 0.008, 0.043, 0.094)  # #020B18
-    grad.add_color_stop_rgb(0.55, 0.024, 0.094, 0.188) # #061830
-    grad.add_color_stop_rgb(1.0, 0.008, 0.043, 0.094)  # #020B18
-    cr.set_source(grad)
-    cr.paint()
-
-    # Linha decorativa sutil em azul ciano (#29C5FF)
-    cr.set_source_rgba(0.161, 0.773, 1.0, 0.28)
-    cr.set_line_width(2.0)
-    cr.move_to(w * 0.22, h * 0.31)
-    cr.line_to(w * 0.78, h * 0.31)
-    cr.stroke()
-
-    surf.write_to_png(out_bg)
-except Exception:
-    pass
-PY
-
-# Se existir logo do sistema em /usr/share/icons ou /usr/share/pixmaps, copia para a pasta do tema GRUB
-for candidate in \
-    /usr/share/icons/hicolor/128x128/apps/eonlux-logo.png \
-    /usr/share/icons/hicolor/96x96/apps/eonlux-logo.png \
-    /usr/share/icons/hicolor/64x64/apps/eonlux-logo.png \
-    /usr/share/pixmaps/eonlux-logo.png \
-    /usr/share/pixmaps/eonlux-legacy-logo.png; do
-    if [ -f "$candidate" ]; then
-        cp -f "$candidate" "$THEME_DIR/eonlux-logo.png"
+# 2. Copia fundo personalizado se existir
+for candidate_bg in \
+    "/usr/share/backgrounds/eonlux-grub-bg.png" \
+    "/usr/share/backgrounds/eonlux-wallpaper.png" \
+    "/usr/share/backgrounds/eonlux-wallpaper.jpg"
+do
+    if [ -f "$candidate_bg" ]; then
+        cp -f "$candidate_bg" "$THEME_DIR/background.png"
         break
     fi
 done
 
-# Configura /etc/default/grub para usar o tema e exibicao limpa
+# 3. Gera theme.txt nas cores do EonLux Legacy
+cat <<'EOF' > "$THEME_DIR/theme.txt"
+title-text: "EonLux Legacy"
+title-color: "#E6F4FF"
+title-font: "DejaVu Sans Bold 18"
+message-font: "DejaVu Sans 12"
+message-color: "#29C5FF"
+desktop-color: "#020B18"
+terminal-box: "box_*.png"
+terminal-font: "DejaVu Sans Mono 12"
+
++ image {
+    top = 10%
+    left = 50%-128
+    file = "logo.png"
+}
+
++ boot_menu {
+    left = 20%
+    top = 36%
+    width = 60%
+    height = 42%
+    item_color = "#E6F4FF"
+    selected_item_color = "#FFFFFF"
+    item_height = 36
+    item_padding = 8
+    item_spacing = 6
+    icon_width = 24
+    icon_height = 24
+}
+
++ progress_bar {
+    id = "__timeout__"
+    left = 20%
+    top = 82%
+    width = 60%
+    height = 18
+    text_color = "#29C5FF"
+    fg_color = "#0066CC"
+    bg_color = "#061830"
+    border_color = "#29C5FF"
+}
+
++ label {
+    top = 90%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "Use as setas para navegar e Enter para iniciar"
+    color = "#29C5FF"
+    font = "DejaVu Sans 11"
+}
+EOF
+
+# 4. Configura /etc/default/grub para o sistema instalado em disco
 if [ -f /etc/default/grub ]; then
     sed -i '/^GRUB_THEME=/d' /etc/default/grub
-    sed -i '/^GRUB_GFXMODE=/d' /etc/default/grub
-    sed -i '/^GRUB_TIMEOUT_STYLE=/d' /etc/default/grub
-    cat <<'EOF' >> /etc/default/grub
-GRUB_THEME="/boot/grub/themes/eonlux-legacy/theme.txt"
-GRUB_GFXMODE="1280x720,1024x768,auto"
-GRUB_TIMEOUT_STYLE="menu"
-EOF
+    sed -i '/^GRUB_BACKGROUND=/d' /etc/default/grub
+    echo 'GRUB_THEME="/boot/grub/themes/eonlux-legacy/theme.txt"' >> /etc/default/grub
 fi
 
-echo "[EonLux Legacy] Tema do bootloader GRUB2 preparado em $THEME_DIR."
+# 5. Injeta o carregamento do tema nos grub.cfg encontrados
+for cfg in /boot/grub/grub.cfg /usr/lib/live/mount/medium/boot/grub/grub.cfg; do
+    if [ -f "$cfg" ]; then
+        if ! grep -q "eonlux-legacy/theme.txt" "$cfg"; then
+            {
+                echo 'insmod gfxterm'
+                echo 'insmod png'
+                echo 'set gfxmode=auto'
+                echo 'terminal_output gfxterm'
+                echo 'if [ -f /boot/grub/themes/eonlux-legacy/theme.txt ]; then'
+                echo '    set theme=/boot/grub/themes/eonlux-legacy/theme.txt'
+                echo 'fi'
+                cat "$cfg"
+            } > "${cfg}.tmp" && mv -f "${cfg}.tmp" "$cfg"
+        fi
+    fi
+done
+
+echo "[EonLux Legacy] Tema e logo do bootloader configurados."
