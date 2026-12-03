@@ -45,106 +45,89 @@ def get_panel_windows():
     return top_ids, dock_id
 
 
-def has_maximized_window(ignored_ids):
-    out = run_cmd(["wmctrl", "-l"])
+def get_active_or_fullscreen_windows(ignored_ids):
+    out = run_cmd(["wmctrl", "-lG"])
     if not out:
-        return False
+        return []
     ignored_lower = {wid.lower() for wid in ignored_ids if wid}
+    targets = []
     for line in out.splitlines():
-        parts = line.split(None, 3)
-        if not parts:
+        parts = line.split(None, 7)
+        if len(parts) < 8:
             continue
         win_id = parts[0]
         if win_id.lower() in ignored_lower:
             continue
+        x = int(parts[2])
+        y = int(parts[3])
+        w = int(parts[4])
+        h = int(parts[5])
         state_out = run_cmd(["xprop", "-id", win_id, "_NET_WM_STATE"])
-        if (
+        is_max_or_fs = (
             "_NET_WM_STATE_MAXIMIZED_VERT" in state_out
             or "_NET_WM_STATE_MAXIMIZED_HORZ" in state_out
             or "_NET_WM_STATE_FULLSCREEN" in state_out
-        ):
-            return True
-    return False
+        )
+        if is_max_or_fs:
+            targets.append((win_id, x, y, w, h, state_out))
+    return targets
 
 
-def get_pointer_geometry():
+def get_pointer_and_monitor():
     display = Gdk.Display.get_default()
     if not display:
-        return 0, 768, 28, 46
+        return 0, 0, 1280, 768, 28, 46
     seat = display.get_default_seat()
     if not seat or not seat.get_pointer():
-        return 0, 768, 28, 46
+        return 0, 0, 1280, 768, 28, 46
     _, px, py = seat.get_pointer().get_position()
     monitor = display.get_monitor_at_point(px, py) or display.get_primary_monitor() or display.get_monitor(0)
     if monitor:
         geo = monitor.get_geometry()
-        mon_top = geo.y
-        mon_h = geo.height
+        mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
         top_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
         dock_h = 38 if mon_h <= 640 else (62 if mon_h >= 2000 else (50 if mon_h >= 1400 else 46))
     else:
-        mon_top = 0
-        mon_h = 768
-        top_h = 28
-        dock_h = 46
-    return py - mon_top, mon_h, top_h, dock_h
+        mon_x, mon_y, mon_w, mon_h, top_h, dock_h = 0, 0, 1280, 768, 28, 46
+    return py - mon_y, mon_x, mon_y, mon_w, mon_h, top_h, dock_h
 
 
-def set_layer_state(win_ids, above):
-    for wid in win_ids:
-        if not wid:
-            continue
-        if above:
-            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,below"])
-            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,above"])
-            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,sticky"])
+def shift_windows_for_topbar(targets, mon_x, mon_y, mon_w, mon_h, top_h, drop):
+    for wid, x, y, w, h, state_out in targets:
+        if drop:
+            if "_NET_WM_STATE_FULLSCREEN" in state_out:
+                run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,fullscreen"])
+            target_y = mon_y + top_h
+            target_h = max(200, mon_h - top_h)
+            run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{target_y},{mon_w},{target_h}"])
         else:
-            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,above"])
-            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,below"])
+            if y > mon_y:
+                run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{mon_y},{mon_w},{mon_h}"])
 
 
 def main():
     Gdk.init([])
-    top_revealed = False
-    dock_revealed = False
+    dropped = False
 
     while True:
         top_ids, dock_id = get_panel_windows()
         all_panel_ids = list(top_ids) + ([dock_id] if dock_id else [])
-        maximized_active = has_maximized_window(all_panel_ids)
-        rel_y, mon_h, top_h, dock_h = get_pointer_geometry()
+        targets = get_active_or_fullscreen_windows(all_panel_ids)
+        rel_y, mon_x, mon_y, mon_w, mon_h, top_h, _dock_h = get_pointer_and_monitor()
 
-        if maximized_active:
-            # Barra superior: atras da janela maximizada, sobe ao tocar o topo e volta ao sair
-            if rel_y <= 2:
-                if not top_revealed:
-                    set_layer_state(top_ids, True)
-                    top_revealed = True
-            elif top_revealed and rel_y > (top_h + 10):
-                set_layer_state(top_ids, False)
-                top_revealed = False
-            elif not top_revealed:
-                set_layer_state(top_ids, False)
-
-            # Dockbar: atras da janela maximizada, sobe ao tocar a base e volta ao sair
-            if rel_y >= (mon_h - 3):
-                if not dock_revealed:
-                    set_layer_state([dock_id], True)
-                    dock_revealed = True
-            elif dock_revealed and rel_y < (mon_h - dock_h - 14):
-                set_layer_state([dock_id], False)
-                dock_revealed = False
-            elif not dock_revealed:
-                set_layer_state([dock_id], False)
-        else:
-            if top_revealed:
+        if targets:
+            if rel_y <= 2 and not dropped:
                 for wid in top_ids:
                     run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,below"])
-                top_revealed = False
-            if dock_revealed:
-                if dock_id:
-                    run_cmd(["wmctrl", "-i", "-r", dock_id, "-b", "remove,below"])
-                dock_revealed = False
+                    run_cmd(["wmctrl", "-i", "-r", wid, "-b", "add,above"])
+                shift_windows_for_topbar(targets, mon_x, mon_y, mon_w, mon_h, top_h, True)
+                dropped = True
+            elif dropped and rel_y > (top_h + 12):
+                shift_windows_for_topbar(targets, mon_x, mon_y, mon_w, mon_h, top_h, False)
+                dropped = False
+        else:
+            if dropped:
+                dropped = False
 
         time.sleep(0.05)
 
