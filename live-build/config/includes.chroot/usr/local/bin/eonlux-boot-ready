@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+
+notify_splash() {
+    if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
+        plymouth message --text="$1" >/dev/null 2>&1 || true
+    fi
+}
+
+notify_splash "Carregando componentes do ambiente grafico..."
+for _ in $(seq 1 40); do
+    if [ -n "${DISPLAY:-}" ] && pgrep -x xfce4-panel >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.25
+done
+
+notify_splash "Iniciando menus superiores e controle de janelas..."
+sleep 1.0
+
+notify_splash "Area de trabalho pronta."
+sleep 0.3
+
+if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
+    plymouth --quit >/dev/null 2>&1 || true
+fi
