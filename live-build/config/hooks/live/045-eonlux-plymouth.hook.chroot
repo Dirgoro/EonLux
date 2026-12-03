@@ -8,58 +8,37 @@ fi
 
 THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
 PIXMAPS_DIR="/usr/share/pixmaps"
+INCLUDES_THEME_DIR="/live-build/config/includes.chroot$THEME_DIR"
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
-# Converte a logo oficial em alta resolucao (512x512)
-if command -v rsvg-convert >/dev/null 2>&1 && [ -f "$PIXMAPS_DIR/eonlux-logo.svg" ]; then
-    rsvg-convert -w 512 -h 512 "$PIXMAPS_DIR/eonlux-logo.svg" -o "$THEME_DIR/logo.png"
-    cp -f "$THEME_DIR/logo.png" "$PIXMAPS_DIR/eonlux-logo.png"
-elif [ -f "$PIXMAPS_DIR/eonlux-logo.png" ]; then
-    cp -f "$PIXMAPS_DIR/eonlux-logo.png" "$THEME_DIR/logo.png"
+# 1. Instala a imagem de fundo fornecida ("Fundo Loading.png") no tema do Plymouth
+if [ -f "$INCLUDES_THEME_DIR/Fundo Loading.png" ]; then
+    cp -f "$INCLUDES_THEME_DIR/Fundo Loading.png" "$THEME_DIR/background.png"
+elif [ -f "$INCLUDES_THEME_DIR/background.png" ]; then
+    cp -f "$INCLUDES_THEME_DIR/background.png" "$THEME_DIR/background.png"
+elif [ -f "/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux/Fundo Loading.png" ]; then
+    cp -f "/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux/Fundo Loading.png" "$THEME_DIR/background.png"
 fi
 
-# Gera os 4 icones do rodape via SVG -> PNG se rsvg-convert existir
-if command -v rsvg-convert >/dev/null 2>&1; then
-    cat <<'EOF' > /tmp/icon_drivers.svg
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6EC6FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="12" cy="12" r="3"/>
-  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-</svg>
-EOF
-    rsvg-convert -w 44 -h 44 /tmp/icon_drivers.svg -o "$THEME_DIR/icon_drivers.png"
+# 2. Puxa a logo oficial do sistema a partir do arquivo SVG em alta resolucao
+if [ -f "$PIXMAPS_DIR/eonlux-logo.svg" ]; then
+    if command -v rsvg-convert >/dev/null 2>&1; then
+        rsvg-convert -w 512 -h 512 "$PIXMAPS_DIR/eonlux-logo.svg" -o "$THEME_DIR/logo.png"
+    elif command -v inkscape >/dev/null 2>&1; then
+        inkscape "$PIXMAPS_DIR/eonlux-logo.svg" --export-type=png --export-filename="$THEME_DIR/logo.png" -w 512 -h 512 >/dev/null 2>&1 || true
+    elif command -v convert >/dev/null 2>&1; then
+        convert -background none -density 300 "$PIXMAPS_DIR/eonlux-logo.svg" -resize 512x512 "$THEME_DIR/logo.png" || true
+    fi
+fi
 
-    cat <<'EOF' > /tmp/icon_hardware.svg
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6EC6FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-  <rect x="4" y="4" width="16" height="16" rx="2"/>
-  <rect x="9" y="9" width="6" height="6"/>
-  <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
-</svg>
-EOF
-    rsvg-convert -w 44 -h 44 /tmp/icon_hardware.svg -o "$THEME_DIR/icon_hardware.png"
-
-    cat <<'EOF' > /tmp/icon_system.svg
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6EC6FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-  <ellipse cx="12" cy="5" rx="9" ry="3"/>
-  <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
-  <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
-</svg>
-EOF
-    rsvg-convert -w 44 -h 44 /tmp/icon_system.svg -o "$THEME_DIR/icon_system.png"
-
-    cat <<'EOF' > /tmp/icon_desktop.svg
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6EC6FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>
-  <path d="M5 3v4M3 5h4M19 17v4M17 19h4"/>
-</svg>
-EOF
-    rsvg-convert -w 44 -h 44 /tmp/icon_desktop.svg -o "$THEME_DIR/icon_desktop.png"
-    rm -f /tmp/icon_*.svg
+if [ ! -f "$THEME_DIR/logo.png" ] && [ -f "$PIXMAPS_DIR/eonlux-logo.png" ]; then
+    cp -f "$PIXMAPS_DIR/eonlux-logo.png" "$THEME_DIR/logo.png"
 fi
 
 cat <<'EOF' > "$THEME_DIR/eonlux-legacy.plymouth"
 [Plymouth Theme]
-Name=EonLux Legacy
-Description=Tela de carregamento moderna do EonLux
+Name=EonLux
+Description=Tela de carregamento do EonLux com fundo customizado, logo SVG e progresso sincronizado
 ModuleName=script
 
 [script]
@@ -69,54 +48,57 @@ EOF
 
 cat <<'EOF' > "$THEME_DIR/eonlux-legacy.script"
 # EonLux Boot Splash Script
-# Fundo gradiente profundo (#020B18 -> #051B38)
+# Fundo base #020B18 / #061830 + imagem de fundo + logo SVG + barra + frases abaixo
+
 Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
-Window.SetBackgroundBottomColor(0.020, 0.106, 0.220);
+Window.SetBackgroundBottomColor(0.024, 0.094, 0.188);
 
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
 
-# 1. Logo Oficial do Sistema
-logo_size = Math.Int(Math.Min(screen_w * 0.20, screen_h * 0.22));
+# 1. Fundo da tela de loading
+raw_bg = Image("background.png");
+if (raw_bg) {
+    bg_w = raw_bg.GetWidth();
+    bg_h = raw_bg.GetHeight();
+    scale_x = screen_w / (bg_w * 1.0);
+    scale_y = screen_h / (bg_h * 1.0);
+    scale_cover = Math.Max(scale_x, scale_y);
+    scaled_w = Math.Int(bg_w * scale_cover);
+    scaled_h = Math.Int(bg_h * scale_cover);
+    bg_img = raw_bg.Scale(scaled_w, scaled_h);
+    bg_sprite = Sprite(bg_img);
+    bg_sprite.SetX(Math.Int(screen_w / 2 - scaled_w / 2));
+    bg_sprite.SetY(Math.Int(screen_h / 2 - scaled_h / 2));
+    bg_sprite.SetZ(-10);
+}
+
+# 2. Logo do sistema (puxada do SVG convertido para logo.png), centralizada acima
+logo_size = Math.Int(Math.Min(screen_w * 0.20, screen_h * 0.24));
 if (logo_size < 130) logo_size = 130;
-if (logo_size > 210) logo_size = 210;
+if (logo_size > 220) logo_size = 220;
 
 raw_logo = Image("logo.png");
 if (raw_logo) {
     logo_img = raw_logo.Scale(logo_size, logo_size);
     logo_sprite = Sprite(logo_img);
     logo_sprite.SetX(Math.Int(screen_w / 2 - logo_size / 2));
-    logo_sprite.SetY(Math.Int(screen_h * 0.22 - logo_size / 2));
+    logo_sprite.SetY(Math.Int(screen_h * 0.30 - logo_size / 2));
     logo_sprite.SetZ(10);
+    logo_bottom_y = Math.Int(screen_h * 0.30 + logo_size / 2);
+} else {
+    logo_bottom_y = Math.Int(screen_h * 0.36);
 }
 
-# 2. Titulo "EonLux" (sem Legacy) + Slogan
-title_img = Image.Text("EonLux", 0.35, 0.82, 1.00, 1.0, "Sans Bold 28");
-if (title_img) {
-    title_sprite = Sprite(title_img);
-    title_sprite.SetX(Math.Int(screen_w / 2 - title_img.GetWidth() / 2));
-    title_sprite.SetY(Math.Int(screen_h * 0.22 + logo_size / 2 + 12));
-    title_sprite.SetZ(10);
-}
-
-sub_img = Image.Text("Seu equipamento ganhando nova vida.", 0.78, 0.88, 0.98, 0.95, "Sans 13");
-if (sub_img) {
-    sub_sprite = Sprite(sub_img);
-    sub_sprite.SetX(Math.Int(screen_w / 2 - sub_img.GetWidth() / 2));
-    sub_sprite.SetY(Math.Int(screen_h * 0.22 + logo_size / 2 + 54));
-    sub_sprite.SetZ(10);
-}
-
-# 3. Barra de Carregamento Arredondada (Pilula)
-bar_w = Math.Int(screen_w * 0.46);
+# 3. Barra de carregamento centralizada abaixo da logo
+bar_w = Math.Int(screen_w * 0.44);
 if (bar_w < 320) bar_w = 320;
 if (bar_w > 680) bar_w = 680;
 bar_h = 14;
 bar_x = Math.Int(screen_w / 2 - bar_w / 2);
-bar_y = Math.Int(screen_h * 0.49);
+bar_y = Math.Int(Math.Max(logo_bottom_y + 44, screen_h * 0.56));
 radius = bar_h / 2;
 
-# Trilho da barra com borda arredondada
 rail_img = Image.New(bar_w, bar_h);
 for (x = 0; x < bar_w; x++) {
     for (y = 0; y < bar_h; y++) {
@@ -127,9 +109,9 @@ for (x = 0; x < bar_w; x++) {
         dist = Math.Sqrt(dx * dx + dy * dy);
         if (dist <= radius) {
             if (dist >= radius - 1.3) {
-                rail_img.SetPixel(x, y, 0.28, 0.68, 0.95, 0.70);
+                rail_img.SetPixel(x, y, 0.161, 0.773, 1.000, 0.85);
             } else {
-                rail_img.SetPixel(x, y, 0.03, 0.11, 0.22, 0.75);
+                rail_img.SetPixel(x, y, 0.024, 0.094, 0.188, 0.80);
             }
         } else {
             rail_img.SetPixel(x, y, 0, 0, 0, 0);
@@ -146,102 +128,25 @@ fill_sprite.SetX(bar_x + 2);
 fill_sprite.SetY(bar_y + 2);
 fill_sprite.SetZ(20);
 
-# 4. Frase dinamica abaixo da barra
+# 4. Frase indicativa abaixo da barra de carregamento
 status_sprite = Sprite();
 status_sprite.SetZ(25);
 
-# 5. Tres pontinhos indicadores abaixo da frase
-dot_r = 5;
-dot_size = dot_r * 2 + 4;
-dot_on_img = Image.New(dot_size, dot_size);
-dot_off_img = Image.New(dot_size, dot_size);
-cx = dot_size / 2.0;
-for (x = 0; x < dot_size; x++) {
-    for (y = 0; y < dot_size; y++) {
-        d = Math.Sqrt((x - cx) * (x - cx) + (y - cx) * (y - cx));
-        if (d <= dot_r) {
-            dot_on_img.SetPixel(x, y, 0.32, 0.82, 1.00, 1.0);
-            dot_off_img.SetPixel(x, y, 0.35, 0.50, 0.68, 0.45);
-        } else {
-            dot_on_img.SetPixel(x, y, 0, 0, 0, 0);
-            dot_off_img.SetPixel(x, y, 0, 0, 0, 0);
-        }
-    }
-}
-
-dots_y = bar_y + bar_h + 52;
-dot_gap = 22;
-dots_start_x = Math.Int(screen_w / 2 - (3 * dot_size + 2 * dot_gap) / 2);
-dot_sprites = [];
-for (i = 0; i < 3; i++) {
-    sp = Sprite(dot_off_img);
-    sp.SetX(dots_start_x + i * (dot_size + dot_gap));
-    sp.SetY(dots_y);
-    sp.SetZ(25);
-    dot_sprites[i] = sp;
-}
-
-# 6. Quatro colunas do rodape
-icon_files = ["icon_drivers.png", "icon_hardware.png", "icon_system.png", "icon_desktop.png"];
-col_line1 = ["Carregando", "Analisando", "Configurando", "Preparando sua"];
-col_line2 = ["drivers ...", "seu hardware ...", "o sistema ...", "area de trabalho ..."];
-
-col_y = Math.Int(screen_h * 0.72);
-col_span = Math.Int(screen_w * 0.62);
-if (col_span < 480) col_span = 480;
-if (col_span > 820) col_span = 820;
-col_start_x = Math.Int(screen_w / 2 - col_span / 2);
-col_step = col_span / 3;
-
-for (i = 0; i < 4; i++) {
-    cx_col = Math.Int(col_start_x + i * col_step);
-    ic = Image(icon_files[i]);
-    if (ic) {
-        isp = Sprite(ic);
-        isp.SetX(Math.Int(cx_col - ic.GetWidth() / 2));
-        isp.SetY(col_y);
-        isp.SetZ(15);
-    }
-    t1 = Image.Text(col_line1[i], 0.82, 0.90, 0.98, 0.90, "Sans 10");
-    if (t1) {
-        sp1 = Sprite(t1);
-        sp1.SetX(Math.Int(cx_col - t1.GetWidth() / 2));
-        sp1.SetY(col_y + 52);
-        sp1.SetZ(15);
-    }
-    t2 = Image.Text(col_line2[i], 0.82, 0.90, 0.98, 0.90, "Sans 10");
-    if (t2) {
-        sp2 = Sprite(t2);
-        sp2.SetX(Math.Int(cx_col - t2.GetWidth() / 2));
-        sp2.SetY(col_y + 68);
-        sp2.SetZ(15);
-    }
-}
-
-# 7. Frase fixa no rodape inferior
-footer_img = Image.Text("Tudo pronto para uma nova experiencia.", 0.72, 0.83, 0.95, 0.85, "Sans 11");
-if (footer_img) {
-    footer_sp = Sprite(footer_img);
-    footer_sp.SetX(Math.Int(screen_w / 2 - footer_img.GetWidth() / 2));
-    footer_sp.SetY(Math.Int(screen_h * 0.91));
-    footer_sp.SetZ(15);
-}
-
-# Controle de progresso e frases
-target_p = 0.06;
-shown_p = 0.06;
+# Progresso e frases do carregamento
+target_p = 0.05;
+shown_p = 0.05;
 last_fill_w = -1;
 last_msg = "";
 custom_msg = "";
-tick = 0.0;
+quitting = 0;
 
 fun stage_text_for(p) {
     if (custom_msg != "") return custom_msg;
-    if (p < 0.22) return "Carregando drivers ...";
-    if (p < 0.45) return "Analisando seu hardware ...";
-    if (p < 0.68) return "Otimizando memoria ...";
-    if (p < 0.88) return "Configurando o sistema ...";
-    return "Preparando sua area de trabalho ...";
+    if (p < 0.20) return "Carregando kernel e modulos do sistema...";
+    if (p < 0.42) return "Analisando hardware e dispositivos...";
+    if (p < 0.65) return "Iniciando servicos essenciais...";
+    if (p < 0.88) return "Carregando papel de parede, barra superior e dockbar...";
+    return "Finalizando area de trabalho...";
 }
 
 fun build_fill_image(w, h) {
@@ -255,9 +160,9 @@ fun build_fill_image(w, h) {
             dy = y - (h - 1) / 2.0;
             if (Math.Sqrt(dx * dx + dy * dy) <= r_in) {
                 t = x / (bar_w * 1.0);
-                red = 0.05 + t * 0.45;
-                green = 0.55 + t * 0.35;
-                blue = 0.95 + t * 0.05;
+                red = 0.000 + t * 0.161;
+                green = 0.400 + t * 0.373;
+                blue = 0.800 + t * 0.200;
                 img.SetPixel(x, y, red, green, blue, 1.0);
             } else {
                 img.SetPixel(x, y, 0, 0, 0, 0);
@@ -269,7 +174,7 @@ fun build_fill_image(w, h) {
 
 fun update_ui() {
     if (shown_p < target_p) {
-        shown_p += 0.012;
+        shown_p += 0.015;
         if (shown_p > target_p) shown_p = target_p;
     }
 
@@ -287,25 +192,18 @@ fun update_ui() {
     msg = stage_text_for(shown_p);
     if (msg != last_msg) {
         last_msg = msg;
-        m_img = Image.Text(msg, 0.90, 0.96, 1.00, 1.0, "Sans 13");
+        m_img = Image.Text(msg, 0.902, 0.957, 1.000, 1.0, "Sans 13");
         if (m_img) {
             status_sprite.SetImage(m_img);
             status_sprite.SetX(Math.Int(screen_w / 2 - m_img.GetWidth() / 2));
             status_sprite.SetY(bar_y + bar_h + 18);
         }
     }
-
-    active_dot = Math.Int(tick) % 3;
-    for (i = 0; i < 3; i++) {
-        if (i == active_dot) dot_sprites[i].SetImage(dot_on_img);
-        else dot_sprites[i].SetImage(dot_off_img);
-    }
 }
 
 fun refresh_callback() {
-    tick += 0.08;
-    if (target_p < 0.92) {
-        target_p += 0.002;
+    if (quitting == 0 && target_p < 0.94) {
+        target_p += 0.0025;
     }
     update_ui();
 }
@@ -320,12 +218,14 @@ fun boot_progress_callback(duration, progress) {
 fun message_callback(text) {
     if (text != "") {
         custom_msg = text;
-        if (target_p < 0.95) target_p += 0.04;
+        if (target_p < 0.96) target_p += 0.05;
         update_ui();
     }
 }
 
 fun quit_callback() {
+    quitting = 1;
+    custom_msg = "Area de trabalho pronta.";
     target_p = 1.0;
     shown_p = 1.0;
     update_ui();
