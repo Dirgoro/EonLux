@@ -10,7 +10,6 @@ THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
 PIXMAPS_DIR="/usr/share/pixmaps"
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
-# Gera logo em alta resolucao (512x512) a partir do SVG ou PNG existente
 if command -v rsvg-convert >/dev/null 2>&1 && [ -f "$PIXMAPS_DIR/eonlux-logo.svg" ]; then
     rsvg-convert -w 512 -h 512 "$PIXMAPS_DIR/eonlux-logo.svg" -o "$THEME_DIR/logo.png"
     cp -f "$THEME_DIR/logo.png" "$PIXMAPS_DIR/eonlux-logo.png"
@@ -30,28 +29,12 @@ ScriptFile=/usr/share/plymouth/themes/eonlux-legacy/eonlux-legacy.script
 EOF
 
 cat <<'EOF' > "$THEME_DIR/eonlux-legacy.script"
-# EonLux Legacy Boot Splash
-# Paleta: #020B18, #061830, #29C5FF, #0066CC
-
 Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
 Window.SetBackgroundBottomColor(0.024, 0.094, 0.188);
 
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
 
-# Faixa sutil de destaque no topo e base para visual moderno
-glow_top = Image.New(screen_w, 3);
-for (x = 0; x < screen_w; x++) {
-    glow_top.SetPixel(x, 0, 0.000, 0.400, 0.800, 0.35);
-    glow_top.SetPixel(x, 1, 0.161, 0.773, 1.000, 0.70);
-    glow_top.SetPixel(x, 2, 0.000, 0.400, 0.800, 0.20);
-}
-top_sprite = Sprite(glow_top);
-top_sprite.SetX(0);
-top_sprite.SetY(0);
-top_sprite.SetZ(5);
-
-# Logo centralizada em alta resolucao
 target_logo = Math.Int(Math.Min(screen_w * 0.24, screen_h * 0.26));
 if (target_logo < 168) target_logo = 168;
 if (target_logo > 280) target_logo = 280;
@@ -67,7 +50,6 @@ if (raw_logo) {
     logo_sprite.SetZ(10);
 }
 
-# Barra de carregamento moderna com trilho e preenchimento em gradiente azul/ciano
 bar_w = Math.Int(screen_w * 0.44);
 if (bar_w < 300) bar_w = 300;
 if (bar_w > 660) bar_w = 660;
@@ -75,7 +57,6 @@ bar_h = 8;
 bar_x = Math.Int(screen_w / 2 - bar_w / 2);
 bar_y = Math.Int(screen_h * 0.63);
 
-# Trilho escuro com borda sutil em ciano
 rail_img = Image.New(bar_w + 4, bar_h + 4);
 for (x = 0; x < bar_w + 4; x++) {
     for (y = 0; y < bar_h + 4; y++) {
@@ -92,7 +73,6 @@ rail_sprite.SetX(bar_x - 2);
 rail_sprite.SetY(bar_y - 2);
 rail_sprite.SetZ(15);
 
-# Preenchimento base de 1px de largura com gradiente vertical #0066CC -> #29C5FF
 bar_grad = Image.New(1, bar_h);
 for (y = 0; y < bar_h; y++) {
     ratio = y / bar_h;
@@ -107,7 +87,6 @@ fill_sprite.SetX(bar_x);
 fill_sprite.SetY(bar_y);
 fill_sprite.SetZ(20);
 
-# Percentual e frases das etapas de carregamento abaixo da barra
 pct_sprite = Sprite();
 pct_sprite.SetZ(25);
 
