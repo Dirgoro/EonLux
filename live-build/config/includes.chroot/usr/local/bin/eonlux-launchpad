@@ -13,60 +13,93 @@ from gi.repository import Gtk, Gdk, GLib
 
 LAUNCHPAD_CSS = """
 window.eonlux-launchpad-win {
-    background-color: rgba(2, 11, 24, 0.78);
+    background-color: rgba(2, 11, 24, 0.55);
     color: #E6F4FF;
     font-family: Inter, Noto Sans, sans-serif;
 }
 
-.eonlux-lp-card {
-    background-color: rgba(6, 24, 48, 0.86);
-    border: 1px solid rgba(41, 197, 255, 0.36);
-    border-radius: 22px;
-    padding: 26px 32px;
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
-}
-
-.eonlux-lp-title {
-    font-size: 18px;
-    font-weight: 700;
-    color: #29C5FF;
+.eonlux-lp-shell {
+    background-color: rgba(6, 24, 48, 0.78);
+    border: 1px solid rgba(41, 197, 255, 0.35);
+    border-radius: 20px;
+    padding: 20px 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
 }
 
 entry.eonlux-lp-search {
-    background-color: rgba(2, 11, 24, 0.85);
+    background-color: rgba(2, 11, 24, 0.75);
     color: #FFFFFF;
     border: 1px solid rgba(41, 197, 255, 0.35);
-    border-radius: 999px;
-    padding: 9px 18px;
-    font-size: 14px;
+    border-radius: 10px;
+    padding: 7px 14px;
+    font-size: 13px;
 }
 
 entry.eonlux-lp-search:focus {
     border-color: #29C5FF;
-    box-shadow: 0 0 0 2px rgba(41, 197, 255, 0.25);
 }
 
-button.eonlux-lp-tile {
+button.eonlux-lp-cat {
     background-color: rgba(2, 11, 24, 0.45);
     background-image: none;
-    border: 1px solid rgba(41, 197, 255, 0.14);
-    border-radius: 16px;
-    padding: 14px 10px;
-    color: #E6F4FF;
+    border: 1px solid rgba(41, 197, 255, 0.16);
+    border-radius: 8px;
+    padding: 5px 12px;
+    color: #CFE9FF;
+    font-size: 12px;
+    font-weight: 500;
 }
 
-button.eonlux-lp-tile:hover {
-    background-color: rgba(0, 102, 204, 0.65);
+button.eonlux-lp-cat:hover,
+button.eonlux-lp-cat.active-cat {
+    background-color: rgba(0, 102, 204, 0.75);
     border-color: #29C5FF;
     color: #FFFFFF;
 }
 
+.eonlux-lp-sec-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #9ED8FF;
+    margin-top: 6px;
+}
+
+button.eonlux-lp-tile {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    padding: 10px 8px;
+    color: #F2F9FF;
+}
+
+button.eonlux-lp-tile:hover {
+    background-color: rgba(0, 102, 204, 0.45);
+    border-color: rgba(41, 197, 255, 0.45);
+    color: #FFFFFF;
+}
+
 .eonlux-lp-app-label {
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 11.5px;
+    font-weight: 500;
     color: inherit;
 }
 """
+
+CATEGORIES = ["Todos", "Sistema", "Rede", "Multimídia", "Utilitários", "Outros"]
+
+
+def map_category(cats_str):
+    raw = (cats_str or "").lower()
+    if any(k in raw for k in ("network", "webbrowser", "email", "chat")):
+        return "Rede"
+    if any(k in raw for k in ("audio", "video", "music", "graphics", "photography")):
+        return "Multimídia"
+    if any(k in raw for k in ("system", "settings", "monitor", "package")):
+        return "Sistema"
+    if any(k in raw for k in ("utility", "accessories", "office", "texteditor")):
+        return "Utilitários"
+    return "Outros"
 
 
 def clean_exec(exec_str):
@@ -114,6 +147,7 @@ def load_apps():
                         "cmd": cmd,
                         "icon": sec.get("Icon", "application-x-executable").strip(),
                         "comment": sec.get("Comment", "").strip(),
+                        "category": map_category(sec.get("Categories", "")),
                     }
     return sorted(apps.values(), key=lambda x: x["name"].lower())
 
@@ -177,6 +211,8 @@ class EonluxLaunchpad(Gtk.Window):
         )
 
         self.apps = load_apps()
+        self.active_cat = "Todos"
+        self.cat_buttons = {}
         self.first_cmd = None
 
         self.connect("draw", self.on_draw)
@@ -200,27 +236,37 @@ class EonluxLaunchpad(Gtk.Window):
         outer.set_valign(Gtk.Align.CENTER)
         self.add(outer)
 
-        card_w = min(920, max(620, int(mon_w * 0.72)))
-        card_h = min(620, max(440, int(mon_h * 0.74)))
+        shell_w = min(880, max(600, int(mon_w * 0.68)))
+        shell_h = min(560, max(420, int(mon_h * 0.66)))
 
-        self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
-        self.card.set_size_request(card_w, card_h)
-        self.card.get_style_context().add_class("eonlux-lp-card")
-        outer.pack_start(self.card, False, False, 0)
-
-        top_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        title_lbl = Gtk.Label(label="Aplicativos — EonLux Legacy")
-        title_lbl.get_style_context().add_class("eonlux-lp-title")
-        top_bar.pack_start(title_lbl, False, False, 0)
+        self.shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.shell.set_size_request(shell_w, shell_h)
+        self.shell.get_style_context().add_class("eonlux-lp-shell")
+        outer.pack_start(self.shell, False, False, 0)
 
         self.search_entry = Gtk.Entry()
-        self.search_entry.set_placeholder_text("Pesquisar aplicativos...")
-        self.search_entry.set_width_chars(30)
+        self.search_entry.set_placeholder_text("Search")
         self.search_entry.get_style_context().add_class("eonlux-lp-search")
-        self.search_entry.connect("changed", self.on_search)
+        self.search_entry.connect("changed", lambda e: self.render_apps())
         self.search_entry.connect("activate", self.on_activate)
-        top_bar.pack_end(self.search_entry, False, False, 0)
-        self.card.pack_start(top_bar, False, False, 0)
+        self.shell.pack_start(self.search_entry, False, False, 0)
+
+        cat_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        cat_bar.set_halign(Gtk.Align.CENTER)
+        for cat in CATEGORIES:
+            btn = Gtk.Button(label=cat)
+            btn.get_style_context().add_class("eonlux-lp-cat")
+            if cat == self.active_cat:
+                btn.get_style_context().add_class("active-cat")
+            btn.connect("clicked", self.on_cat_clicked, cat)
+            cat_bar.pack_start(btn, False, False, 0)
+            self.cat_buttons[cat] = btn
+        self.shell.pack_start(cat_bar, False, False, 0)
+
+        self.sec_label = Gtk.Label(label="Aplicativos")
+        self.sec_label.set_xalign(0.0)
+        self.sec_label.get_style_context().add_class("eonlux-lp-sec-label")
+        self.shell.pack_start(self.sec_label, False, False, 0)
 
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -229,35 +275,47 @@ class EonluxLaunchpad(Gtk.Window):
         self.flow.set_valign(Gtk.Align.START)
         self.flow.set_max_children_per_line(6)
         self.flow.set_min_children_per_line(4)
-        self.flow.set_row_spacing(12)
-        self.flow.set_column_spacing(12)
+        self.flow.set_row_spacing(10)
+        self.flow.set_column_spacing(10)
         self.flow.set_homogeneous(True)
         self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
 
         scroller.add(self.flow)
-        self.card.pack_start(scroller, True, True, 0)
+        self.shell.pack_start(scroller, True, True, 0)
 
-        self.render_apps("")
+        self.render_apps()
         self.show_all()
         GLib.idle_add(self.search_entry.grab_focus)
 
-    def render_apps(self, query):
+    def on_cat_clicked(self, _btn, cat):
+        self.active_cat = cat
+        for name, b in self.cat_buttons.items():
+            ctx = b.get_style_context()
+            if name == cat:
+                ctx.add_class("active-cat")
+            else:
+                ctx.remove_class("active-cat")
+        self.render_apps()
+
+    def render_apps(self):
         for child in self.flow.get_children():
             self.flow.remove(child)
 
-        q = query.strip().lower()
+        q = self.search_entry.get_text().strip().lower()
         filtered = [
             a for a in self.apps
-            if not q or q in a["name"].lower() or q in a["comment"].lower()
+            if (self.active_cat == "Todos" or a["category"] == self.active_cat)
+            and (not q or q in a["name"].lower() or q in a["comment"].lower())
         ]
+        self.sec_label.set_text(self.active_cat if not q else f"{self.active_cat} — {q}")
         self.first_cmd = filtered[0]["cmd"] if filtered else None
 
         for app in filtered:
             btn = Gtk.Button()
-            btn.set_size_request(118, 102)
+            btn.set_size_request(112, 96)
             btn.get_style_context().add_class("eonlux-lp-tile")
 
-            vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             vbox.set_halign(Gtk.Align.CENTER)
             vbox.set_valign(Gtk.Align.CENTER)
             vbox.pack_start(make_app_icon(app["icon"], 44), False, False, 0)
@@ -279,13 +337,10 @@ class EonluxLaunchpad(Gtk.Window):
         if self.has_rgba:
             cr.save()
             cr.set_operator(cairo.OPERATOR_SOURCE)
-            cr.set_source_rgba(0.008, 0.043, 0.094, 0.72)
+            cr.set_source_rgba(0.008, 0.043, 0.094, 0.45)
             cr.paint()
             cr.restore()
         return False
-
-    def on_search(self, entry):
-        self.render_apps(entry.get_text())
 
     def on_activate(self, _entry):
         if self.first_cmd:
@@ -303,7 +358,7 @@ class EonluxLaunchpad(Gtk.Window):
         return False
 
     def on_bg_click(self, _widget, event):
-        alloc = self.card.get_allocation()
+        alloc = self.shell.get_allocation()
         if not (
             alloc.x <= event.x <= alloc.x + alloc.width
             and alloc.y <= event.y <= alloc.y + alloc.height
