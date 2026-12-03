@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Encerrar EonLux
+Comment=Desligar, reiniciar ou sair da sessão do usuário
+Exec=/usr/local/bin/eonlux-logout
+Icon=system-shutdown
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
+NoDisplay=true
