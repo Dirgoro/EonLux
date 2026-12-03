@@ -7,14 +7,12 @@ GRUB_THEME_DIR="/boot/grub/themes/eonlux"
 PIXMAPS_DIR="/usr/share/pixmaps"
 mkdir -p "$GRUB_THEME_DIR" "$PIXMAPS_DIR"
 
-# Copia ou converte a logo oficial para o tema do GRUB
 if command -v rsvg-convert >/dev/null 2>&1 && [ -f "$PIXMAPS_DIR/eonlux-logo.svg" ]; then
     rsvg-convert -w 220 -h 220 "$PIXMAPS_DIR/eonlux-logo.svg" -o "$GRUB_THEME_DIR/logo.png"
 elif [ -f "$PIXMAPS_DIR/eonlux-logo.png" ]; then
     cp -f "$PIXMAPS_DIR/eonlux-logo.png" "$GRUB_THEME_DIR/logo.png"
 fi
 
-# Gera o papel de fundo no estilo da imagem de referencia (1920x1080)
 if command -v rsvg-convert >/dev/null 2>&1; then
     cat <<'EOF' > /tmp/eonlux_grub_bg.svg
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
