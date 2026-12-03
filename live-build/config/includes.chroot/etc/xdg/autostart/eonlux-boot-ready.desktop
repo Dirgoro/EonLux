@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=EonLux Boot Ready
+Exec=/usr/local/bin/eonlux-boot-ready
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
