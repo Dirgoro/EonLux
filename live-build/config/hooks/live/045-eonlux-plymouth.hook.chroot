@@ -6,28 +6,19 @@ if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
     exit 0
 fi
 
-# Escolhe a pasta existente do tema de loading no repositorio
 TARGET_THEME_NAME="eonlux-loading"
-if [ ! -d "/usr/share/plymouth/themes/$TARGET_THEME_NAME" ] && [ -d "/usr/share/plymouth/themes/eonlux-boot" ]; then
-    TARGET_THEME_NAME="eonlux-boot"
-fi
-
 THEME_DIR="/usr/share/plymouth/themes/$TARGET_THEME_NAME"
 PIXMAPS_DIR="/usr/share/pixmaps"
-INCLUDES_PLYMOUTH="/live-build/config/includes.chroot/usr/share/plymouth/themes"
+SRC_LOADING_DIR="/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux-loading"
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
-# 1. Busca a imagem de fundo ("Fundo Loading.png" ou "background.png") nas pastas existentes
+# 1. Localiza o arquivo de fundo salvo na pasta eonlux-loading
 BG_SOURCE=""
 for candidate in \
+    "$SRC_LOADING_DIR/Fundo Loading.png" \
+    "$SRC_LOADING_DIR/background.png" \
     "$THEME_DIR/Fundo Loading.png" \
-    "$THEME_DIR/background.png" \
-    "$INCLUDES_PLYMOUTH/eonlux-loading/Fundo Loading.png" \
-    "$INCLUDES_PLYMOUTH/eonlux-loading/background.png" \
-    "$INCLUDES_PLYMOUTH/eonlux-boot/Fundo Loading.png" \
-    "$INCLUDES_PLYMOUTH/eonlux-boot/background.png" \
-    "$INCLUDES_PLYMOUTH/eonlux-shutdown/Fundo Loading.png" \
-    "$INCLUDES_PLYMOUTH/eonlux-shutdown/background.png"
+    "$THEME_DIR/background.png"
 do
     if [ -f "$candidate" ]; then
         BG_SOURCE="$candidate"
@@ -57,7 +48,7 @@ fi
 cat <<EOF > "$THEME_DIR/${TARGET_THEME_NAME}.plymouth"
 [Plymouth Theme]
 Name=EonLux
-Description=Tela de carregamento do EonLux com fundo customizado, logo SVG e progresso sincronizado
+Description=Tela de carregamento do EonLux com fundo em eonlux-loading, logo SVG e barra sincronizada
 ModuleName=script
 
 [script]
@@ -65,8 +56,8 @@ ImageDir=$THEME_DIR
 ScriptFile=$THEME_DIR/${TARGET_THEME_NAME}.script
 EOF
 
-cat <<'EOF' > "$THEME_DIR/${TARGET_THEME_NAME}.script"
-# EonLux Boot Splash Script
+cat <<'EOF' > "$THEME_DIR/eonlux-loading.script"
+# EonLux Boot Splash Script (eonlux-loading)
 # Fundo base #020B18 / #061830 + imagem de fundo + logo SVG + barra + frases abaixo
 
 Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
