@@ -1,0 +1,66 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux Legacy] Configurando tema do bootloader GRUB2 com logo e modos Live / Instalacao..."
+
+THEME_DIR="/boot/grub/themes/eonlux-legacy"
+mkdir -p "$THEME_DIR"
+
+# Gera imagem de fundo nas cores do sistema (#020B18 -> #061830 com detalhe em #29C5FF) se Python3 + PIL ou Cairo estiver disponivel
+python3 - <<'PY'
+import os
+
+out_bg = "/boot/grub/themes/eonlux-legacy/eonlux-boot-bg.png"
+os.makedirs(os.path.dirname(out_bg), exist_ok=True)
+
+try:
+    import cairo
+    w, h = 1280, 720
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    cr = cairo.Context(surf)
+
+    grad = cairo.LinearGradient(0, 0, 0, h)
+    grad.add_color_stop_rgb(0.0, 0.008, 0.043, 0.094)  # #020B18
+    grad.add_color_stop_rgb(0.55, 0.024, 0.094, 0.188) # #061830
+    grad.add_color_stop_rgb(1.0, 0.008, 0.043, 0.094)  # #020B18
+    cr.set_source(grad)
+    cr.paint()
+
+    # Linha decorativa sutil em azul ciano (#29C5FF)
+    cr.set_source_rgba(0.161, 0.773, 1.0, 0.28)
+    cr.set_line_width(2.0)
+    cr.move_to(w * 0.22, h * 0.31)
+    cr.line_to(w * 0.78, h * 0.31)
+    cr.stroke()
+
+    surf.write_to_png(out_bg)
+except Exception:
+    pass
+PY
+
+# Se existir logo do sistema em /usr/share/icons ou /usr/share/pixmaps, copia para a pasta do tema GRUB
+for candidate in \
+    /usr/share/icons/hicolor/128x128/apps/eonlux-logo.png \
+    /usr/share/icons/hicolor/96x96/apps/eonlux-logo.png \
+    /usr/share/icons/hicolor/64x64/apps/eonlux-logo.png \
+    /usr/share/pixmaps/eonlux-logo.png \
+    /usr/share/pixmaps/eonlux-legacy-logo.png; do
+    if [ -f "$candidate" ]; then
+        cp -f "$candidate" "$THEME_DIR/eonlux-logo.png"
+        break
+    fi
+done
+
+# Configura /etc/default/grub para usar o tema e exibicao limpa
+if [ -f /etc/default/grub ]; then
+    sed -i '/^GRUB_THEME=/d' /etc/default/grub
+    sed -i '/^GRUB_GFXMODE=/d' /etc/default/grub
+    sed -i '/^GRUB_TIMEOUT_STYLE=/d' /etc/default/grub
+    cat <<'EOF' >> /etc/default/grub
+GRUB_THEME="/boot/grub/themes/eonlux-legacy/theme.txt"
+GRUB_GFXMODE="1280x720,1024x768,auto"
+GRUB_TIMEOUT_STYLE="menu"
+EOF
+fi
+
+echo "[EonLux Legacy] Tema do bootloader GRUB2 preparado em $THEME_DIR."
