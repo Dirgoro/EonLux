@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux] Aplicando configuracao consolidada da UI e sincronizacao de boot..."
+echo "[EonLux] Aplicando configuracao consolidada da UI, dock capsula flutuante e sincronizacao de boot..."
 
 mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/xdg/gtk-3.0 \
@@ -39,7 +39,7 @@ Categories=System;Utility;
 StartupNotify=false
 EOF
 
-# 2. Configuracao do xfce4-panel
+# 2. Configuracao do xfce4-panel (panel-1 topo transparente; panel-2 dock capsula flutuante expansiva)
 PANEL_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 cat <<'EOF' > "$PANEL_SKEL"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -73,21 +73,21 @@ cat <<'EOF' > "$PANEL_SKEL"
       </property>
     </property>
     <property name="panel-2" type="empty">
-      <property name="position" type="string" value="p=10;x=0;y=0"/>
+      <property name="position" type="string" value="p=10;x=0;y=10"/>
       <property name="length" type="uint" value="1"/>
       <property name="length-adjust" type="bool" value="true"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="disable-struts" type="bool" value="true"/>
       <property name="keep-above" type="bool" value="false"/>
-      <property name="size" type="uint" value="46"/>
-      <property name="icon-size" type="uint" value="30"/>
+      <property name="size" type="uint" value="54"/>
+      <property name="icon-size" type="uint" value="36"/>
       <property name="autohide-behavior" type="uint" value="0"/>
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
         <value type="double" value="0.007843"/>
         <value type="double" value="0.043137"/>
         <value type="double" value="0.094118"/>
-        <value type="double" value="0.580000"/>
+        <value type="double" value="0.500000"/>
       </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="17"/>
@@ -158,7 +158,7 @@ cat <<'EOF' > "$PANEL_SKEL"
 </channel>
 EOF
 
-# 3. CSS da barra superior transparente sem divisoes e dockbar em capsula
+# 3. CSS da barra superior transparente sem divisoes e dockbar capsula ~50% translucida
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
 window.xfce4-panel:not(.dock-panel),
 window.xfce4-panel:not(.dock-panel):backdrop,
@@ -235,13 +235,13 @@ window.xfce4-panel.dock-panel,
 window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel,
 .xfce4-panel.dock-panel > box {
-    background-color: rgba(2, 11, 24, 0.66) !important;
-    background-image: linear-gradient(180deg, rgba(6, 24, 48, 0.74) 0%, rgba(2, 11, 24, 0.66) 100%) !important;
-    border: 1px solid rgba(41, 197, 255, 0.40) !important;
+    background-color: rgba(2, 11, 24, 0.50) !important;
+    background-image: linear-gradient(180deg, rgba(6, 24, 48, 0.54) 0%, rgba(2, 11, 24, 0.50) 100%) !important;
+    border: 1px solid rgba(41, 197, 255, 0.42) !important;
     border-radius: 999px !important;
-    padding: 4px 14px !important;
+    padding: 6px 18px !important;
     margin: 0 !important;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), 0 0 14px rgba(0, 102, 204, 0.22) !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 16px rgba(0, 102, 204, 0.24) !important;
 }
 
 .xfce4-panel.dock-panel > box > widget,
@@ -251,7 +251,7 @@ window.xfce4-panel.dock-panel:backdrop,
     background-image: none !important;
     border: none !important;
     border-radius: 0 !important;
-    padding: 0 2px !important;
+    padding: 0 3px !important;
     box-shadow: none !important;
 }
 
@@ -262,12 +262,12 @@ window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel tasklist button:active,
 .xfce4-panel.dock-panel tasklist button:focus,
 .xfce4-panel.dock-panel tasklist button:selected {
-    background-color: rgba(6, 24, 48, 0.52) !important;
+    background-color: rgba(6, 24, 48, 0.50) !important;
     background-image: none !important;
-    border: 1px solid rgba(41, 197, 255, 0.16) !important;
+    border: 1px solid rgba(41, 197, 255, 0.22) !important;
     border-radius: 999px !important;
-    padding: 3px 6px !important;
-    margin: 0 3px !important;
+    padding: 4px 7px !important;
+    margin: 0 5px !important;
     min-width: 0 !important;
     min-height: 0 !important;
     box-shadow: none !important;
@@ -277,8 +277,8 @@ window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel button:hover,
 .xfce4-panel.dock-panel .button:hover,
 .xfce4-panel.dock-panel tasklist button:hover {
-    background-color: rgba(0, 102, 204, 0.58) !important;
-    border-color: rgba(41, 197, 255, 0.65) !important;
+    background-color: rgba(0, 102, 204, 0.55) !important;
+    border-color: rgba(41, 197, 255, 0.70) !important;
 }
 EOF
 
@@ -1243,15 +1243,28 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-top-menubar
 
-# 7. Controlador de camadas sem piscar: aplica wmctrl apenas nas transicoes de estado
+# 7. Controlador de camadas sem piscar + dock capsula flutuante
 cat <<'EOF' > /usr/local/bin/eonlux-panels-layer
 #!/usr/bin/env python3
 import subprocess
 import time
 import gi
 
+gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk
+from gi.repository import Gtk, Gdk
+
+PINNED_CLASSES = {
+    "thunar",
+    "firefox-esr",
+    "firefox",
+    "ristretto",
+    "org.xfce.ristretto",
+    "xfce4-screenshooter",
+    "mousepad",
+    "org.xfce.mousepad",
+    "eonlux-launchpad",
+}
 
 
 def run_cmd(args):
@@ -1336,10 +1349,10 @@ def get_window_info(win_id):
 def get_pointer_and_monitor():
     display = Gdk.Display.get_default()
     if not display:
-        return 0, 0, 1280, 768, 28, 46
+        return 0, 0, 1280, 768, 28, 54
     seat = display.get_default_seat()
     if not seat or not seat.get_pointer():
-        return 0, 0, 1280, 768, 28, 46
+        return 0, 0, 1280, 768, 28, 54
     _, px, py = seat.get_pointer().get_position()
     monitor = (
         display.get_monitor_at_point(px, py)
@@ -1350,9 +1363,9 @@ def get_pointer_and_monitor():
         geo = monitor.get_geometry()
         mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
         top_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
-        dock_h = 38 if mon_h <= 640 else (62 if mon_h >= 2000 else (50 if mon_h >= 1400 else 46))
+        dock_h = 46 if mon_h <= 640 else (72 if mon_h >= 2000 else (60 if mon_h >= 1400 else 54))
     else:
-        mon_x, mon_y, mon_w, mon_h, top_h, dock_h = 0, 0, 1280, 768, 28, 46
+        mon_x, mon_y, mon_w, mon_h, top_h, dock_h = 0, 0, 1280, 768, 28, 54
     return py - mon_y, mon_x, mon_y, mon_w, mon_h, top_h, dock_h
 
 
@@ -1369,14 +1382,58 @@ def set_window_layer(wid, layer):
         run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,above,below"])
 
 
+def sync_dock_appearance():
+    for w in Gtk.Window.list_toplevels():
+        title = w.get_title() or ""
+        if "xfce4-panel" in title:
+            alloc = w.get_allocation()
+            if alloc.y > 80:
+                ctx = w.get_style_context()
+                if not ctx.has_class("dock-panel"):
+                    ctx.add_class("dock-panel")
+                for btn in find_tasklist_buttons(w):
+                    wm_class = (btn.get_tooltip_text() or "").lower()
+                    is_pinned = any(p in wm_class for p in PINNED_CLASSES)
+                    if is_pinned:
+                        btn.hide()
+                    else:
+                        btn.show()
+
+
+def find_tasklist_buttons(container):
+    found = []
+    if not hasattr(container, "get_children"):
+        return found
+    for child in container.get_children():
+        if "Tasklist" in type(child).__name__ or "tasklist" in type(child).__name__.lower():
+            found.extend(collect_buttons(child))
+        else:
+            found.extend(find_tasklist_buttons(child))
+    return found
+
+
+def collect_buttons(widget):
+    btns = []
+    if isinstance(widget, Gtk.Button):
+        btns.append(widget)
+    if hasattr(widget, "get_children"):
+        for child in widget.get_children():
+            btns.extend(collect_buttons(child))
+    return btns
+
+
 def main():
-    Gdk.init([])
+    Gtk.init([])
     top_dropped = False
     dropped_wid = None
     dock_shown = False
     last_has_max = None
 
     while True:
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+
+        sync_dock_appearance()
         top_ids, dock_id = get_panel_windows()
         all_panel_ids = {wid.lower() for wid in (list(top_ids) + ([dock_id] if dock_id else [])) if wid}
         rel_y, mon_x, mon_y, mon_w, mon_h, top_h, dock_h = get_pointer_and_monitor()
@@ -1434,7 +1491,7 @@ def main():
                 if not dock_shown and rel_y >= (mon_h - 4):
                     set_window_layer(dock_id, "above")
                     dock_shown = True
-                elif dock_shown and rel_y < (mon_h - dock_h - 12):
+                elif dock_shown and rel_y < (mon_h - dock_h - 22):
                     set_window_layer(dock_id, "below")
                     dock_shown = False
 
