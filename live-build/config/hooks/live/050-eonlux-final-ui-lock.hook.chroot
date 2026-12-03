@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Aplicando configuracao consolidada da UI (barra superior transparente, menus, dock capsula e camadas)..."
+echo "[EonLux Legacy] Aplicando configuracao consolidada da UI (barra superior transparente, menus, menu iniciar, dock capsula e camadas)..."
 
 mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/xdg/gtk-3.0 \
@@ -9,7 +9,6 @@ mkdir -p /etc/skel/.config/gtk-3.0 \
          /usr/local/bin \
          /etc/xdg/autostart
 
-# Garante xfce4-panel.xml base em /etc/skel se ainda nao existir
 PANEL_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 if [ ! -f "$PANEL_SKEL" ]; then
     cat <<'EOF' > "$PANEL_SKEL"
