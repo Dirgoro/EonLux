@@ -1,3 +1,2 @@
 #!/bin/bash
-# Atalho provisório da Launchpad para a v0.2-alpha
-exec xfce4-popup-applicationsmenu
+exec /usr/local/bin/eonlux-start-menu
