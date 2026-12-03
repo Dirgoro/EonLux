@@ -1,0 +1,127 @@
+#!/bin/bash
+set -euo pipefail
+
+if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    echo "[EonLux Legacy] plymouth nao instalado; pulando configuracao do tema de boot."
+    exit 0
+fi
+
+THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
+mkdir -p "$THEME_DIR" /etc/plymouth
+
+cat <<'EOF' > "$THEME_DIR/eonlux-legacy.plymouth"
+[Plymouth Theme]
+Name=EonLux Legacy
+Description=Tela de carregamento do EonLux Legacy com bolinhas de progresso
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/eonlux-legacy
+ScriptFile=/usr/share/plymouth/themes/eonlux-legacy/eonlux-legacy.script
+EOF
+
+cat <<'EOF' > "$THEME_DIR/eonlux-legacy.script"
+Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
+Window.SetBackgroundBottomColor(0.024, 0.094, 0.188);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+logo_img = Image("logo.png");
+if (logo_img) {
+    logo_w = logo_img.GetWidth();
+    logo_h = logo_img.GetHeight();
+    if (logo_w > 192 || logo_h > 192) {
+        scale = Math.Min(192 / logo_w, 192 / logo_h);
+        logo_img = logo_img.Scale(logo_w * scale, logo_h * scale);
+        logo_w = logo_img.GetWidth();
+        logo_h = logo_img.GetHeight();
+    }
+    logo_sprite = Sprite(logo_img);
+    logo_sprite.SetX(screen_w / 2 - logo_w / 2);
+    logo_sprite.SetY(screen_h * 0.36 - logo_h / 2);
+    logo_sprite.SetZ(10);
+}
+
+dot_count = 9;
+dot_radius = 6;
+dot_spacing = 24;
+total_w = (dot_count - 1) * dot_spacing;
+start_x = screen_w / 2 - total_w / 2;
+dots_y = screen_h * 0.62;
+
+fun make_dot_image(r, g, b, a) {
+    size = (dot_radius + 2) * 2;
+    img = Image.New(size, size);
+    cx = size / 2;
+    cy = size / 2;
+    for (x = 0; x < size; x++) {
+        for (y = 0; y < size; y++) {
+            dx = x - cx;
+            dy = y - cy;
+            dist = Math.Sqrt(dx * dx + dy * dy);
+            if (dist <= dot_radius) {
+                img.SetPixel(x, y, r, g, b, a);
+            } else {
+                img.SetPixel(x, y, 0, 0, 0, 0);
+            }
+        }
+    }
+    return img;
+}
+
+img_inactive = make_dot_image(0.161, 0.773, 1.000, 0.24);
+img_active   = make_dot_image(0.161, 0.773, 1.000, 1.000);
+
+dot_sprites = [];
+for (i = 0; i < dot_count; i++) {
+    sp = Sprite(img_inactive);
+    sp.SetX(start_x + i * dot_spacing - (dot_radius + 2));
+    sp.SetY(dots_y - (dot_radius + 2));
+    sp.SetZ(20);
+    dot_sprites[i] = sp;
+}
+
+current_progress = 0.0;
+tick = 0.0;
+
+fun refresh_callback() {
+    tick += 0.12;
+    active_limit = Math.Int(current_progress * dot_count);
+    if (active_limit < 1) active_limit = 1;
+    if (active_limit > dot_count) active_limit = dot_count;
+
+    pulse_idx = Math.Int(tick) % active_limit;
+
+    for (i = 0; i < dot_count; i++) {
+        if (i == pulse_idx || i < active_limit) {
+            dot_sprites[i].SetImage(img_active);
+        } else {
+            dot_sprites[i].SetImage(img_inactive);
+        }
+    }
+}
+
+fun boot_progress_callback(duration, progress) {
+    if (progress >= 0.0 && progress <= 1.0) {
+        current_progress = progress;
+    }
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+Plymouth.SetBootProgressFunction(boot_progress_callback);
+EOF
+
+if [ -f /usr/share/pixmaps/eonlux-logo.png ]; then
+    cp -f /usr/share/pixmaps/eonlux-logo.png "$THEME_DIR/logo.png"
+elif command -v rsvg-convert >/dev/null 2>&1 && [ -f /usr/share/pixmaps/eonlux-logo.svg ]; then
+    rsvg-convert -w 160 -h 160 /usr/share/pixmaps/eonlux-logo.svg -o "$THEME_DIR/logo.png"
+fi
+
+cat <<'EOF' > /etc/plymouth/plymouthd.conf
+[Daemon]
+Theme=eonlux-legacy
+ShowDelay=0
+EOF
+
+plymouth-set-default-theme -R eonlux-legacy || plymouth-set-default-theme eonlux-legacy || true
