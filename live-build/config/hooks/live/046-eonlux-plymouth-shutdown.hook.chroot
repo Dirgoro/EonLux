@@ -1,0 +1,239 @@
+#!/bin/bash
+set -euo pipefail
+
+if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    echo "[EonLux] plymouth nao instalado; pulando configuracao do tema de desligamento."
+    exit 0
+fi
+
+SHUTDOWN_THEME_NAME="eonlux-shutdown"
+THEME_DIR="/usr/share/plymouth/themes/$SHUTDOWN_THEME_NAME"
+PIXMAPS_DIR="/usr/share/pixmaps"
+SRC_SHUTDOWN_DIR="/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux-shutdown"
+SRC_LOADING_DIR="/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux-loading"
+mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
+
+BG_SOURCE=""
+for candidate in \
+    "$SRC_SHUTDOWN_DIR/Fundo Loading.png" \
+    "$SRC_SHUTDOWN_DIR/background.png" \
+    "$THEME_DIR/Fundo Loading.png" \
+    "$THEME_DIR/background.png" \
+    "$SRC_LOADING_DIR/Fundo Loading.png" \
+    "$SRC_LOADING_DIR/background.png" \
+    "/usr/share/plymouth/themes/eonlux-loading/background.png"
+do
+    if [ -f "$candidate" ]; then
+        BG_SOURCE="$candidate"
+        break
+    fi
+done
+
+if [ -n "$BG_SOURCE" ] && [ "$BG_SOURCE" != "$THEME_DIR/background.png" ]; then
+    cp -f "$BG_SOURCE" "$THEME_DIR/background.png"
+fi
+
+if [ -f "$PIXMAPS_DIR/eonlux-logo.svg" ]; then
+    if command -v rsvg-convert >/dev/null 2>&1; then
+        rsvg-convert -w 512 -h 512 "$PIXMAPS_DIR/eonlux-logo.svg" -o "$THEME_DIR/logo.png"
+    elif command -v inkscape >/dev/null 2>&1; then
+        inkscape "$PIXMAPS_DIR/eonlux-logo.svg" --export-type=png --export-filename="$THEME_DIR/logo.png" -w 512 -h 512 >/dev/null 2>&1 || true
+    elif command -v convert >/dev/null 2>&1; then
+        convert -background none -density 300 "$PIXMAPS_DIR/eonlux-logo.svg" -resize 512x512 "$THEME_DIR/logo.png" || true
+    fi
+fi
+
+if [ ! -f "$THEME_DIR/logo.png" ] && [ -f "$PIXMAPS_DIR/eonlux-logo.png" ]; then
+    cp -f "$PIXMAPS_DIR/eonlux-logo.png" "$THEME_DIR/logo.png"
+fi
+
+cat <<EOF > "$THEME_DIR/${SHUTDOWN_THEME_NAME}.plymouth"
+[Plymouth Theme]
+Name=EonLux Shutdown
+Description=Tela de encerramento do EonLux com identidade visual do sistema
+ModuleName=script
+
+[script]
+ImageDir=$THEME_DIR
+ScriptFile=$THEME_DIR/${SHUTDOWN_THEME_NAME}.script
+EOF
+
+cat <<'EOF' > "$THEME_DIR/eonlux-shutdown.script"
+# EonLux Shutdown Splash Script (eonlux-shutdown)
+
+Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
+Window.SetBackgroundBottomColor(0.024, 0.094, 0.188);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+raw_bg = Image("background.png");
+if (raw_bg) {
+    bg_w = raw_bg.GetWidth();
+    bg_h = raw_bg.GetHeight();
+    scale_x = screen_w / (bg_w * 1.0);
+    scale_y = screen_h / (bg_h * 1.0);
+    scale_cover = Math.Max(scale_x, scale_y);
+    scaled_w = Math.Int(bg_w * scale_cover);
+    scaled_h = Math.Int(bg_h * scale_cover);
+    bg_img = raw_bg.Scale(scaled_w, scaled_h);
+    bg_sprite = Sprite(bg_img);
+    bg_sprite.SetX(Math.Int(screen_w / 2 - scaled_w / 2));
+    bg_sprite.SetY(Math.Int(screen_h / 2 - scaled_h / 2));
+    bg_sprite.SetZ(-10);
+}
+
+logo_size = Math.Int(Math.Min(screen_w * 0.20, screen_h * 0.24));
+if (logo_size < 130) logo_size = 130;
+if (logo_size > 220) logo_size = 220;
+
+raw_logo = Image("logo.png");
+if (raw_logo) {
+    logo_img = raw_logo.Scale(logo_size, logo_size);
+    logo_sprite = Sprite(logo_img);
+    logo_sprite.SetX(Math.Int(screen_w / 2 - logo_size / 2));
+    logo_sprite.SetY(Math.Int(screen_h * 0.30 - logo_size / 2));
+    logo_sprite.SetZ(10);
+    logo_bottom_y = Math.Int(screen_h * 0.30 + logo_size / 2);
+} else {
+    logo_bottom_y = Math.Int(screen_h * 0.36);
+}
+
+bar_w = Math.Int(screen_w * 0.44);
+if (bar_w < 320) bar_w = 320;
+if (bar_w > 680) bar_w = 680;
+bar_h = 14;
+bar_x = Math.Int(screen_w / 2 - bar_w / 2);
+bar_y = Math.Int(Math.Max(logo_bottom_y + 44, screen_h * 0.56));
+radius = bar_h / 2;
+
+rail_img = Image.New(bar_w, bar_h);
+for (x = 0; x < bar_w; x++) {
+    for (y = 0; y < bar_h; y++) {
+        dx = 0;
+        if (x < radius) dx = radius - x;
+        else if (x > bar_w - 1 - radius) dx = x - (bar_w - 1 - radius);
+        dy = y - (bar_h - 1) / 2.0;
+        dist = Math.Sqrt(dx * dx + dy * dy);
+        if (dist <= radius) {
+            if (dist >= radius - 1.3) {
+                rail_img.SetPixel(x, y, 0.161, 0.773, 1.000, 0.85);
+            } else {
+                rail_img.SetPixel(x, y, 0.024, 0.094, 0.188, 0.80);
+            }
+        } else {
+            rail_img.SetPixel(x, y, 0, 0, 0, 0);
+        }
+    }
+}
+rail_sprite = Sprite(rail_img);
+rail_sprite.SetX(bar_x);
+rail_sprite.SetY(bar_y);
+rail_sprite.SetZ(15);
+
+fill_sprite = Sprite();
+fill_sprite.SetX(bar_x + 2);
+fill_sprite.SetY(bar_y + 2);
+fill_sprite.SetZ(20);
+
+status_sprite = Sprite();
+status_sprite.SetZ(25);
+
+target_p = 0.25;
+shown_p = 0.15;
+last_fill_w = -1;
+last_msg = "";
+custom_msg = "";
+
+fun stage_text_for(p) {
+    if (custom_msg != "") return custom_msg;
+    if (p < 0.45) return "Salvando sessao e configuracoes...";
+    if (p < 0.78) return "Encerrando servicos do sistema...";
+    return "Desmontando unidades e finalizando...";
+}
+
+fun build_fill_image(w, h) {
+    img = Image.New(w, h);
+    r_in = h / 2.0;
+    for (x = 0; x < w; x++) {
+        for (y = 0; y < h; y++) {
+            dx = 0;
+            if (x < r_in) dx = r_in - x;
+            else if (x > w - 1 - r_in) dx = x - (w - 1 - r_in);
+            dy = y - (h - 1) / 2.0;
+            if (Math.Sqrt(dx * dx + dy * dy) <= r_in) {
+                t = x / (bar_w * 1.0);
+                red = 0.000 + t * 0.161;
+                green = 0.400 + t * 0.373;
+                blue = 0.800 + t * 0.200;
+                img.SetPixel(x, y, red, green, blue, 1.0);
+            } else {
+                img.SetPixel(x, y, 0, 0, 0, 0);
+            }
+        }
+    }
+    return img;
+}
+
+fun update_ui() {
+    if (shown_p < target_p) {
+        shown_p += 0.02;
+        if (shown_p > target_p) shown_p = target_p;
+    }
+
+    inner_max = bar_w - 4;
+    inner_h = bar_h - 4;
+    fw = Math.Int(inner_max * shown_p);
+    if (fw < inner_h) fw = inner_h;
+    if (fw > inner_max) fw = inner_max;
+
+    if (fw != last_fill_w) {
+        last_fill_w = fw;
+        fill_sprite.SetImage(build_fill_image(fw, inner_h));
+    }
+
+    msg = stage_text_for(shown_p);
+    if (msg != last_msg) {
+        last_msg = msg;
+        m_img = Image.Text(msg, 0.902, 0.957, 1.000, 1.0, "Sans 13");
+        if (m_img) {
+            status_sprite.SetImage(m_img);
+            status_sprite.SetX(Math.Int(screen_w / 2 - m_img.GetWidth() / 2));
+            status_sprite.SetY(bar_y + bar_h + 18);
+        }
+    }
+}
+
+fun refresh_callback() {
+    if (target_p < 0.98) {
+        target_p += 0.005;
+    }
+    update_ui();
+}
+
+fun boot_progress_callback(duration, progress) {
+    if (progress >= 0.0 && progress <= 1.0) {
+        if (progress > target_p) target_p = progress;
+        update_ui();
+    }
+}
+
+fun message_callback(text) {
+    if (text != "") {
+        custom_msg = text;
+        if (target_p < 0.98) target_p += 0.08;
+        update_ui();
+    }
+}
+
+update_ui();
+
+Plymouth.SetRefreshFunction(refresh_callback);
+Plymouth.SetBootProgressFunction(boot_progress_callback);
+Plymouth.SetMessageFunction(message_callback);
+EOF
+
+if [ -f /usr/share/plymouth/themes/eonlux-loading/eonlux-loading.plymouth ]; then
+    plymouth-set-default-theme eonlux-loading || true
+fi
+update-initramfs -u || true
