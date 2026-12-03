@@ -1,202 +1,139 @@
 /* ==========================================================================
-   EonLux Legacy - Barra Superior Sem Fundo e Sem Linha Divisória, 3 Ilhas
+   EonLux Legacy — GTK3 Stylesheet (/etc/skel/.config/gtk-3.0/gtk.css e /etc/xdg/gtk-3.0/gtk.css)
    ========================================================================== */
 
-@define-color eonlux_bg rgba(2, 11, 24, 0.90);
-@define-color eonlux_header rgba(6, 24, 48, 0.94);
-@define-color eonlux_cyan #29C5FF;
-@define-color eonlux_blue #0066CC;
-@define-color eonlux_deep #084C7F;
-@define-color eonlux_text #E6F4FF;
-@define-color eonlux_subtext #8AB4D8;
-@define-color eonlux_border rgba(41, 197, 255, 0.28);
-
-/* --- Janelas e Cabeçalhos Gerais --- */
-window, dialog, messagedialog {
-    background-color: @eonlux_bg;
-    color: @eonlux_text;
-    font-family: "Inter", "Noto Sans", sans-serif;
+/* 1. Barra superior totalmente transparente e sem linhas/demarcacoes */
+window.xfce4-panel:not(.dock-panel),
+window.xfce4-panel:not(.dock-panel):backdrop,
+.xfce4-panel:not(.dock-panel),
+.xfce4-panel:not(.dock-panel):backdrop,
+.xfce4-panel:not(.dock-panel) *,
+.xfce4-panel:not(.dock-panel) *:backdrop,
+.xfce4-panel:not(.dock-panel) > box,
+.xfce4-panel:not(.dock-panel) > box > widget,
+.xfce4-panel:not(.dock-panel) separator,
+.xfce4-panel:not(.dock-panel) .separator,
+.xfce4-panel:not(.dock-panel) frame,
+.xfce4-panel:not(.dock-panel) border,
+.xfce4-panel:not(.dock-panel) button,
+.xfce4-panel:not(.dock-panel) button:hover,
+.xfce4-panel:not(.dock-panel) button:active,
+.xfce4-panel:not(.dock-panel) button:checked,
+.xfce4-panel:not(.dock-panel) button:focus,
+.xfce4-panel:not(.dock-panel) menubar,
+.xfce4-panel:not(.dock-panel) menuitem,
+#XfcePanelWindow:not(.dock-panel),
+#XfcePanelWindow:not(.dock-panel) *,
+window.eonlux-topbar-menus,
+window.eonlux-topbar-menus:backdrop,
+window.eonlux-topbar-menus *,
+window.eonlux-topbar-menus *:backdrop {
+    background: none !important;
+    background-color: rgba(0, 0, 0, 0) !important;
+    background-image: none !important;
+    border: 0px none transparent !important;
+    border-top: 0px none transparent !important;
+    border-bottom: 0px none transparent !important;
+    border-left: 0px none transparent !important;
+    border-right: 0px none transparent !important;
+    border-width: 0px !important;
+    border-style: none !important;
+    border-color: transparent !important;
+    border-image: none !important;
+    border-radius: 0px !important;
+    box-shadow: none !important;
+    outline: 0px none transparent !important;
+    outline-width: 0px !important;
+    outline-style: none !important;
+    -gtk-outline-radius: 0px !important;
 }
 
-headerbar {
-    background-color: @eonlux_header;
-    color: @eonlux_text;
-    border-bottom: 1px solid @eonlux_border;
-    box-shadow: none;
+.xfce4-panel:not(.dock-panel) separator,
+.xfce4-panel:not(.dock-panel) .separator {
+    min-width: 0px !important;
+    min-height: 0px !important;
+    margin: 0px !important;
+    padding: 0px !important;
+    opacity: 0 !important;
 }
 
-/* --- Barra Superior Sem Cor e Sem Linha Inferior --- */
-window.xfce4-panel,
-#XfcePanelWindow,
-.xfce4-panel,
-.xfce4-panel#panel-1,
-.xfce4-panel#panel-1 *,
-.xfce4-panel#panel-1 widget,
-.xfce4-panel#panel-1 box,
-.xfce4-panel#panel-1 button,
-.xfce4-panel#panel-1 togglebutton,
-.xfce4-panel#panel-1 image {
-    all: unset;
-    background: none;
-    background-color: transparent;
-    background-image: none;
-    border: 0px none transparent;
-    border-top: 0px none transparent;
-    border-bottom: 0px none transparent;
-    border-left: 0px none transparent;
-    border-right: 0px none transparent;
-    border-radius: 0;
-    box-shadow: none;
-    outline: none;
-    -gtk-icon-shadow: none;
+.xfce4-panel:not(.dock-panel) label,
+window.eonlux-topbar-menus menubar > menuitem > label {
+    color: #FFFFFF !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
 }
 
-.xfce4-panel#panel-1 label {
-    color: #FFFFFF;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
-    font-family: "Inter", "Noto Sans", sans-serif;
-    font-weight: 600;
-    font-size: 13px;
+window.eonlux-topbar-menus menubar > menuitem:hover > label {
+    color: #29C5FF !important;
 }
 
-.xfce4-panel#panel-1 #clock-4 {
-    padding-right: 12px;
-    padding-left: 6px;
+/* Submenus suspensos da barra superior nas cores do sistema */
+window.eonlux-topbar-menus menu {
+    background-color: rgba(6, 24, 48, 0.96) !important;
+    background-image: none !important;
+    border: 1px solid rgba(41, 197, 255, 0.34) !important;
+    border-radius: 10px !important;
+    padding: 5px !important;
 }
 
-.xfce4-panel#panel-1 button:hover,
-.xfce4-panel#panel-1 togglebutton:hover {
-    background-color: rgba(255, 255, 255, 0.12);
-    border-radius: 6px;
-    padding: 2px 6px;
+window.eonlux-topbar-menus menu menuitem {
+    padding: 6px 14px !important;
+    border-radius: 6px !important;
+    color: #E6F4FF !important;
 }
 
-/* --- Área Inferior Dividida em 3 Ilhas (Painel 2) --- */
-.xfce4-panel#panel-2 {
-    background: none;
-    background-color: transparent;
-    background-image: none;
-    border: none;
-    box-shadow: none;
+window.eonlux-topbar-menus menu menuitem:hover {
+    background-color: #0066CC !important;
+    color: #FFFFFF !important;
 }
 
-/* Ilha Esquerda (Menu EonLux Legacy) */
-.xfce4-panel#panel-2 #applicationsmenu-10 {
-    background-color: rgba(2, 11, 24, 0.92);
-    color: @eonlux_text;
-    border-top: 1px solid @eonlux_border;
-    border-right: 1px solid @eonlux_border;
-    border-radius: 0 12px 0 0;
-    padding: 4px 12px;
+/* 2. Dockbar em formato de capsula arredondada nas cores do EonLux Legacy */
+window.xfce4-panel.dock-panel,
+window.xfce4-panel.dock-panel:backdrop,
+.xfce4-panel.dock-panel,
+.xfce4-panel.dock-panel > box {
+    background-color: rgba(2, 11, 24, 0.66) !important;
+    background-image: linear-gradient(180deg, rgba(6, 24, 48, 0.74) 0%, rgba(2, 11, 24, 0.66) 100%) !important;
+    border: 1px solid rgba(41, 197, 255, 0.40) !important;
+    border-radius: 999px !important;
+    padding: 4px 14px !important;
+    margin: 0 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), 0 0 14px rgba(0, 102, 204, 0.22) !important;
 }
 
-/* Dock Central (5 Aplicativos Básicos) */
-.xfce4-panel#panel-2 #launcher-12,
-.xfce4-panel#panel-2 #launcher-13,
-.xfce4-panel#panel-2 #launcher-14,
-.xfce4-panel#panel-2 #launcher-15,
-.xfce4-panel#panel-2 #launcher-16 {
-    background-color: rgba(2, 11, 24, 0.92);
-    border-top: 1px solid @eonlux_border;
-    padding: 4px 6px;
+.xfce4-panel.dock-panel > box > widget,
+.xfce4-panel.dock-panel > box > box {
+    background: none !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 2px !important;
+    box-shadow: none !important;
 }
 
-.xfce4-panel#panel-2 #launcher-12 {
-    border-left: 1px solid @eonlux_border;
-    border-radius: 12px 0 0 0;
-    padding-left: 10px;
+.xfce4-panel.dock-panel button,
+.xfce4-panel.dock-panel .button,
+.xfce4-panel.dock-panel tasklist button,
+.xfce4-panel.dock-panel tasklist button:checked,
+.xfce4-panel.dock-panel tasklist button:active,
+.xfce4-panel.dock-panel tasklist button:focus,
+.xfce4-panel.dock-panel tasklist button:selected {
+    background-color: rgba(6, 24, 48, 0.52) !important;
+    background-image: none !important;
+    border: 1px solid rgba(41, 197, 255, 0.16) !important;
+    border-radius: 999px !important;
+    padding: 3px 6px !important;
+    margin: 0 3px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
-.xfce4-panel#panel-2 #launcher-16 {
-    border-right: 1px solid @eonlux_border;
-    border-radius: 0 12px 0 0;
-    padding-right: 10px;
-}
-
-/* Ilha Direita (Apenas Launchpad) */
-.xfce4-panel#panel-2 #launcher-19 {
-    background-color: rgba(2, 11, 24, 0.92);
-    color: @eonlux_text;
-    border-top: 1px solid @eonlux_border;
-    border-left: 1px solid @eonlux_border;
-    border-radius: 12px 0 0 0;
-    padding: 4px 10px;
-}
-
-.xfce4-panel#panel-2 button {
-    border-radius: 10px;
-    padding: 3px;
-    color: @eonlux_text;
-    transition: all 150ms ease;
-}
-
-.xfce4-panel#panel-2 button:hover {
-    background-color: rgba(41, 197, 255, 0.24);
-}
-
-/* --- Thunar Estilo Windows 11 --- */
-.thunar toolbar {
-    background-color: @eonlux_header;
-    border-bottom: 1px solid @eonlux_border;
-    padding: 6px 8px;
-}
-
-.thunar toolbar button {
-    border-radius: 8px;
-    padding: 5px 10px;
-    color: @eonlux_text;
-}
-
-.thunar toolbar button:hover {
-    background-color: rgba(0, 102, 204, 0.35);
-}
-
-.thunar .sidebar {
-    background-color: rgba(6, 24, 48, 0.82);
-    border-right: 1px solid @eonlux_border;
-    padding: 6px;
-}
-
-.thunar .sidebar row {
-    border-radius: 8px;
-    padding: 6px 10px;
-    margin: 2px 4px;
-}
-
-.thunar .sidebar row:selected {
-    background-color: @eonlux_blue;
-    color: #FFFFFF;
-}
-
-.thunar notebook tab {
-    background-color: rgba(2, 11, 24, 0.70);
-    border-radius: 8px 8px 0 0;
-    padding: 6px 14px;
-    margin-right: 4px;
-    border: 1px solid transparent;
-}
-
-.thunar notebook tab:checked {
-    background-color: @eonlux_header;
-    border-color: @eonlux_border;
-    border-bottom-color: transparent;
-}
-
-/* --- Menus Pop-up e Contexto --- */
-menu, .menu, .context-menu {
-    background-color: rgba(6, 24, 48, 0.96);
-    color: @eonlux_text;
-    border: 1px solid @eonlux_border;
-    border-radius: 10px;
-    padding: 6px;
-}
-
-menuitem {
-    border-radius: 6px;
-    padding: 6px 12px;
-}
-
-menuitem:hover {
-    background-color: @eonlux_blue;
-    color: #FFFFFF;
+.xfce4-panel.dock-panel button:hover,
+.xfce4-panel.dock-panel .button:hover,
+.xfce4-panel.dock-panel tasklist button:hover {
+    background-color: rgba(0, 102, 204, 0.58) !important;
+    border-color: rgba(41, 197, 255, 0.65) !important;
 }
