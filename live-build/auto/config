@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Configuração oficial do live-build para o EonLux Legacy
-# Base: Debian 13 (Trixie) | Arquitetura: amd64 | Boot: Híbrido (BIOS Legacy + UEFI)
+# Base: Debian 13 (Trixie) | Arquitetura: amd64 | Boot: Híbrido
 
 lb config noauto \
   --mode debian \
