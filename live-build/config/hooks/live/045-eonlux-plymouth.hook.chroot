@@ -12,7 +12,7 @@ mkdir -p "$THEME_DIR" /etc/plymouth
 cat <<'EOF' > "$THEME_DIR/eonlux-legacy.plymouth"
 [Plymouth Theme]
 Name=EonLux Legacy
-Description=Tela de carregamento do EonLux Legacy com bolinhas de progresso
+Description=Tela de carregamento do EonLux Legacy com logo grande, barra de progresso e etapas
 ModuleName=script
 
 [script]
@@ -21,101 +21,167 @@ ScriptFile=/usr/share/plymouth/themes/eonlux-legacy/eonlux-legacy.script
 EOF
 
 cat <<'EOF' > "$THEME_DIR/eonlux-legacy.script"
+# Paleta EonLux Legacy:
+# Fundo: #020B18 -> #061830 | Destaque ciano: #29C5FF | Azul principal: #0066CC
+
 Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
 Window.SetBackgroundBottomColor(0.024, 0.094, 0.188);
 
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
 
+# 1. Logo maior centralizada na parte superior/centro
+max_logo = Math.Min(screen_w * 0.28, screen_h * 0.28);
+if (max_logo < 160) max_logo = 160;
+if (max_logo > 300) max_logo = 300;
+
 logo_img = Image("logo.png");
 if (logo_img) {
-    logo_w = logo_img.GetWidth();
-    logo_h = logo_img.GetHeight();
-    if (logo_w > 192 || logo_h > 192) {
-        scale = Math.Min(192 / logo_w, 192 / logo_h);
-        logo_img = logo_img.Scale(logo_w * scale, logo_h * scale);
-        logo_w = logo_img.GetWidth();
-        logo_h = logo_img.GetHeight();
+    lw = logo_img.GetWidth();
+    lh = logo_img.GetHeight();
+    if (lw > 0 && lh > 0) {
+        scale = Math.Min(max_logo / lw, max_logo / lh);
+        logo_img = logo_img.Scale(lw * scale, lh * scale);
+        lw = logo_img.GetWidth();
+        lh = logo_img.GetHeight();
     }
     logo_sprite = Sprite(logo_img);
-    logo_sprite.SetX(screen_w / 2 - logo_w / 2);
-    logo_sprite.SetY(screen_h * 0.36 - logo_h / 2);
+    logo_sprite.SetX(screen_w / 2 - lw / 2);
+    logo_sprite.SetY(screen_h * 0.34 - lh / 2);
     logo_sprite.SetZ(10);
 }
 
-dot_count = 9;
-dot_radius = 6;
-dot_spacing = 24;
-total_w = (dot_count - 1) * dot_spacing;
-start_x = screen_w / 2 - total_w / 2;
-dots_y = screen_h * 0.62;
+# 2. Barra de carregamento (fundo #061830, borda/brilho #29C5FF, preenchimento #0066CC -> #29C5FF)
+bar_w = Math.Int(screen_w * 0.42);
+if (bar_w < 280) bar_w = 280;
+if (bar_w > 640) bar_w = 640;
+bar_h = 10;
+bar_x = Math.Int(screen_w / 2 - bar_w / 2);
+bar_y = Math.Int(screen_h * 0.64);
 
-fun make_dot_image(r, g, b, a) {
-    size = (dot_radius + 2) * 2;
-    img = Image.New(size, size);
-    cx = size / 2;
-    cy = size / 2;
-    for (x = 0; x < size; x++) {
-        for (y = 0; y < size; y++) {
-            dx = x - cx;
-            dy = y - cy;
-            dist = Math.Sqrt(dx * dx + dy * dy);
-            if (dist <= dot_radius) {
-                img.SetPixel(x, y, r, g, b, a);
-            } else {
-                img.SetPixel(x, y, 0, 0, 0, 0);
-            }
+# Moldura / trilha escura
+track_img = Image.New(bar_w + 4, bar_h + 4);
+for (x = 0; x < bar_w + 4; x++) {
+    for (y = 0; y < bar_h + 4; y++) {
+        is_border = (x == 0 || x == bar_w + 3 || y == 0 || y == bar_h + 3);
+        if (is_border) {
+            track_img.SetPixel(x, y, 0.161, 0.773, 1.000, 0.55);
+        } else {
+            track_img.SetPixel(x, y, 0.024, 0.094, 0.188, 0.95);
         }
     }
-    return img;
+}
+track_sprite = Sprite(track_img);
+track_sprite.SetX(bar_x - 2);
+track_sprite.SetY(bar_y - 2);
+track_sprite.SetZ(15);
+
+# Barra preenchida inicial (largura mínima de 1px para escalar com suavidade)
+fill_base = Image.New(1, bar_h);
+for (y = 0; y < bar_h; y++) {
+    t = y / bar_h;
+    r = 0.000 + t * 0.161;
+    g = 0.400 + t * 0.373;
+    b = 0.800 + t * 0.200;
+    fill_base.SetPixel(0, y, r, g, b, 1.0);
+}
+fill_sprite = Sprite(fill_base);
+fill_sprite.SetX(bar_x);
+fill_sprite.SetY(bar_y);
+fill_sprite.SetZ(20);
+fill_sprite.SetOpacity(0.0);
+
+# 3. Frase das etapas de carregamento abaixo da barra
+status_y = bar_y + bar_h + 22;
+status_sprite = Sprite();
+status_sprite.SetZ(25);
+
+sub_sprite = Sprite();
+sub_sprite.SetZ(25);
+
+last_text = "";
+current_progress = 0.05;
+display_progress = 0.05;
+
+fun stage_message_for_progress(p) {
+    if (p < 0.18) return "Inicializando o nucleo e modulos do sistema...";
+    if (p < 0.38) return "Preparando dispositivos e sistemas de arquivos...";
+    if (p < 0.62) return "Carregando servicos essenciais do EonLux Legacy...";
+    if (p < 0.85) return "Iniciando ambiente grafico e composicao visual...";
+    return "Finalizando carregamento da area de trabalho...";
 }
 
-img_inactive = make_dot_image(0.161, 0.773, 1.000, 0.24);
-img_active   = make_dot_image(0.161, 0.773, 1.000, 1.000);
-
-dot_sprites = [];
-for (i = 0; i < dot_count; i++) {
-    sp = Sprite(img_inactive);
-    sp.SetX(start_x + i * dot_spacing - (dot_radius + 2));
-    sp.SetY(dots_y - (dot_radius + 2));
-    sp.SetZ(20);
-    dot_sprites[i] = sp;
+fun set_status_text(msg) {
+    if (msg == last_text) return;
+    last_text = msg;
+    img = Image.Text(msg, 0.902, 0.957, 1.000, 1.0, "Sans 12");
+    if (img) {
+        status_sprite.SetImage(img);
+        status_sprite.SetX(Math.Int(screen_w / 2 - img.GetWidth() / 2));
+        status_sprite.SetY(status_y);
+    }
 }
 
-current_progress = 0.0;
-tick = 0.0;
+fun update_visuals() {
+    if (display_progress < current_progress) {
+        display_progress += 0.012;
+        if (display_progress > current_progress) {
+            display_progress = current_progress;
+        }
+    }
+
+    fill_w = Math.Int(bar_w * display_progress);
+    if (fill_w < 1) fill_w = 1;
+    if (fill_w > bar_w) fill_w = bar_w;
+
+    scaled_fill = fill_base.Scale(fill_w, bar_h);
+    fill_sprite.SetImage(scaled_fill);
+    fill_sprite.SetOpacity(1.0);
+
+    msg = stage_message_for_progress(display_progress);
+    set_status_text(msg);
+}
 
 fun refresh_callback() {
-    tick += 0.12;
-    active_limit = Math.Int(current_progress * dot_count);
-    if (active_limit < 1) active_limit = 1;
-    if (active_limit > dot_count) active_limit = dot_count;
-
-    pulse_idx = Math.Int(tick) % active_limit;
-
-    for (i = 0; i < dot_count; i++) {
-        if (i == pulse_idx || i < active_limit) {
-            dot_sprites[i].SetImage(img_active);
-        } else {
-            dot_sprites[i].SetImage(img_inactive);
-        }
+    # Avanco suave caso o progresso do systemd/initrd nao envie passos frequentes
+    if (current_progress < 0.92) {
+        current_progress += 0.0025;
     }
+    update_visuals();
 }
 
 fun boot_progress_callback(duration, progress) {
     if (progress >= 0.0 && progress <= 1.0) {
-        current_progress = progress;
+        if (progress > current_progress) {
+            current_progress = progress;
+        }
+        update_visuals();
     }
 }
 
+fun message_callback(text) {
+    if (text != "") {
+        msg_img = Image.Text(text, 0.161, 0.773, 1.000, 1.0, "Sans 10");
+        if (msg_img) {
+            sub_sprite.SetImage(msg_img);
+            sub_sprite.SetX(Math.Int(screen_w / 2 - msg_img.GetWidth() / 2));
+            sub_sprite.SetY(status_y + 26);
+        }
+    }
+}
+
+set_status_text("Iniciando o EonLux Legacy...");
+update_visuals();
+
 Plymouth.SetRefreshFunction(refresh_callback);
 Plymouth.SetBootProgressFunction(boot_progress_callback);
+Plymouth.SetMessageFunction(message_callback);
 EOF
 
 if [ -f /usr/share/pixmaps/eonlux-logo.png ]; then
     cp -f /usr/share/pixmaps/eonlux-logo.png "$THEME_DIR/logo.png"
 elif command -v rsvg-convert >/dev/null 2>&1 && [ -f /usr/share/pixmaps/eonlux-logo.svg ]; then
-    rsvg-convert -w 160 -h 160 /usr/share/pixmaps/eonlux-logo.svg -o "$THEME_DIR/logo.png"
+    rsvg-convert -w 300 -h 300 /usr/share/pixmaps/eonlux-logo.svg -o "$THEME_DIR/logo.png"
 fi
 
 cat <<'EOF' > /etc/plymouth/plymouthd.conf
