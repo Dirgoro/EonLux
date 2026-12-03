@@ -56,7 +56,84 @@ cat <<'EOF' > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
 </channel>
 EOF
 
-# 3. Launcher central do Eonlux Desktop (acesso rapido a apps e utilitarios exclusivos)
+# 3. Utilitario de controle de configuracoes da area de trabalho
+cat <<'EOF' > /usr/local/bin/eonlux-desktop-ctl
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'USAGE'
+Uso: eonlux-desktop-ctl <comando> [valor]
+
+Comandos:
+  dock-pos <bottom|left|right>   Move a dockbar para inferior, esquerda ou direita
+  scale <percentual>             Ajusta escala de DPI (ex.: 100, 125, 150)
+  brightness <percentual>        Ajusta brilho da tela (ex.: 30, 70, 100)
+  blue-light <kelvin|off>        Ajusta temperatura de cor (ex.: 4000) ou desliga (off)
+  wallpaper <caminho_imagem>     Define o papel de parede atual
+USAGE
+}
+
+case "${1:-}" in
+    dock-pos)
+        pos="${2:-bottom}"
+        case "$pos" in
+            bottom) val="p=10;x=0;y=10" ;;
+            left)   val="p=4;x=10;y=0" ;;
+            right)  val="p=8;x=10;y=0" ;;
+            *) usage; exit 1 ;;
+        esac
+        xfconf-query -c xfce4-panel -p /panels/panel-2/position -s "$val"
+        xfce4-panel -r
+        ;;
+    scale)
+        pct="${2:-100}"
+        dpi=$(( (96 * pct + 50) / 100 ))
+        xfconf-query -c xsettings -p /Xft/DPI -n -t int -s "$dpi"
+        ;;
+    brightness)
+        pct="${2:-80}"
+        if command -v brightnessctl >/dev/null 2>&1; then
+            brightnessctl set "${pct}%"
+        elif command -v xbacklight >/dev/null 2>&1; then
+            xbacklight -set "$pct"
+        else
+            echo "Instale brightnessctl para controle de brilho via CLI." >&2
+            exit 1
+        fi
+        ;;
+    blue-light)
+        mode="${2:-off}"
+        if [ "$mode" = "off" ]; then
+            command -v sct >/dev/null 2>&1 && sct 6500 || true
+            pkill -f "gammastep|redshift" 2>/dev/null || true
+        else
+            if command -v sct >/dev/null 2>&1; then
+                sct "$mode"
+            elif command -v gammastep >/dev/null 2>&1; then
+                pkill -f gammastep 2>/dev/null || true
+                gammastep -O "$mode" &
+            else
+                echo "Instale sct ou gammastep para filtro de luz azul." >&2
+                exit 1
+            fi
+        fi
+        ;;
+    wallpaper)
+        img="${2:-}"
+        [ -n "$img" ] && [ -f "$img" ] || { echo "Imagem invalida: $img" >&2; exit 1; }
+        xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -s "$img"
+        xfdesktop --reload 2>/dev/null || true
+        ;;
+    *)
+        usage
+        exit 1
+        ;;
+esac
+EOF
+chmod +x /usr/local/bin/eonlux-desktop-ctl
+
+# 4. Launcher central do Eonlux Desktop (acesso rapido a apps, ajustes e utilitarios exclusivos)
 cat <<'EOF' > /usr/local/bin/eonlux-desktop-hub
 #!/usr/bin/env python3
 import os
@@ -64,7 +141,7 @@ import subprocess
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk
+from gi.repository import Gtk
 
 HUB_CSS = """
 window.eonlux-hub-win {
@@ -123,7 +200,7 @@ def launch(cmd):
 class EonluxDesktopHub(Gtk.Window):
     def __init__(self):
         super().__init__(title="Eonlux Desktop")
-        self.set_default_size(520, 340)
+        self.set_default_size(540, 380)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.get_style_context().add_class("eonlux-hub-win")
 
@@ -161,9 +238,11 @@ class EonluxDesktopHub(Gtk.Window):
 
         items = [
             ("Arquivos (Thunar)", ["thunar"], 0, 0),
-            ("Eonlux Care Center", ["eonlux-care-center"], 1, 0),
-            ("Eorlux Safe Guard", ["eorlux-safe-guard"], 0, 1),
-            ("Eonlux Shell", ["eonlux-shell"], 1, 1),
+            ("Ajustes da Área de Trabalho", ["xfce4-display-settings"], 1, 0),
+            ("Eonlux Care Center", ["eonlux-care-center"], 0, 1),
+            ("Eorlux Safe Guard", ["eorlux-safe-guard"], 1, 1),
+            ("Eonlux Shell", ["eonlux-shell"], 0, 2),
+            ("Papel de Parede", ["xfdesktop-settings"], 1, 2),
         ]
 
         for label, cmd, col, row in items:
@@ -176,7 +255,7 @@ class EonluxDesktopHub(Gtk.Window):
         self.show_all()
 
     def on_key(self, _widget, event):
-        if event.keyval == Gdk.KEY_Escape:
+        if event.keyval == 65307:  # Escape
             Gtk.main_quit()
             return True
         return False
@@ -201,7 +280,7 @@ Categories=System;Utility;
 StartupNotify=false
 EOF
 
-# 4. Sincroniza configuracoes para /home
+# 5. Sincroniza configuracoes para /home
 for user_home in /home/*; do
     if [ -d "$user_home" ]; then
         uname=$(basename "$user_home")
