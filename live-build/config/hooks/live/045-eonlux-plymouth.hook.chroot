@@ -6,18 +6,37 @@ if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
     exit 0
 fi
 
-THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
+# Escolhe a pasta existente do tema de loading no repositorio
+TARGET_THEME_NAME="eonlux-loading"
+if [ ! -d "/usr/share/plymouth/themes/$TARGET_THEME_NAME" ] && [ -d "/usr/share/plymouth/themes/eonlux-boot" ]; then
+    TARGET_THEME_NAME="eonlux-boot"
+fi
+
+THEME_DIR="/usr/share/plymouth/themes/$TARGET_THEME_NAME"
 PIXMAPS_DIR="/usr/share/pixmaps"
-INCLUDES_THEME_DIR="/live-build/config/includes.chroot$THEME_DIR"
+INCLUDES_PLYMOUTH="/live-build/config/includes.chroot/usr/share/plymouth/themes"
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
-# 1. Instala a imagem de fundo fornecida ("Fundo Loading.png") no tema do Plymouth
-if [ -f "$INCLUDES_THEME_DIR/Fundo Loading.png" ]; then
-    cp -f "$INCLUDES_THEME_DIR/Fundo Loading.png" "$THEME_DIR/background.png"
-elif [ -f "$INCLUDES_THEME_DIR/background.png" ]; then
-    cp -f "$INCLUDES_THEME_DIR/background.png" "$THEME_DIR/background.png"
-elif [ -f "/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux/Fundo Loading.png" ]; then
-    cp -f "/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux/Fundo Loading.png" "$THEME_DIR/background.png"
+# 1. Busca a imagem de fundo ("Fundo Loading.png" ou "background.png") nas pastas existentes
+BG_SOURCE=""
+for candidate in \
+    "$THEME_DIR/Fundo Loading.png" \
+    "$THEME_DIR/background.png" \
+    "$INCLUDES_PLYMOUTH/eonlux-loading/Fundo Loading.png" \
+    "$INCLUDES_PLYMOUTH/eonlux-loading/background.png" \
+    "$INCLUDES_PLYMOUTH/eonlux-boot/Fundo Loading.png" \
+    "$INCLUDES_PLYMOUTH/eonlux-boot/background.png" \
+    "$INCLUDES_PLYMOUTH/eonlux-shutdown/Fundo Loading.png" \
+    "$INCLUDES_PLYMOUTH/eonlux-shutdown/background.png"
+do
+    if [ -f "$candidate" ]; then
+        BG_SOURCE="$candidate"
+        break
+    fi
+done
+
+if [ -n "$BG_SOURCE" ] && [ "$BG_SOURCE" != "$THEME_DIR/background.png" ]; then
+    cp -f "$BG_SOURCE" "$THEME_DIR/background.png"
 fi
 
 # 2. Puxa a logo oficial do sistema a partir do arquivo SVG em alta resolucao
@@ -35,18 +54,18 @@ if [ ! -f "$THEME_DIR/logo.png" ] && [ -f "$PIXMAPS_DIR/eonlux-logo.png" ]; then
     cp -f "$PIXMAPS_DIR/eonlux-logo.png" "$THEME_DIR/logo.png"
 fi
 
-cat <<'EOF' > "$THEME_DIR/eonlux-legacy.plymouth"
+cat <<EOF > "$THEME_DIR/${TARGET_THEME_NAME}.plymouth"
 [Plymouth Theme]
 Name=EonLux
 Description=Tela de carregamento do EonLux com fundo customizado, logo SVG e progresso sincronizado
 ModuleName=script
 
 [script]
-ImageDir=/usr/share/plymouth/themes/eonlux-legacy
-ScriptFile=/usr/share/plymouth/themes/eonlux-legacy/eonlux-legacy.script
+ImageDir=$THEME_DIR
+ScriptFile=$THEME_DIR/${TARGET_THEME_NAME}.script
 EOF
 
-cat <<'EOF' > "$THEME_DIR/eonlux-legacy.script"
+cat <<'EOF' > "$THEME_DIR/${TARGET_THEME_NAME}.script"
 # EonLux Boot Splash Script
 # Fundo base #020B18 / #061830 + imagem de fundo + logo SVG + barra + frases abaixo
 
@@ -132,7 +151,6 @@ fill_sprite.SetZ(20);
 status_sprite = Sprite();
 status_sprite.SetZ(25);
 
-# Progresso e frases do carregamento
 target_p = 0.05;
 shown_p = 0.05;
 last_fill_w = -1;
@@ -239,11 +257,11 @@ Plymouth.SetMessageFunction(message_callback);
 Plymouth.SetQuitFunction(quit_callback);
 EOF
 
-cat <<'EOF' > /etc/plymouth/plymouthd.conf
+cat <<EOF > /etc/plymouth/plymouthd.conf
 [Daemon]
-Theme=eonlux-legacy
+Theme=$TARGET_THEME_NAME
 ShowDelay=0
 EOF
 
-plymouth-set-default-theme -R eonlux-legacy || plymouth-set-default-theme eonlux-legacy || true
+plymouth-set-default-theme -R "$TARGET_THEME_NAME" || plymouth-set-default-theme "$TARGET_THEME_NAME" || true
 update-initramfs -u || true
