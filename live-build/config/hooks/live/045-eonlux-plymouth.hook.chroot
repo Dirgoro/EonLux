@@ -15,7 +15,6 @@ SRC_PIXMAPS_DIR="$SRC_USR_SHARE/pixmaps"
 
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
-# 1. Localiza background.png (com fallback para Fundo Loading.png se existir)
 BG_SOURCE=""
 for candidate in \
     "$THEME_DIR/background.png" \
@@ -33,7 +32,6 @@ if [ -n "$BG_SOURCE" ] && [ "$BG_SOURCE" != "$THEME_DIR/background.png" ]; then
     cp -f "$BG_SOURCE" "$THEME_DIR/background.png"
 fi
 
-# 2. Prioriza eonlux-logo.svg dentro da pasta do tema eonlux-loading
 LOGO_SVG_SRC=""
 for svg_cand in \
     "$THEME_DIR/eonlux-logo.svg" \
@@ -59,10 +57,6 @@ do
         break
     fi
 done
-
-echo "[EonLux Plymouth] SVG selecionado: ${LOGO_SVG_SRC:-nenhum}"
-echo "[EonLux Plymouth] PNG fallback: ${LOGO_PNG_SRC:-nenhum}"
-echo "[EonLux Plymouth] Fundo selecionado: ${BG_SOURCE:-nenhum}"
 
 TMP_LOGO="/tmp/eonlux-plymouth-logo.png"
 rm -f "$TMP_LOGO"
@@ -94,7 +88,7 @@ fi
 cat <<EOF > "$THEME_DIR/${TARGET_THEME_NAME}.plymouth"
 [Plymouth Theme]
 Name=EonLux
-Description=Tela de carregamento do EonLux com fundo background.png, logo oficial e barra sincronizada
+Description=Tela de carregamento do EonLux com barra de progresso sincronizada
 ModuleName=script
 
 [script]
@@ -103,8 +97,6 @@ ScriptFile=$THEME_DIR/${TARGET_THEME_NAME}.script
 EOF
 
 cat <<'EOF' > "$THEME_DIR/eonlux-loading.script"
-# EonLux Boot Splash Script (eonlux-loading)
-
 Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
 Window.SetBackgroundBottomColor(0.024, 0.094, 0.188);
 
@@ -115,67 +107,43 @@ raw_bg = Image("background.png");
 if (raw_bg) {
     bg_w = raw_bg.GetWidth();
     bg_h = raw_bg.GetHeight();
-    scale_x = screen_w / (bg_w * 1.0);
-    scale_y = screen_h / (bg_h * 1.0);
-    scale_cover = Math.Max(scale_x, scale_y);
-    scaled_w = Math.Int(bg_w * scale_cover);
-    scaled_h = Math.Int(bg_h * scale_cover);
-    bg_img = raw_bg.Scale(scaled_w, scaled_h);
+    scale_cover = Math.Max(screen_w / (bg_w * 1.0), screen_h / (bg_h * 1.0));
+    bg_img = raw_bg.Scale(Math.Int(bg_w * scale_cover), Math.Int(bg_h * scale_cover));
     bg_sprite = Sprite(bg_img);
-    bg_sprite.SetX(Math.Int(screen_w / 2 - scaled_w / 2));
-    bg_sprite.SetY(Math.Int(screen_h / 2 - scaled_h / 2));
+    bg_sprite.SetX(Math.Int(screen_w / 2 - bg_img.GetWidth() / 2));
+    bg_sprite.SetY(Math.Int(screen_h / 2 - bg_img.GetHeight() / 2));
     bg_sprite.SetZ(-10);
 }
 
-logo_size = Math.Int(Math.Min(screen_w * 0.18, screen_h * 0.22));
-if (logo_size < 128) logo_size = 128;
-if (logo_size > 210) logo_size = 210;
+logo_target = Math.Int(Math.Min(screen_w * 0.18, screen_h * 0.22));
+if (logo_target < 128) logo_target = 128;
+if (logo_target > 200) logo_target = 200;
 
 raw_logo = Image("logo.png");
 if (raw_logo) {
     lw = raw_logo.GetWidth();
     lh = raw_logo.GetHeight();
-    ratio = Math.Min(logo_size / (lw * 1.0), logo_size / (lh * 1.0));
-    sw = Math.Int(lw * ratio);
-    sh = Math.Int(lh * ratio);
-    logo_img = raw_logo.Scale(sw, sh);
+    ratio = Math.Min(logo_target / (lw * 1.0), logo_target / (lh * 1.0));
+    logo_img = raw_logo.Scale(Math.Int(lw * ratio), Math.Int(lh * ratio));
     logo_sprite = Sprite(logo_img);
-    logo_sprite.SetX(Math.Int(screen_w / 2 - sw / 2));
-    logo_sprite.SetY(Math.Int(screen_h * 0.30 - sh / 2));
+    logo_sprite.SetX(Math.Int(screen_w / 2 - logo_img.GetWidth() / 2));
+    logo_sprite.SetY(Math.Int(screen_h * 0.29 - logo_img.GetHeight() / 2));
     logo_sprite.SetZ(10);
-    logo_bottom_y = Math.Int(screen_h * 0.30 + sh / 2);
+    logo_bottom = Math.Int(screen_h * 0.29 + logo_img.GetHeight() / 2);
 } else {
-    logo_bottom_y = Math.Int(screen_h * 0.36);
+    logo_bottom = Math.Int(screen_h * 0.35);
 }
 
 bar_w = Math.Int(screen_w * 0.44);
 if (bar_w < 320) bar_w = 320;
-if (bar_w > 680) bar_w = 680;
-bar_h = 14;
+if (bar_w > 660) bar_w = 660;
+bar_h = 12;
 bar_x = Math.Int(screen_w / 2 - bar_w / 2);
-bar_y = Math.Int(Math.Max(logo_bottom_y + 44, screen_h * 0.56));
-radius = bar_h / 2;
+bar_y = Math.Int(Math.Max(logo_bottom + 42, screen_h * 0.56));
 
-rail_img = Image.New(bar_w, bar_h);
-for (x = 0; x < bar_w; x++) {
-    for (y = 0; y < bar_h; y++) {
-        dx = 0;
-        if (x < radius) dx = radius - x;
-        else if (x > bar_w - 1 - radius) dx = x - (bar_w - 1 - radius);
-        dy = y - (bar_h - 1) / 2.0;
-        dist = Math.Sqrt(dx * dx + dy * dy);
-        if (dist <= radius) {
-            if (dist >= radius - 1.3) {
-                rail_img.SetPixel(x, y, 0.161, 0.773, 1.000, 0.85);
-            } else {
-                rail_img.SetPixel(x, y, 0.024, 0.094, 0.188, 0.80);
-            }
-        } else {
-            rail_img.SetPixel(x, y, 0, 0, 0, 0);
-        }
-    }
-}
-rail_sprite = Sprite(rail_img);
+rail_box = Image.New(bar_w, bar_h);
+rail_box.Fill(0.03, 0.12, 0.24);
+rail_sprite = Sprite(rail_box);
 rail_sprite.SetX(bar_x);
 rail_sprite.SetY(bar_y);
 rail_sprite.SetZ(15);
@@ -188,110 +156,92 @@ fill_sprite.SetZ(20);
 status_sprite = Sprite();
 status_sprite.SetZ(25);
 
-target_p = 0.05;
-shown_p = 0.05;
-last_fill_w = -1;
-last_msg = "";
-custom_msg = "";
-quitting = 0;
+progress_val = 0.06;
+target_val = 0.06;
+last_w = -1;
+last_text = "";
+custom_text = "";
+finished = 0;
 
-fun stage_text_for(p) {
-    if (custom_msg != "") return custom_msg;
-    if (p < 0.20) return "Carregando kernel e modulos do sistema...";
-    if (p < 0.42) return "Analisando hardware e dispositivos...";
-    if (p < 0.65) return "Iniciando servicos essenciais...";
-    if (p < 0.88) return "Carregando papel de parede, barra superior e dockbar...";
+fun stage_label(p) {
+    if (custom_text != "") return custom_text;
+    if (p < 0.22) return "Carregando kernel e modulos do sistema...";
+    if (p < 0.45) return "Analisando hardware e dispositivos...";
+    if (p < 0.68) return "Iniciando servicos essenciais...";
+    if (p < 0.90) return "Carregando papel de parede, barra superior e dockbar...";
     return "Finalizando area de trabalho...";
 }
 
-fun build_fill_image(w, h) {
-    img = Image.New(w, h);
-    r_in = h / 2.0;
-    for (x = 0; x < w; x++) {
-        for (y = 0; y < h; y++) {
-            dx = 0;
-            if (x < r_in) dx = r_in - x;
-            else if (x > w - 1 - r_in) dx = x - (w - 1 - r_in);
-            dy = y - (h - 1) / 2.0;
-            if (Math.Sqrt(dx * dx + dy * dy) <= r_in) {
-                t = x / (bar_w * 1.0);
-                red = 0.000 + t * 0.161;
-                green = 0.400 + t * 0.373;
-                blue = 0.800 + t * 0.200;
-                img.SetPixel(x, y, red, green, blue, 1.0);
-            } else {
-                img.SetPixel(x, y, 0, 0, 0, 0);
-            }
-        }
-    }
-    return img;
-}
-
-fun update_ui() {
-    if (shown_p < target_p) {
-        shown_p += 0.015;
-        if (shown_p > target_p) shown_p = target_p;
+fun render_ui() {
+    if (progress_val < target_val) {
+        progress_val += 0.012;
+        if (progress_val > target_val) progress_val = target_val;
     }
 
-    inner_max = bar_w - 4;
+    max_w = bar_w - 4;
     inner_h = bar_h - 4;
-    fw = Math.Int(inner_max * shown_p);
-    if (fw < inner_h) fw = inner_h;
-    if (fw > inner_max) fw = inner_max;
+    cur_w = Math.Int(max_w * progress_val);
+    if (cur_w < 8) cur_w = 8;
+    if (cur_w > max_w) cur_w = max_w;
 
-    if (fw != last_fill_w) {
-        last_fill_w = fw;
-        fill_sprite.SetImage(build_fill_image(fw, inner_h));
+    if (cur_w != last_w) {
+        last_w = cur_w;
+        bar_fill = Image.New(cur_w, inner_h);
+        bar_fill.Fill(0.161, 0.773, 1.000);
+        fill_sprite.SetImage(bar_fill);
     }
 
-    msg = stage_text_for(shown_p);
-    if (msg != last_msg) {
-        last_msg = msg;
-        m_img = Image.Text(msg, 0.902, 0.957, 1.000, 1.0, "Sans 13");
-        if (m_img) {
-            status_sprite.SetImage(m_img);
-            status_sprite.SetX(Math.Int(screen_w / 2 - m_img.GetWidth() / 2));
+    txt = stage_label(progress_val);
+    if (txt != last_text) {
+        last_text = txt;
+        txt_img = Image.Text(txt, 0.902, 0.957, 1.000, 1.0, "Sans 13");
+        if (txt_img) {
+            status_sprite.SetImage(txt_img);
+            status_sprite.SetX(Math.Int(screen_w / 2 - txt_img.GetWidth() / 2));
             status_sprite.SetY(bar_y + bar_h + 18);
         }
     }
 }
 
-fun refresh_callback() {
-    if (quitting == 0 && target_p < 0.94) {
-        target_p += 0.0025;
+fun refresh_cb() {
+    if (finished == 0 && target_val < 0.95) {
+        target_val += 0.0022;
     }
-    update_ui();
+    render_ui();
 }
 
-fun boot_progress_callback(duration, progress) {
-    if (progress >= 0.0 && progress <= 1.0) {
-        if (progress > target_p) target_p = progress;
-        update_ui();
-    }
-}
-
-fun message_callback(text) {
-    if (text != "") {
-        custom_msg = text;
-        if (target_p < 0.96) target_p += 0.05;
-        update_ui();
+fun progress_cb(duration, prog) {
+    if (prog >= 0.0 && prog <= 1.0) {
+        if (prog > target_val) target_val = prog;
+        render_ui();
     }
 }
 
-fun quit_callback() {
-    quitting = 1;
-    custom_msg = "Area de trabalho pronta.";
-    target_p = 1.0;
-    shown_p = 1.0;
-    update_ui();
+fun message_cb(msg) {
+    if (msg != "") {
+        custom_text = msg;
+        if (msg == "Carregando kernel e modulos do sistema..." && target_val < 0.22) target_val = 0.22;
+        else if (msg == "Analisando hardware e dispositivos..." && target_val < 0.45) target_val = 0.45;
+        else if (msg == "Iniciando servicos essenciais..." && target_val < 0.68) target_val = 0.68;
+        else if (msg == "Carregando papel de parede, barra superior e dockbar..." && target_val < 0.90) target_val = 0.90;
+        else if (msg == "Finalizando area de trabalho..." && target_val < 0.98) target_val = 0.98;
+        render_ui();
+    }
 }
 
-update_ui();
+fun quit_cb() {
+    finished = 1;
+    custom_text = "Area de trabalho pronta.";
+    target_val = 1.0;
+    progress_val = 1.0;
+    render_ui();
+}
 
-Plymouth.SetRefreshFunction(refresh_callback);
-Plymouth.SetBootProgressFunction(boot_progress_callback);
-Plymouth.SetMessageFunction(message_callback);
-Plymouth.SetQuitFunction(quit_callback);
+render_ui();
+Plymouth.SetRefreshFunction(refresh_cb);
+Plymouth.SetBootProgressFunction(progress_cb);
+Plymouth.SetMessageFunction(message_cb);
+Plymouth.SetQuitFunction(quit_cb);
 EOF
 
 cat <<EOF > /etc/plymouth/plymouthd.conf
