@@ -158,7 +158,7 @@ esac
 EOF
 chmod +x /usr/local/bin/eonlux-desktop-ctl
 
-# 4. Central de Configuracoes do Eonlux Desktop (GTK 3)
+# 4. Central de Configuracoes do Eonlux Desktop (GTK 3) responsiva a tela
 cat <<'EOF' > /usr/local/bin/eonlux-desktop-settings
 #!/usr/bin/env python3
 import glob
@@ -401,10 +401,21 @@ def make_card(title_txt, desc_txt, right_widget=None):
     return card
 
 
+def get_usable_screen_bounds():
+    display = Gdk.Display.get_default()
+    if display:
+        mon = display.get_primary_monitor() or display.get_monitor(0)
+        if mon:
+            geo = mon.get_geometry()
+            top_h = 28 if geo.height <= 640 else (42 if geo.height >= 2000 else (34 if geo.height >= 1400 else 28))
+            dock_h = 56 if geo.height <= 640 else (84 if geo.height >= 2000 else (72 if geo.height >= 1400 else 68))
+            return geo.x, geo.y, geo.width, geo.height, top_h, dock_h
+    return 0, 0, 1280, 768, 28, 68
+
+
 class EonluxDesktopSettings(Gtk.Window):
     def __init__(self):
         super().__init__(title="Configurações — Eonlux Desktop")
-        self.set_default_size(1120, 680)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.get_style_context().add_class("eonlux-cfg-win")
 
@@ -414,11 +425,17 @@ class EonluxDesktopSettings(Gtk.Window):
             self.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER
         )
 
+        _, _, mon_w, mon_h, top_h, dock_h = get_usable_screen_bounds()
+        win_w = min(1120, max(640, mon_w - 48))
+        win_h = min(680, max(420, mon_h - top_h - dock_h - 24))
+        self.set_default_size(win_w, win_h)
+        self.resize(win_w, win_h)
+
         root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.add(root)
 
         sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        sidebar.set_size_request(230, -1)
+        sidebar.set_size_request(min(230, max(175, int(win_w * 0.22))), -1)
         sidebar.get_style_context().add_class("eonlux-cfg-sidebar")
         sidebar.set_border_width(14)
         root.pack_start(sidebar, False, False, 0)
@@ -503,7 +520,7 @@ class EonluxDesktopSettings(Gtk.Window):
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.set_border_width(28)
+        box.set_border_width(24)
 
         lbl_k = Gtk.Label(label=kicker.upper())
         lbl_k.set_xalign(0.0)
@@ -523,7 +540,6 @@ class EonluxDesktopSettings(Gtk.Window):
         return scroll
 
     def build_appearance_page(self):
-        # 1. Tema do sistema
         theme_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.theme_btns = {}
         for mode_id, mode_lbl in [("light", "Claro"), ("dark", "Escuro"), ("auto", "Automático")]:
@@ -537,7 +553,6 @@ class EonluxDesktopSettings(Gtk.Window):
 
         c_theme = make_card("Tema do sistema", "Escolha como as janelas e os controles EonLux são exibidos.", theme_row)
 
-        # 2. Chaves de comportamento visual
         sw_night = Gtk.Switch()
         sw_night.set_active(True)
         c_night = make_card("Modo noturno automático", "Ativar o tema escuro após o pôr do sol.", sw_night)
@@ -550,9 +565,8 @@ class EonluxDesktopSettings(Gtk.Window):
         sw_anim.set_active(True)
         c_anim = make_card("Animações da interface", "Movimentos suaves ao alternar entre janelas e aplicativos.", sw_anim)
 
-        # 3. Intensidade do vidro (slider)
         glass_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        glass_box.set_size_request(280, -1)
+        glass_box.set_size_request(260, -1)
         lbl_op = Gtk.Label(label="Opaco")
         lbl_op.get_style_context().add_class("eonlux-cfg-card-desc")
         glass_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 10, 95, 5)
@@ -567,7 +581,6 @@ class EonluxDesktopSettings(Gtk.Window):
         glass_box.pack_start(lbl_tr, False, False, 0)
         c_glass = make_card("Intensidade do vidro", "Ajuste a transparência da cápsula da dockbar e superfícies.", glass_box)
 
-        # 4. Posicao da dockbar (Inferior, Esquerda, Direita)
         dock_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.dock_btns = {}
         for pos_id, pos_lbl in [("bottom", "Inferior"), ("left", "Esquerda"), ("right", "Direita")]:
@@ -580,7 +593,6 @@ class EonluxDesktopSettings(Gtk.Window):
             self.dock_btns[pos_id] = b
         c_dock = make_card("Posição da dockbar", "Ancore a cápsula flutuante na parte inferior, esquerda ou direita.", dock_box)
 
-        # 5. Papel de parede (Wallpaper)
         wp_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.wp_combo = Gtk.ComboBoxText()
         imgs = find_wallpapers()
@@ -611,7 +623,6 @@ class EonluxDesktopSettings(Gtk.Window):
         modes_list = ["auto", "1920x1080", "1600x900", "1366x768", "1280x720"]
         rates_list = ["auto", "144", "120", "75", "60"]
 
-        # 1. Dimensao (Resolucao) e Taxa de Atualizacao (Hz)
         disp_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.out_combo = Gtk.ComboBoxText()
         for c in conn_names:
@@ -638,7 +649,6 @@ class EonluxDesktopSettings(Gtk.Window):
         disp_box.pack_start(btn_disp_apply, False, False, 0)
         c_disp = make_card("Resolução e taxa de atualização", "Ajuste saída de vídeo, resolução e frequência em Hz.", disp_box)
 
-        # 2. Escala em percentagem
         scale_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.scale_spin = Gtk.SpinButton.new_with_range(75, 200, 25)
         self.scale_spin.set_value(100)
@@ -649,7 +659,6 @@ class EonluxDesktopSettings(Gtk.Window):
         scale_box.pack_start(btn_scale_apply, False, False, 0)
         c_scale = make_card("Escala da interface (%)", "Ajuste o fator de escala de texto e elementos (ex.: 100%, 125%, 150%).", scale_box)
 
-        # 3. Orientacao da tela
         rot_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.rot_combo = Gtk.ComboBoxText()
         for rot in ["normal", "left", "right", "inverted"]:
@@ -662,7 +671,6 @@ class EonluxDesktopSettings(Gtk.Window):
         rot_box.pack_start(btn_rot_apply, False, False, 0)
         c_rot = make_card("Orientação da tela", "Rotacione a tela selecionada entre normal, esquerda, direita ou invertida.", rot_box)
 
-        # 4. Varias telas (Multiplos monitores)
         multi_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.sec_combo = Gtk.ComboBoxText()
         for c in conn_names:
@@ -695,9 +703,8 @@ class EonluxDesktopSettings(Gtk.Window):
         )
 
     def build_light_page(self):
-        # 1. Brilho da tela
         bright_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        bright_box.set_size_request(260, -1)
+        bright_box.set_size_request(240, -1)
         self.bright_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 5, 100, 5)
         self.bright_scale.set_value(80)
         self.bright_scale.set_hexpand(True)
@@ -708,7 +715,6 @@ class EonluxDesktopSettings(Gtk.Window):
         bright_box.pack_start(btn_br, False, False, 0)
         c_br = make_card("Brilho da tela", "Controle a intensidade do brilho do monitor ou notebook.", bright_box)
 
-        # 2. Luz noturna / filtro de luz azul
         bl_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.bl_combo = Gtk.ComboBoxText()
         for k in ["6500", "5000", "4200", "3500", "off"]:
@@ -867,7 +873,7 @@ Categories=Settings;System;
 StartupNotify=false
 EOF
 
-# 5. Launcher central do Eonlux Desktop (acesso rapido a apps, ajustes e utilitarios exclusivos)
+# 5. Launcher central Eonlux Desktop adaptado a area visivel da tela
 cat <<'EOF' > /usr/local/bin/eonlux-desktop-hub
 #!/usr/bin/env python3
 import os
@@ -875,7 +881,7 @@ import subprocess
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk
+from gi.repository import Gtk, Gdk
 
 HUB_CSS = """
 window.eonlux-hub-win {
@@ -888,7 +894,7 @@ window.eonlux-hub-win {
     background-color: #061830;
     border: 1px solid rgba(41, 197, 255, 0.35);
     border-radius: 16px;
-    padding: 20px;
+    padding: 18px;
 }
 
 .eonlux-hub-title {
@@ -931,10 +937,21 @@ def launch(cmd):
     )
 
 
+def get_visible_geometry():
+    display = Gdk.Display.get_default()
+    if display:
+        mon = display.get_primary_monitor() or display.get_monitor(0)
+        if mon:
+            geo = mon.get_geometry()
+            top_h = 28 if geo.height <= 640 else (42 if geo.height >= 2000 else (34 if geo.height >= 1400 else 28))
+            dock_h = 56 if geo.height <= 640 else (84 if geo.height >= 2000 else (72 if geo.height >= 1400 else 68))
+            return geo.x, geo.y, geo.width, geo.height, top_h, dock_h
+    return 0, 0, 1280, 768, 28, 68
+
+
 class EonluxDesktopHub(Gtk.Window):
     def __init__(self):
         super().__init__(title="Eonlux Desktop")
-        self.set_default_size(540, 380)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.get_style_context().add_class("eonlux-hub-win")
 
@@ -944,11 +961,23 @@ class EonluxDesktopHub(Gtk.Window):
             self.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER
         )
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.set_border_width(20)
-        self.add(box)
+        _, _, mon_w, mon_h, top_h, dock_h = get_visible_geometry()
+        avail_w = max(360, mon_w - 36)
+        avail_h = max(280, mon_h - top_h - dock_h - 24)
+        win_w = min(560, avail_w)
+        win_h = min(400, avail_h)
+        self.set_default_size(win_w, win_h)
+        self.resize(win_w, win_h)
 
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self.add(scroller)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_border_width(16)
+        scroller.add(box)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.get_style_context().add_class("eonlux-hub-card")
         box.pack_start(card, True, True, 0)
 
@@ -968,7 +997,7 @@ class EonluxDesktopHub(Gtk.Window):
         grid.set_column_spacing(10)
         grid.set_row_spacing(10)
         grid.set_column_homogeneous(True)
-        card.pack_start(grid, True, True, 6)
+        card.pack_start(grid, True, True, 4)
 
         items = [
             ("Arquivos (Thunar)", ["thunar"], 0, 0),
