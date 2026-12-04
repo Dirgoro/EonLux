@@ -163,21 +163,21 @@ cat <<'EOF' > "$PANEL_SKEL"
       </property>
     </property>
     <property name="panel-2" type="empty">
-      <property name="position" type="string" value="p=10;x=0;y=10"/>
+      <property name="position" type="string" value="p=10;x=0;y=12"/>
       <property name="length" type="uint" value="1"/>
       <property name="length-adjust" type="bool" value="true"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="disable-struts" type="bool" value="true"/>
       <property name="keep-above" type="bool" value="false"/>
-      <property name="size" type="uint" value="54"/>
-      <property name="icon-size" type="uint" value="36"/>
+      <property name="size" type="uint" value="62"/>
+      <property name="icon-size" type="uint" value="40"/>
       <property name="autohide-behavior" type="uint" value="0"/>
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
         <value type="double" value="0.007843"/>
         <value type="double" value="0.043137"/>
         <value type="double" value="0.094118"/>
-        <value type="double" value="0.500000"/>
+        <value type="double" value="0.580000"/>
       </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="17"/>
@@ -371,13 +371,13 @@ window.xfce4-panel.dock-panel,
 window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel,
 .xfce4-panel.dock-panel > box {
-    background-color: rgba(2, 11, 24, 0.50) !important;
-    background-image: linear-gradient(180deg, rgba(6, 24, 48, 0.54) 0%, rgba(2, 11, 24, 0.50) 100%) !important;
-    border: 1px solid rgba(41, 197, 255, 0.42) !important;
+    background-color: rgba(2, 11, 24, 0.58) !important;
+    background-image: linear-gradient(180deg, rgba(6, 24, 48, 0.62) 0%, rgba(2, 11, 24, 0.56) 100%) !important;
+    border: 1.5px solid rgba(41, 197, 255, 0.48) !important;
     border-radius: 999px !important;
-    padding: 6px 18px !important;
+    padding: 8px 24px !important;
     margin: 0 !important;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 16px rgba(0, 102, 204, 0.24) !important;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.46), 0 0 18px rgba(0, 102, 204, 0.28) !important;
 }
 
 .xfce4-panel.dock-panel > box > widget,
@@ -387,7 +387,7 @@ window.xfce4-panel.dock-panel:backdrop,
     background-image: none !important;
     border: none !important;
     border-radius: 0 !important;
-    padding: 0 3px !important;
+    padding: 0 4px !important;
     box-shadow: none !important;
 }
 
@@ -398,12 +398,12 @@ window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel tasklist button:active,
 .xfce4-panel.dock-panel tasklist button:focus,
 .xfce4-panel.dock-panel tasklist button:selected {
-    background-color: rgba(6, 24, 48, 0.50) !important;
+    background-color: rgba(6, 24, 48, 0.55) !important;
     background-image: none !important;
-    border: 1px solid rgba(41, 197, 255, 0.22) !important;
+    border: 1px solid rgba(41, 197, 255, 0.25) !important;
     border-radius: 999px !important;
-    padding: 4px 7px !important;
-    margin: 0 5px !important;
+    padding: 6px 9px !important;
+    margin: 0 6px !important;
     min-width: 0 !important;
     min-height: 0 !important;
     box-shadow: none !important;
@@ -413,14 +413,13 @@ window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel button:hover,
 .xfce4-panel.dock-panel .button:hover,
 .xfce4-panel.dock-panel tasklist button:hover {
-    background-color: rgba(0, 102, 204, 0.55) !important;
-    border-color: rgba(41, 197, 255, 0.70) !important;
+    background-color: rgba(0, 102, 204, 0.60) !important;
+    border-color: rgba(41, 197, 255, 0.75) !important;
 }
 EOF
 
 cp -f /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
 
-# Menu Iniciar no modelo anterior com botao "Desligar" no rodape
 cat <<'EOF' > /usr/local/bin/eonlux-start-menu
 #!/usr/bin/env python3
 import configparser
@@ -743,7 +742,6 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-start-menu
 
-# Launchpad flutuante proximo a dockbar com busca e categorias nas cores do sistema
 cat <<'EOF' > /usr/local/bin/eonlux-launchpad
 #!/usr/bin/env python3
 import configparser
@@ -978,7 +976,7 @@ class EonluxLaunchpad(Gtk.Window):
         self.set_default_size(mon_w, mon_h)
         self.resize(mon_w, mon_h)
 
-        dock_clear = 86 if mon_h >= 900 else 74
+        dock_clear = 94 if mon_h >= 900 else 82
         shell_w = min(840, max(580, int(mon_w * 0.64)))
         shell_h = min(470, max(350, int(mon_h * 0.54)))
         top_pad = max(36, mon_h - dock_clear - shell_h)
@@ -1124,7 +1122,6 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-launchpad
 
-# Barra superior com nome do app ativo em negrito + menus Arquivo, Editar, Visualizar, Ir, Janela, Ajuda
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import os
@@ -1575,10 +1572,10 @@ def get_window_info(win_id):
 def get_pointer_and_monitor():
     display = Gdk.Display.get_default()
     if not display:
-        return 0, 0, 1280, 768, 28, 54
+        return 0, 0, 1280, 768, 28, 62
     seat = display.get_default_seat()
     if not seat or not seat.get_pointer():
-        return 0, 0, 1280, 768, 28, 54
+        return 0, 0, 1280, 768, 28, 62
     _, px, py = seat.get_pointer().get_position()
     monitor = (
         display.get_monitor_at_point(px, py)
@@ -1589,9 +1586,9 @@ def get_pointer_and_monitor():
         geo = monitor.get_geometry()
         mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
         top_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
-        dock_h = 46 if mon_h <= 640 else (72 if mon_h >= 2000 else (60 if mon_h >= 1400 else 54))
+        dock_h = 54 if mon_h <= 640 else (80 if mon_h >= 2000 else (68 if mon_h >= 1400 else 62))
     else:
-        mon_x, mon_y, mon_w, mon_h, top_h, dock_h = 0, 0, 1280, 768, 28, 54
+        mon_x, mon_y, mon_w, mon_h, top_h, dock_h = 0, 0, 1280, 768, 28, 62
     return py - mon_y, mon_x, mon_y, mon_w, mon_h, top_h, dock_h
 
 
