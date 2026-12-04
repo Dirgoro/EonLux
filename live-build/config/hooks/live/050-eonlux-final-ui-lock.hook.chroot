@@ -1124,6 +1124,7 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-launchpad
 
+# Barra superior com nome do app ativo em negrito + menus Arquivo, Editar, Visualizar, Ir, Janela, Ajuda
 cat <<'EOF' > /usr/local/bin/eonlux-top-menubar
 #!/usr/bin/env python3
 import os
@@ -1140,6 +1141,24 @@ from gi.repository import Gtk, Gdk, GLib
 HOME_DIR = os.path.expanduser("~")
 DOCS_DIR = os.path.join(HOME_DIR, "Documentos") if os.path.isdir(os.path.join(HOME_DIR, "Documentos")) else HOME_DIR
 DOWN_DIR = os.path.join(HOME_DIR, "Downloads") if os.path.isdir(os.path.join(HOME_DIR, "Downloads")) else HOME_DIR
+
+APP_CLASS_NAMES = {
+    "thunar": "Arquivos",
+    "firefox-esr": "Navegador",
+    "firefox": "Navegador",
+    "mousepad": "Editor",
+    "org.xfce.mousepad": "Editor",
+    "ristretto": "Imagens",
+    "org.xfce.ristretto": "Imagens",
+    "xfce4-terminal": "Eonlux Shell",
+    "eonlux-shell": "Eonlux Shell",
+    "eonlux-care-center": "Care Center",
+    "eorlux-safe-guard": "Safe Guard",
+    "eonlux-store": "Eonlux Store",
+    "eonlux-desktop-settings": "Ajustes",
+    "xfce4-settings-manager": "Ajustes",
+    "xfdesktop": "EonLux",
+}
 
 MENUS = [
     ("Arquivo", [
@@ -1193,6 +1212,42 @@ MENUS = [
 ]
 
 
+def run_out(args):
+    try:
+        res = subprocess.run(
+            args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        )
+        return res.stdout.strip()
+    except Exception:
+        return ""
+
+
+def get_active_app_label():
+    out = run_out(["xprop", "-root", "_NET_ACTIVE_WINDOW"])
+    wid = None
+    for token in reversed(out.split()):
+        clean = token.strip().rstrip(",")
+        if clean.startswith("0x") and int(clean, 16) != 0:
+            wid = clean
+            break
+    if not wid:
+        return "EonLux"
+    cls_out = run_out(["xprop", "-id", wid, "WM_CLASS"])
+    if "=" in cls_out:
+        parts = [p.strip().strip('"') for p in cls_out.split("=", 1)[1].split(",")]
+        for p in reversed(parts):
+            low = p.lower()
+            if low in APP_CLASS_NAMES:
+                return APP_CLASS_NAMES[low]
+        if parts and parts[-1]:
+            return parts[-1][:18]
+    return "EonLux"
+
+
 def wait_for_display(timeout_sec=20.0):
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
@@ -1232,7 +1287,7 @@ class TopMenuBar(Gtk.Window):
         bar_h = 24 if mon_h <= 640 else (42 if mon_h >= 2000 else (34 if mon_h >= 1400 else 28))
         left_offset = 34 if mon_h <= 640 else (50 if mon_h >= 2000 else (42 if mon_h >= 1400 else 38))
         font_px = 12 if mon_h <= 640 else (15 if mon_h >= 2000 else (13.5 if mon_h >= 1400 else 13))
-        bar_w = max(380, min(540, mon_w - left_offset - 240))
+        bar_w = max(460, min(660, mon_w - left_offset - 220))
 
         self.move(mon_x + left_offset, mon_y)
         self.set_default_size(bar_w, bar_h)
@@ -1277,6 +1332,10 @@ class TopMenuBar(Gtk.Window):
                 font-size: __FONT_PX__px;
                 font-weight: 500;
             }
+            menubar > menuitem.eonlux-app-title-item > label {
+                font-weight: 700 !important;
+                color: #FFFFFF !important;
+            }
             menubar > menuitem:hover > label {
                 color: #29C5FF !important;
             }
@@ -1313,6 +1372,29 @@ class TopMenuBar(Gtk.Window):
         menubar.set_pack_direction(Gtk.PackDirection.LTR)
         menubar.set_valign(Gtk.Align.CENTER)
 
+        self.app_item = Gtk.MenuItem(label="EonLux")
+        self.app_item.set_valign(Gtk.Align.CENTER)
+        self.app_item.get_style_context().add_class("eonlux-app-title-item")
+        app_sub = Gtk.Menu()
+        app_sub.set_reserve_toggle_size(False)
+        for lbl_txt, cmd_str in [
+            ("Sobre o EonLux", "eonlux-care-center"),
+            ("Preferências do Sistema...", "eonlux-desktop-settings"),
+            ("---", None),
+            ("Abrir Launchpad", "eonlux-launchpad"),
+            ("Ocultar Outras Janelas", "eonlux-show-desktop"),
+            ("---", None),
+            ("Desligar...", "xfce4-session-logout"),
+        ]:
+            if lbl_txt == "---":
+                app_sub.append(Gtk.SeparatorMenuItem())
+            else:
+                it = Gtk.MenuItem(label=lbl_txt)
+                it.connect("activate", self.on_run_cmd, cmd_str)
+                app_sub.append(it)
+        self.app_item.set_submenu(app_sub)
+        menubar.append(self.app_item)
+
         for title, entries in MENUS:
             top_item = Gtk.MenuItem(label=title)
             top_item.set_valign(Gtk.Align.CENTER)
@@ -1332,6 +1414,13 @@ class TopMenuBar(Gtk.Window):
         self.add(hbox)
         self.show_all()
         GLib.timeout_add(1500, self.reassert_position)
+        GLib.timeout_add(900, self.refresh_active_app)
+
+    def refresh_active_app(self):
+        name = get_active_app_label()
+        if self.app_item.get_label() != name:
+            self.app_item.set_label(name)
+        return True
 
     def reassert_position(self):
         self.show_all()
