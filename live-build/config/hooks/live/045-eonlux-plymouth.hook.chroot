@@ -15,6 +15,7 @@ SRC_PIXMAPS_DIR="$SRC_USR_SHARE/pixmaps"
 
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
+# 1. Garante background.png na pasta do tema
 BG_SOURCE=""
 for candidate in \
     "$THEME_DIR/background.png" \
@@ -32,6 +33,7 @@ if [ -n "$BG_SOURCE" ] && [ "$BG_SOURCE" != "$THEME_DIR/background.png" ]; then
     cp -f "$BG_SOURCE" "$THEME_DIR/background.png"
 fi
 
+# 2. Localiza eonlux-logo.svg no tema ou em pixmaps
 LOGO_SVG_SRC=""
 for svg_cand in \
     "$THEME_DIR/eonlux-logo.svg" \
@@ -58,6 +60,14 @@ do
     fi
 done
 
+echo "[EonLux Plymouth] SVG selecionado: ${LOGO_SVG_SRC:-nenhum}"
+echo "[EonLux Plymouth] Fundo selecionado: ${BG_SOURCE:-nenhum}"
+
+# Instala librsvg2-bin se nenhum conversor SVG estiver instalado
+if [ -n "$LOGO_SVG_SRC" ] && ! command -v rsvg-convert >/dev/null 2>&1 && ! command -v inkscape >/dev/null 2>&1 && ! command -v convert >/dev/null 2>&1; then
+    apt-get update -qq && apt-get install -y --no-install-recommends librsvg2-bin >/dev/null 2>&1 || true
+fi
+
 TMP_LOGO="/tmp/eonlux-plymouth-logo.png"
 rm -f "$TMP_LOGO"
 
@@ -69,19 +79,30 @@ if [ -n "$LOGO_SVG_SRC" ]; then
     elif command -v convert >/dev/null 2>&1; then
         convert -background none -density 300 "$LOGO_SVG_SRC" -resize 512x512 "$TMP_LOGO" || true
     fi
+
+    # Fallback via Python GdkPixbuf caso os binarios acima nao existam
+    if [ ! -s "$TMP_LOGO" ] && command -v python3 >/dev/null 2>&1; then
+        python3 - "$LOGO_SVG_SRC" "$TMP_LOGO" <<'PYEOF' || true
+import sys
+import gi
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
+pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(sys.argv[1], 512, 512, True)
+pb.savev(sys.argv[2], "png", [], [])
+PYEOF
+    fi
 fi
 
 if [ ! -s "$TMP_LOGO" ] && [ -n "$LOGO_PNG_SRC" ]; then
-    if command -v convert >/dev/null 2>&1; then
-        convert "$LOGO_PNG_SRC" -filter Lanczos -resize 512x512 "$TMP_LOGO" || cp -f "$LOGO_PNG_SRC" "$TMP_LOGO"
-    else
-        cp -f "$LOGO_PNG_SRC" "$TMP_LOGO"
-    fi
+    cp -f "$LOGO_PNG_SRC" "$TMP_LOGO"
 fi
 
 if [ -s "$TMP_LOGO" ]; then
     mv -f "$TMP_LOGO" "$THEME_DIR/logo.png"
+    chmod 644 "$THEME_DIR/logo.png"
+    echo "[EonLux Plymouth] logo.png gerado com sucesso: $(ls -lh "$THEME_DIR/logo.png")"
 else
+    echo "[EonLux Plymouth] AVISO: nao foi possivel gerar $THEME_DIR/logo.png"
     rm -f "$TMP_LOGO"
 fi
 
