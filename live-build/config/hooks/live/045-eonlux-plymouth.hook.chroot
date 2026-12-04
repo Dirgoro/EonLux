@@ -9,16 +9,19 @@ fi
 TARGET_THEME_NAME="eonlux-loading"
 THEME_DIR="/usr/share/plymouth/themes/$TARGET_THEME_NAME"
 PIXMAPS_DIR="/usr/share/pixmaps"
-SRC_LOADING_DIR="/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux-loading"
+SRC_USR_SHARE="/live-build/config/includes.chroot/usr/share"
+SRC_LOADING_DIR="$SRC_USR_SHARE/plymouth/themes/eonlux-loading"
+SRC_PIXMAPS_DIR="$SRC_USR_SHARE/pixmaps"
+
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
-# 1. Localiza o arquivo de fundo salvo na pasta eonlux-loading
+# 1. Localiza background.png (com fallback para Fundo Loading.png se existir)
 BG_SOURCE=""
 for candidate in \
-    "$SRC_LOADING_DIR/Fundo Loading.png" \
     "$SRC_LOADING_DIR/background.png" \
-    "$THEME_DIR/Fundo Loading.png" \
-    "$THEME_DIR/background.png"
+    "$SRC_LOADING_DIR/Fundo Loading.png" \
+    "$THEME_DIR/background.png" \
+    "$THEME_DIR/Fundo Loading.png"
 do
     if [ -f "$candidate" ]; then
         BG_SOURCE="$candidate"
@@ -30,12 +33,13 @@ if [ -n "$BG_SOURCE" ] && [ "$BG_SOURCE" != "$THEME_DIR/background.png" ]; then
     cp -f "$BG_SOURCE" "$THEME_DIR/background.png"
 fi
 
-# 2. Localiza a logo oficial (evitando icones pixelados ou substituidos)
+# 2. Localiza a logo SVG ou PNG em /usr/share/pixmaps e na pasta do tema
 LOGO_SVG_SRC=""
 for svg_cand in \
     "$PIXMAPS_DIR/eonlux-logo.svg" \
-    "/live-build/config/includes.chroot/usr/share/pixmaps/eonlux-logo.svg" \
-    "/usr/share/icons/hicolor/scalable/apps/eonlux-logo.svg"
+    "$SRC_PIXMAPS_DIR/eonlux-logo.svg" \
+    "$THEME_DIR/eonlux-logo.svg" \
+    "$SRC_LOADING_DIR/eonlux-logo.svg"
 do
     if [ -f "$svg_cand" ]; then
         LOGO_SVG_SRC="$svg_cand"
@@ -46,9 +50,9 @@ done
 LOGO_PNG_SRC=""
 for png_cand in \
     "$PIXMAPS_DIR/eonlux-logo.png" \
-    "/live-build/config/includes.chroot/usr/share/pixmaps/eonlux-logo.png" \
-    "/usr/share/icons/hicolor/512x512/apps/eonlux-logo.png" \
-    "/usr/share/icons/hicolor/256x256/apps/eonlux-logo.png"
+    "$SRC_PIXMAPS_DIR/eonlux-logo.png" \
+    "$THEME_DIR/logo.png" \
+    "$SRC_LOADING_DIR/logo.png"
 do
     if [ -f "$png_cand" ]; then
         LOGO_PNG_SRC="$png_cand"
@@ -56,30 +60,37 @@ do
     fi
 done
 
-rm -f "$THEME_DIR/logo.png"
+TMP_LOGO="/tmp/eonlux-plymouth-logo.png"
+rm -f "$TMP_LOGO"
 
 if [ -n "$LOGO_SVG_SRC" ]; then
     if command -v rsvg-convert >/dev/null 2>&1; then
-        rsvg-convert -w 512 -h 512 --keep-aspect-ratio "$LOGO_SVG_SRC" -o "$THEME_DIR/logo.png" || true
+        rsvg-convert -w 512 -h 512 --keep-aspect-ratio "$LOGO_SVG_SRC" -o "$TMP_LOGO" || true
     elif command -v inkscape >/dev/null 2>&1; then
-        inkscape "$LOGO_SVG_SRC" --export-type=png --export-filename="$THEME_DIR/logo.png" -w 512 -h 512 >/dev/null 2>&1 || true
+        inkscape "$LOGO_SVG_SRC" --export-type=png --export-filename="$TMP_LOGO" -w 512 -h 512 >/dev/null 2>&1 || true
     elif command -v convert >/dev/null 2>&1; then
-        convert -background none -density 300 "$LOGO_SVG_SRC" -resize 512x512 "$THEME_DIR/logo.png" || true
+        convert -background none -density 300 "$LOGO_SVG_SRC" -resize 512x512 "$TMP_LOGO" || true
     fi
 fi
 
-if [ ! -s "$THEME_DIR/logo.png" ] && [ -n "$LOGO_PNG_SRC" ]; then
+if [ ! -s "$TMP_LOGO" ] && [ -n "$LOGO_PNG_SRC" ]; then
     if command -v convert >/dev/null 2>&1; then
-        convert "$LOGO_PNG_SRC" -filter Lanczos -resize 512x512 "$THEME_DIR/logo.png" || cp -f "$LOGO_PNG_SRC" "$THEME_DIR/logo.png"
+        convert "$LOGO_PNG_SRC" -filter Lanczos -resize 512x512 "$TMP_LOGO" || cp -f "$LOGO_PNG_SRC" "$TMP_LOGO"
     else
-        cp -f "$LOGO_PNG_SRC" "$THEME_DIR/logo.png"
+        cp -f "$LOGO_PNG_SRC" "$TMP_LOGO"
     fi
+fi
+
+if [ -s "$TMP_LOGO" ]; then
+    mv -f "$TMP_LOGO" "$THEME_DIR/logo.png"
+else
+    rm -f "$TMP_LOGO"
 fi
 
 cat <<EOF > "$THEME_DIR/${TARGET_THEME_NAME}.plymouth"
 [Plymouth Theme]
 Name=EonLux
-Description=Tela de carregamento do EonLux com fundo em eonlux-loading, logo oficial e barra sincronizada
+Description=Tela de carregamento do EonLux com fundo background.png, logo oficial e barra sincronizada
 ModuleName=script
 
 [script]
