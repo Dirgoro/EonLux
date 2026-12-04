@@ -143,7 +143,7 @@ cat <<'EOF' > "$PANEL_SKEL"
       <property name="disable-struts" type="bool" value="true"/>
       <property name="keep-above" type="bool" value="false"/>
       <property name="size" type="uint" value="28"/>
-      <property name="icon-size" type="uint" value="18"/>
+      <property name="icon-size" type="uint" value="20"/>
       <property name="autohide-behavior" type="uint" value="0"/>
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
@@ -301,6 +301,21 @@ window.eonlux-topbar-menus *:backdrop {
     border: 0px none transparent !important;
     box-shadow: none !important;
     outline: none !important;
+}
+
+#launcher-5,
+#launcher-5 button,
+#launcher-5 .button {
+    min-width: 28px !important;
+    min-height: 26px !important;
+    padding: 0 4px !important;
+}
+
+#launcher-5 image,
+#launcher-5 GtkImage {
+    min-width: 24px !important;
+    min-height: 24px !important;
+    -gtk-icon-size: 24px !important;
 }
 
 .xfce4-panel:not(.dock-panel) label,
@@ -1165,7 +1180,6 @@ def collect_buttons(widget):
 
 def main():
     Gtk.init([])
-    # Aplica estilo da dock imediatamente ao iniciar
     for _ in range(10):
         sync_dock_appearance()
         time.sleep(0.05)
