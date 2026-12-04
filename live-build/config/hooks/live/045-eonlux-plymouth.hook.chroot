@@ -18,9 +18,9 @@ mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 # 1. Localiza background.png (com fallback para Fundo Loading.png se existir)
 BG_SOURCE=""
 for candidate in \
+    "$THEME_DIR/background.png" \
     "$SRC_LOADING_DIR/background.png" \
     "$SRC_LOADING_DIR/Fundo Loading.png" \
-    "$THEME_DIR/background.png" \
     "$THEME_DIR/Fundo Loading.png"
 do
     if [ -f "$candidate" ]; then
@@ -33,13 +33,13 @@ if [ -n "$BG_SOURCE" ] && [ "$BG_SOURCE" != "$THEME_DIR/background.png" ]; then
     cp -f "$BG_SOURCE" "$THEME_DIR/background.png"
 fi
 
-# 2. Localiza a logo SVG ou PNG em /usr/share/pixmaps e na pasta do tema
+# 2. Prioriza eonlux-logo.svg dentro da pasta do tema eonlux-loading
 LOGO_SVG_SRC=""
 for svg_cand in \
-    "$PIXMAPS_DIR/eonlux-logo.svg" \
-    "$SRC_PIXMAPS_DIR/eonlux-logo.svg" \
     "$THEME_DIR/eonlux-logo.svg" \
-    "$SRC_LOADING_DIR/eonlux-logo.svg"
+    "$SRC_LOADING_DIR/eonlux-logo.svg" \
+    "$PIXMAPS_DIR/eonlux-logo.svg" \
+    "$SRC_PIXMAPS_DIR/eonlux-logo.svg"
 do
     if [ -f "$svg_cand" ]; then
         LOGO_SVG_SRC="$svg_cand"
@@ -59,6 +59,10 @@ do
         break
     fi
 done
+
+echo "[EonLux Plymouth] SVG selecionado: ${LOGO_SVG_SRC:-nenhum}"
+echo "[EonLux Plymouth] PNG fallback: ${LOGO_PNG_SRC:-nenhum}"
+echo "[EonLux Plymouth] Fundo selecionado: ${BG_SOURCE:-nenhum}"
 
 TMP_LOGO="/tmp/eonlux-plymouth-logo.png"
 rm -f "$TMP_LOGO"
