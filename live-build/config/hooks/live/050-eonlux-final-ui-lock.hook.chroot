@@ -1,5 +1,172 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux] Configurando dockbar em capsula com logo do sistema e Launchpad no final..."
+
+mkdir -p /etc/skel/.config/gtk-3.0 \
+         /etc/xdg/gtk-3.0 \
+         /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
+         /usr/local/bin \
+         /usr/share/applications \
+         /etc/xdg/autostart
+
+# Atalho da logo do sistema na dockbar (abre o Menu Iniciar / Eonlux Desktop)
+cat <<'EOF' > /usr/share/applications/eonlux-dock-logo.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=EonLux
+Comment=Abrir Menu EonLux
+Exec=/usr/local/bin/eonlux-start-menu
+Icon=/usr/share/pixmaps/eonlux-logo.svg
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
+EOF
+
+# Atalho do Launchpad como ultimo icone da dockbar
+cat <<'EOF' > /usr/share/applications/eonlux-launchpad.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Aplicativos
+Comment=Abrir Launchpad do EonLux
+Exec=/usr/local/bin/eonlux-launchpad
+Icon=view-app-grid
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
+EOF
+
+PANEL_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+cat <<'EOF' > "$PANEL_SKEL"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <value type="int" value="2"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=6;x=0;y=0"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="disable-struts" type="bool" value="true"/>
+      <property name="keep-above" type="bool" value="false"/>
+      <property name="size" type="uint" value="28"/>
+      <property name="icon-size" type="uint" value="20"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.000000"/>
+        <value type="double" value="0.000000"/>
+        <value type="double" value="0.000000"/>
+        <value type="double" value="0.000000"/>
+      </property>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="5"/>
+        <value type="int" value="1"/>
+        <value type="int" value="2"/>
+        <value type="int" value="3"/>
+        <value type="int" value="4"/>
+      </property>
+    </property>
+    <property name="panel-2" type="empty">
+      <property name="position" type="string" value="p=10;x=0;y=16"/>
+      <property name="length" type="uint" value="1"/>
+      <property name="length-adjust" type="bool" value="true"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="disable-struts" type="bool" value="true"/>
+      <property name="keep-above" type="bool" value="false"/>
+      <property name="size" type="uint" value="96"/>
+      <property name="icon-size" type="uint" value="62"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.023529"/>
+        <value type="double" value="0.082353"/>
+        <value type="double" value="0.160784"/>
+        <value type="double" value="0.720000"/>
+      </property>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="10"/>
+        <value type="int" value="11"/>
+        <value type="int" value="12"/>
+        <value type="int" value="13"/>
+        <value type="int" value="14"/>
+        <value="int" value="15"/>
+        <value type="int" value="16"/>
+        <value type="int" value="18"/>
+        <value type="int" value="17"/>
+      </property>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+    <property name="plugin-5" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-1" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
+    <property name="plugin-2" type="string" value="systray">
+      <property name="square-icons" type="bool" value="true"/>
+      <property name="icon-size" type="uint" value="16"/>
+    </property>
+    <property name="plugin-3" type="string" value="power-manager-plugin"/>
+    <property name="plugin-4" type="string" value="clock">
+      <property name="digital-format" type="string" value="%a, %d %b  %H:%M   "/>
+    </property>
+    <property name="plugin-10" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-dock-logo.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-11" type="string" value="separator">
+      <property name="style" type="uint" value="1"/>
+    </property>
+    <property name="plugin-12" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/thunar.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-13" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/firefox-esr.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-14" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/org.xfce.ristretto.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-15" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/xfce4-screenshooter.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-16" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/org.xfce.mousepad.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-18" type="string" value="tasklist">
+      <property name="show-only-minimized" type="bool" value="false"/>
+      <property name="show-labels" type="bool" value="false"/>
+      <property name="flat-buttons" type="bool" value="false"/>
+      <property name="include-all-workspaces" type="bool" value="true"/>
+    </property>
+    <property name="plugin-17" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-launchpad.desktop"/>
+      </property>
+    </property>
+  </property>
+</channel>
+EOF
+
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
-/* Contraste alto padrao para janelas e conteudos GTK 3 */
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) {
     background-color: #041124;
     color: #F2F9FF;
@@ -10,39 +177,14 @@ window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):no
     color: #F2F9FF;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) label:disabled,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) :disabled label {
-    color: #87A8C8;
-}
-
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) .view,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) textview,
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) textview text,
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view,
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) iconview.view,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) entry,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) combobox button {
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) entry {
     background-color: #081D38;
-    background-image: none;
     color: #F4FAFF;
     border-color: rgba(41, 197, 255, 0.34);
-}
-
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) entry placeholder {
-    color: #8FB2D4;
-}
-
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view header button,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view header button label {
-    background-color: #0A2547;
-    color: #FFFFFF;
-}
-
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view:selected,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view:selected label,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) iconview.view:selected {
-    background-color: #0066CC;
-    color: #FFFFFF;
 }
 
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button {
@@ -53,47 +195,18 @@ window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):no
     border-radius: 8px;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button label {
-    color: #F4FAFF;
-}
-
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:hover,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:active,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:checked {
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:hover {
     background-color: #0066CC;
     border-color: #29C5FF;
     color: #FFFFFF;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:hover label,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:active label,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:checked label {
-    color: #FFFFFF;
-}
-
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab label {
-    color: #C2DCF5;
-}
-
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab:checked,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab:checked label {
-    color: #FFFFFF;
-}
-
-/* Barra superior transparente com texto branco de alto contraste */
 window.xfce4-panel:not(.dock-panel),
-window.xfce4-panel:not(.dock-panel):backdrop,
 window#XfcePanelWindow:not(.dock-panel),
-window#XfcePanelWindow:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel),
-.xfce4-panel:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel) *,
-.xfce4-panel:not(.dock-panel) *:backdrop,
 window.eonlux-topbar-menus,
-window.eonlux-topbar-menus:backdrop,
-window.eonlux-topbar-menus *,
-window.eonlux-topbar-menus *:backdrop {
+window.eonlux-topbar-menus * {
     background: none !important;
     background-color: rgba(0, 0, 0, 0) !important;
     background-image: none !important;
@@ -123,40 +236,18 @@ window.eonlux-topbar-menus menubar > menuitem > label {
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
 }
 
-window.eonlux-topbar-menus menubar > menuitem:hover > label {
-    color: #29C5FF !important;
-}
-
-window.eonlux-topbar-menus menu {
-    background-color: rgba(6, 24, 48, 0.96) !important;
-    border: 1px solid rgba(41, 197, 255, 0.34) !important;
-    border-radius: 10px !important;
-    padding: 5px !important;
-}
-
-window.eonlux-topbar-menus menu menuitem {
-    padding: 6px 14px !important;
-    border-radius: 6px !important;
-    color: #F2F9FF !important;
-}
-
-window.eonlux-topbar-menus menu menuitem:hover {
-    background-color: #0066CC !important;
-    color: #FFFFFF !important;
-}
-
-/* Dockbar 1.5x maior em formato de pilula */
+/* Capsula azul-marinho translucida semelhante a referencia */
 window.xfce4-panel.dock-panel,
 window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel,
 .xfce4-panel.dock-panel > box {
-    background-color: rgba(2, 11, 24, 0.62) !important;
-    background-image: linear-gradient(180deg, rgba(6, 24, 48, 0.66) 0%, rgba(2, 11, 24, 0.60) 100%) !important;
-    border: 1.5px solid rgba(41, 197, 255, 0.50) !important;
+    background-color: rgba(8, 28, 56, 0.72) !important;
+    background-image: linear-gradient(180deg, rgba(14, 42, 82, 0.76) 0%, rgba(6, 20, 42, 0.72) 100%) !important;
+    border: 1.5px solid rgba(110, 175, 245, 0.34) !important;
     border-radius: 999px !important;
-    padding: 12px 34px !important;
+    padding: 10px 24px !important;
     margin: 0 !important;
-    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.50), 0 0 22px rgba(0, 102, 204, 0.32) !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45) !important;
 }
 
 .xfce4-panel.dock-panel > box > widget,
@@ -166,8 +257,14 @@ window.xfce4-panel.dock-panel:backdrop,
     background-image: none !important;
     border: none !important;
     border-radius: 0 !important;
-    padding: 0 8px !important;
+    padding: 0 4px !important;
     box-shadow: none !important;
+}
+
+.xfce4-panel.dock-panel separator {
+    background-color: rgba(165, 205, 245, 0.24) !important;
+    min-width: 1px !important;
+    margin: 12px 10px !important;
 }
 
 .xfce4-panel.dock-panel button,
@@ -180,9 +277,9 @@ window.xfce4-panel.dock-panel:backdrop,
     background-color: transparent !important;
     background-image: none !important;
     border: none !important;
-    border-radius: 999px !important;
-    padding: 8px 11px !important;
-    margin: 0 8px !important;
+    border-radius: 16px !important;
+    padding: 6px 8px !important;
+    margin: 0 5px !important;
     min-width: 0 !important;
     min-height: 0 !important;
     box-shadow: none !important;
@@ -192,7 +289,7 @@ window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel button:hover,
 .xfce4-panel.dock-panel .button:hover,
 .xfce4-panel.dock-panel tasklist button:hover {
-    background-color: rgba(41, 197, 255, 0.16) !important;
+    background-color: rgba(130, 190, 255, 0.16) !important;
 }
 EOF
 
@@ -201,8 +298,9 @@ cp -f /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
 for user_home in /home/*; do
     if [ -d "$user_home" ]; then
         uname=$(basename "$user_home")
-        mkdir -p "$user_home/.config/gtk-3.0"
+        mkdir -p "$user_home/.config/gtk-3.0" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml"
         cp -f /etc/skel/.config/gtk-3.0/gtk.css "$user_home/.config/gtk-3.0/gtk.css"
-        chown -R "$uname:$uname" "$user_home/.config/gtk-3.0" 2>/dev/null || true
+        cp -f "$PANEL_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+        chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
 done
