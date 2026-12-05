@@ -41,7 +41,6 @@ def get_monitor_geo():
 def set_workarea(mon_x, mon_y, mon_w, mon_h):
     usable_y = mon_y + TOP_H
     usable_h = max(240, mon_h - TOP_H - DOCK_H - DOCK_MARGIN)
-    # _NET_WORKAREA espera 4 valores por desktop: x, y, width, height
     run_cmd([
         "xprop", "-root", "-f", "_NET_WORKAREA", "32c",
         "-set", "_NET_WORKAREA", f"{mon_x}, {usable_y}, {mon_w}, {usable_h}"
@@ -91,7 +90,6 @@ def clamp_windows(mon_x, mon_y, mon_w, mon_h):
             run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,fullscreen"])
 
         if w["has_max"]:
-            # Mantem estado maximizado, mas restringe exatamente a area util entre barra superior e dockbar
             if w["x"] != mon_x or w["y"] != usable_y or w["w"] != mon_w or w["h"] != usable_h:
                 run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{usable_y},{mon_w},{usable_h}"])
             continue
@@ -140,3 +138,26 @@ Exec=/usr/local/bin/eonlux-window-bounds
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
+```[cite: 4]
+
+### Como Verificar Após Adicionar ao Repositório
+
+<Steps>
+  <Step subtitle="Permissão do hook" title="Garantir execução no live-build">
+    No diretório raiz do projeto, aplique `chmod +x live-build/config/hooks/live/070-eonlux-window-bounds.hook.chroot` antes de rodar o `lb build`[cite: 4].
+    *Verification:* O arquivo aparece com permissão de execução (`-rwxr-xr-x`) no sistema de arquivos.
+  </Step>
+  <Step subtitle="Dependências no chroot" title="Confirmar wmctrl e xprop na lista de pacotes">
+    Verifique se `wmctrl` e `x11-xserver-utils` (que fornece `xprop`) estão incluídos na lista de pacotes do `live-build`.
+    *Verification:* O daemon `eonlux-window-bounds` inicia sem erro de comando não encontrado na sessão gráfica.
+  </Step>
+  <Step subtitle="Área útil em tempo de execução" title="Testar janela maximizada no XFCE">
+    Abra o `Thunar` ou outro aplicativo e maximize a janela[cite: 4].
+    *Verification:* A borda superior fica logo abaixo da barra de `28px` e a borda inferior para acima da dockbar sem sobrepô-la.
+  </Step>
+</Steps>
+
+<ElicitationsGroup message="Se quiser ajustar algum detalhe do enquadramento de janelas:">
+  <Elicitation label="Aumentar margem da dock" query="Aumente DOCK_MARGIN no 070-eonlux-window-bounds.hook.chroot para deixar mais espaço livre acima da dockbar."/>
+  <Elicitation label="Incluir wmctrl e xprop" query="Mostre como garantir wmctrl e x11-xserver-utils no live-build para o 070-eonlux-window-bounds.hook.chroot."/>
+</ElicitationsGroup>
