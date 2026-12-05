@@ -1,0 +1,142 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux] Configurando enquadramento de janelas e area visivel para maximizadas..."
+
+mkdir -p /usr/local/bin /etc/xdg/autostart
+
+cat <<'EOF' > /usr/local/bin/eonlux-window-bounds
+#!/usr/bin/env python3
+import subprocess
+import time
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk
+
+TOP_H = 28
+DOCK_H = 96
+DOCK_MARGIN = 22
+
+
+def run_cmd(args):
+    try:
+        res = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False)
+        return res.stdout.strip()
+    except Exception:
+        return ""
+
+
+def get_monitor_geo():
+    display = Gdk.Display.get_default()
+    if display:
+        mon = display.get_primary_monitor() or display.get_monitor(0)
+        if mon:
+            geo = mon.get_geometry()
+            return geo.x, geo.y, geo.width, geo.height
+    return 0, 0, 1280, 768
+
+
+def set_workarea(mon_x, mon_y, mon_w, mon_h):
+    usable_y = mon_y + TOP_H
+    usable_h = max(240, mon_h - TOP_H - DOCK_H - DOCK_MARGIN)
+    # _NET_WORKAREA espera 4 valores por desktop: x, y, width, height
+    run_cmd([
+        "xprop", "-root", "-f", "_NET_WORKAREA", "32c",
+        "-set", "_NET_WORKAREA", f"{mon_x}, {usable_y}, {mon_w}, {usable_h}"
+    ])
+
+
+def list_windows():
+    out = run_cmd(["wmctrl", "-lG"])
+    wins = []
+    if not out:
+        return wins
+    for line in out.splitlines():
+        parts = line.split(None, 7)
+        if len(parts) < 8:
+            continue
+        wid = parts[0]
+        title = parts[7]
+        if "xfce4-panel" in title or "EonLux Top MenuBar" in title or "EonLux Menu" in title or "EonLux Launchpad" in title:
+            continue
+        state = run_cmd(["xprop", "-id", wid, "_NET_WM_STATE"])
+        wtype = run_cmd(["xprop", "-id", wid, "_NET_WM_WINDOW_TYPE"])
+        if "_NET_WM_WINDOW_TYPE_DESKTOP" in wtype or "_NET_WM_WINDOW_TYPE_DOCK" in wtype:
+            continue
+        has_max = "_NET_WM_STATE_MAXIMIZED_VERT" in state or "_NET_WM_STATE_MAXIMIZED_HORZ" in state
+        has_fs = "_NET_WM_STATE_FULLSCREEN" in state
+        wins.append({
+            "id": wid,
+            "x": int(parts[2]),
+            "y": int(parts[3]),
+            "w": int(parts[4]),
+            "h": int(parts[5]),
+            "has_max": has_max,
+            "has_fs": has_fs,
+        })
+    return wins
+
+
+def clamp_windows(mon_x, mon_y, mon_w, mon_h):
+    usable_y = mon_y + TOP_H
+    usable_h = max(240, mon_h - TOP_H - DOCK_H - DOCK_MARGIN)
+    usable_bottom = usable_y + usable_h
+    usable_right = mon_x + mon_w
+
+    for w in list_windows():
+        wid = w["id"]
+        if w["has_fs"]:
+            run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,fullscreen"])
+
+        if w["has_max"]:
+            # Mantem estado maximizado, mas restringe exatamente a area util entre barra superior e dockbar
+            if w["x"] != mon_x or w["y"] != usable_y or w["w"] != mon_w or w["h"] != usable_h:
+                run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{usable_y},{mon_w},{usable_h}"])
+            continue
+
+        nw = min(w["w"], mon_w)
+        nh = min(w["h"], usable_h)
+        nx = w["x"]
+        ny = w["y"]
+
+        if nx + nw > usable_right:
+            nx = max(mon_x, usable_right - nw)
+        if nx < mon_x:
+            nx = mon_x
+
+        if ny + nh > usable_bottom:
+            ny = max(usable_y, usable_bottom - nh)
+        if ny < usable_y:
+            ny = usable_y
+
+        if nx != w["x"] or ny != w["y"] or nw != w["w"] or nh != w["h"]:
+            run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{nx},{ny},{nw},{nh}"])
+
+
+def main():
+    Gdk.init([])
+    last_geo = None
+    while True:
+        geo = get_monitor_geo()
+        if geo != last_geo:
+            set_workarea(*geo)
+            last_geo = geo
+        clamp_windows(*geo)
+        time.sleep(0.15)
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x /usr/local/bin/eonlux-window-bounds
+
+cat <<'EOF' > /etc/xdg/autostart/eonlux-window-bounds.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Window Bounds
+Exec=/usr/local/bin/eonlux-window-bounds
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
