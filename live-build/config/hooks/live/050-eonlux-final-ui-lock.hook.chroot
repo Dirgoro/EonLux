@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux] Aplicando interface consolidada (dockbar em capsula, alto contraste, Launchpad, boot sem tty1 e painel sem erro (null))..."
+echo "[EonLux] Aplicando interface consolidada..."
 
 mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/xdg/gtk-3.0 \
@@ -14,7 +14,6 @@ mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/systemd/system/plymouth-quit-wait.service.d \
          /etc/systemd/system/getty@tty1.service.d
 
-# Impede queda para tty1 preto entre o Plymouth e o LightDM/XFCE
 cat <<'EOF' > /etc/systemd/system/lightdm.service.d/keep-plymouth.conf
 [Unit]
 Conflicts=getty@tty1.service
@@ -34,7 +33,6 @@ EOF
 
 systemctl enable lightdm.service >/dev/null 2>&1 || true
 
-# Tema de borda e botoes (Minimizar, Maximizar, Fechar da esquerda para direita)
 cat <<'EOF' > /usr/share/themes/EonLux-Dark/xfwm4/themerc
 active_text_color=#E6F4FF
 inactive_text_color=#8BB4D9
@@ -125,7 +123,6 @@ cat <<'EOF' > "$XSET_SKEL"
 </channel>
 EOF
 
-# Atalho da logo no canto superior esquerdo (abre Menu Iniciar estilo Launchpad)
 cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
 [Desktop Entry]
 Version=1.0
@@ -139,7 +136,6 @@ Categories=System;Utility;
 StartupNotify=false
 EOF
 
-# Atalho da logo na dockbar
 cat <<'EOF' > /usr/share/applications/eonlux-dock-logo.desktop
 [Desktop Entry]
 Version=1.0
@@ -153,7 +149,6 @@ Categories=System;Utility;
 StartupNotify=false
 EOF
 
-# Atalho do Launchpad como ultimo icone da dockbar
 cat <<'EOF' > /usr/share/applications/eonlux-launchpad.desktop
 [Desktop Entry]
 Version=1.0
@@ -167,7 +162,6 @@ Categories=System;Utility;
 StartupNotify=false
 EOF
 
-# xfce4-panel.xml com correspondencia 100% exata entre plugin-ids e plugins (sem erro (null))
 PANEL_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 cat <<'EOF' > "$PANEL_SKEL"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -296,9 +290,7 @@ cat <<'EOF' > "$PANEL_SKEL"
 </channel>
 EOF
 
-# GTK 3 CSS: alto contraste em todas as janelas + barra superior + dockbar em capsula
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
-/* Contraste alto padrao para janelas e conteudos GTK 3 */
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) {
     background-color: #041124;
     color: #F2F9FF;
@@ -380,7 +372,6 @@ window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):no
     color: #FFFFFF;
 }
 
-/* Barra superior transparente */
 window.xfce4-panel:not(.dock-panel),
 window.xfce4-panel:not(.dock-panel):backdrop,
 window#XfcePanelWindow:not(.dock-panel),
@@ -444,7 +435,6 @@ window.eonlux-topbar-menus menu menuitem:hover {
     color: #FFFFFF !important;
 }
 
-/* Capsula azul-marinho translucida da dockbar */
 window.xfce4-panel.dock-panel,
 window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel,
@@ -503,7 +493,6 @@ EOF
 
 cp -f /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
 
-# Menu Iniciar minimalista no canto superior esquerdo seguindo o modelo do Launchpad
 cat <<'EOF' > /usr/local/bin/eonlux-start-menu
 #!/usr/bin/env python3
 import configparser
@@ -517,21 +506,18 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib
 
-
 MINIMAL_START_CSS = """
 window.eonlux-start-menu {
     background-color: rgba(2, 11, 24, 0.14);
     color: #F2F9FF;
     font-family: Inter, Noto Sans, sans-serif;
 }
-
 .eonlux-sm-panel {
     background-color: rgba(6, 24, 48, 0.84);
     border: 1px solid rgba(41, 197, 255, 0.34);
     border-radius: 18px;
     padding: 16px 18px;
 }
-
 entry.eonlux-sm-search {
     background-color: rgba(2, 11, 24, 0.74);
     color: #FFFFFF;
@@ -540,11 +526,9 @@ entry.eonlux-sm-search {
     padding: 6px 12px;
     font-size: 13px;
 }
-
 entry.eonlux-sm-search placeholder {
     color: #8FB2D4;
 }
-
 button.eonlux-sm-cat {
     background: none;
     background-color: transparent;
@@ -556,18 +540,12 @@ button.eonlux-sm-cat {
     font-size: 11.5px;
     font-weight: 500;
 }
-
 button.eonlux-sm-cat:hover,
 button.eonlux-sm-cat.active-cat {
     color: #29C5FF;
     font-weight: 700;
 }
-
-flowbox,
-flowboxchild,
-flowboxchild:hover,
-flowboxchild:selected,
-flowboxchild:focus {
+flowbox, flowboxchild, flowboxchild:hover, flowboxchild:selected, flowboxchild:focus {
     background: none;
     background-color: transparent;
     border: none;
@@ -576,11 +554,7 @@ flowboxchild:focus {
     padding: 0;
     margin: 0;
 }
-
-button.eonlux-sm-icon,
-button.eonlux-sm-icon:hover,
-button.eonlux-sm-icon:active,
-button.eonlux-sm-icon:focus {
+button.eonlux-sm-icon, button.eonlux-sm-icon:hover, button.eonlux-sm-icon:active, button.eonlux-sm-icon:focus {
     background: none;
     background-color: transparent;
     background-image: none;
@@ -590,17 +564,14 @@ button.eonlux-sm-icon:focus {
     padding: 8px 6px;
     color: #F2F9FF;
 }
-
 button.eonlux-sm-icon:hover label {
     color: #29C5FF;
 }
-
 .eonlux-sm-label {
     font-size: 11px;
     font-weight: 500;
     color: #EAF5FF;
 }
-
 button.eonlux-sm-power {
     background-color: rgba(255, 92, 108, 0.16);
     background-image: none;
@@ -611,32 +582,28 @@ button.eonlux-sm-power {
     font-size: 12px;
     font-weight: 600;
 }
-
 button.eonlux-sm-power:hover {
     background-color: #FF5C6C;
     color: #020B18;
 }
 """
 
-CATEGORIES = ["Todos", "Sistema", "Rede", "Multimídia", "Utilitários"]
-
+CATEGORIES = ["Todos", "Sistema", "Rede", "Multimidia", "Utilitarios"]
 
 def map_category(cats_str):
     raw = (cats_str or "").lower()
     if any(k in raw for k in ("network", "webbrowser", "chat")):
         return "Rede"
     if any(k in raw for k in ("audio", "video", "music", "graphics", "photography")):
-        return "Multimídia"
+        return "Multimidia"
     if any(k in raw for k in ("system", "settings", "monitor", "package")):
         return "Sistema"
-    return "Utilitários"
-
+    return "Utilitarios"
 
 def clean_exec(exec_str):
     if not exec_str:
         return ""
     return re.sub(r"\s+%[fFuUdDnNickvm]", "", exec_str).strip()
-
 
 def load_apps():
     apps = {}
@@ -671,7 +638,6 @@ def load_apps():
                     }
     return sorted(apps.values(), key=lambda x: x["name"].lower())
 
-
 def make_icon(icon_name, size=40):
     theme = Gtk.IconTheme.get_default()
     try:
@@ -686,7 +652,6 @@ def make_icon(icon_name, size=40):
         pass
     return Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
 
-
 def run_cmd(cmd):
     if cmd:
         try:
@@ -699,7 +664,6 @@ def run_cmd(cmd):
             )
         except Exception:
             pass
-
 
 class MinimalLaunchpadStartMenu(Gtk.Window):
     def __init__(self):
@@ -876,14 +840,12 @@ class MinimalLaunchpadStartMenu(Gtk.Window):
             return True
         return False
 
-
 if __name__ == "__main__":
     MinimalLaunchpadStartMenu()
     Gtk.main()
 EOF
 chmod +x /usr/local/bin/eonlux-start-menu
 
-# Launchpad minimalista
 cat <<'EOF' > /usr/local/bin/eonlux-launchpad
 #!/usr/bin/env python3
 import configparser
@@ -897,21 +859,18 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib
 
-
 MINIMAL_LP_CSS = """
 window.eonlux-launchpad-win {
     background-color: rgba(2, 11, 24, 0.25);
     color: #E6F4FF;
     font-family: Inter, Noto Sans, sans-serif;
 }
-
 .eonlux-lp-panel {
     background-color: rgba(6, 24, 48, 0.84);
     border: 1px solid rgba(41, 197, 255, 0.32);
     border-radius: 18px;
     padding: 18px 22px;
 }
-
 entry.eonlux-lp-search {
     background-color: rgba(2, 11, 24, 0.72);
     color: #FFFFFF;
@@ -920,7 +879,6 @@ entry.eonlux-lp-search {
     padding: 6px 12px;
     font-size: 13px;
 }
-
 button.eonlux-lp-cat {
     background: none;
     background-color: transparent;
@@ -932,18 +890,12 @@ button.eonlux-lp-cat {
     font-size: 12px;
     font-weight: 500;
 }
-
 button.eonlux-lp-cat:hover,
 button.eonlux-lp-cat.active-cat {
     color: #29C5FF;
     font-weight: 700;
 }
-
-flowbox,
-flowboxchild,
-flowboxchild:hover,
-flowboxchild:selected,
-flowboxchild:focus {
+flowbox, flowboxchild, flowboxchild:hover, flowboxchild:selected, flowboxchild:focus {
     background: none;
     background-color: transparent;
     border: none;
@@ -952,11 +904,7 @@ flowboxchild:focus {
     padding: 0;
     margin: 0;
 }
-
-button.eonlux-lp-icon,
-button.eonlux-lp-icon:hover,
-button.eonlux-lp-icon:active,
-button.eonlux-lp-icon:focus {
+button.eonlux-lp-icon, button.eonlux-lp-icon:hover, button.eonlux-lp-icon:active, button.eonlux-lp-icon:focus {
     background: none;
     background-color: transparent;
     background-image: none;
@@ -966,11 +914,9 @@ button.eonlux-lp-icon:focus {
     padding: 8px 6px;
     color: #F2F9FF;
 }
-
 button.eonlux-lp-icon:hover label {
     color: #29C5FF;
 }
-
 .eonlux-lp-label {
     font-size: 11px;
     font-weight: 500;
@@ -978,25 +924,22 @@ button.eonlux-lp-icon:hover label {
 }
 """
 
-CATEGORIES = ["Todos", "Sistema", "Rede", "Multimídia", "Utilitários"]
-
+CATEGORIES = ["Todos", "Sistema", "Rede", "Multimidia", "Utilitarios"]
 
 def map_category(cats_str):
     raw = (cats_str or "").lower()
     if any(k in raw for k in ("network", "webbrowser", "chat")):
         return "Rede"
     if any(k in raw for k in ("audio", "video", "music", "graphics", "photography")):
-        return "Multimídia"
+        return "Multimidia"
     if any(k in raw for k in ("system", "settings", "monitor", "package")):
         return "Sistema"
-    return "Utilitários"
-
+    return "Utilitarios"
 
 def clean_exec(exec_str):
     if not exec_str:
         return ""
     return re.sub(r"\s+%[fFuUdDnNickvm]", "", exec_str).strip()
-
 
 def load_apps():
     apps = {}
@@ -1031,7 +974,6 @@ def load_apps():
                     }
     return sorted(apps.values(), key=lambda x: x["name"].lower())
 
-
 def make_icon(icon_name, size=42):
     theme = Gtk.IconTheme.get_default()
     try:
@@ -1046,7 +988,6 @@ def make_icon(icon_name, size=42):
         pass
     return Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
 
-
 def run_cmd(cmd):
     if cmd:
         try:
@@ -1059,7 +1000,6 @@ def run_cmd(cmd):
             )
         except Exception:
             pass
-
 
 class MinimalLaunchpad(Gtk.Window):
     def __init__(self):
@@ -1228,14 +1168,12 @@ class MinimalLaunchpad(Gtk.Window):
             return True
         return False
 
-
 if __name__ == "__main__":
     MinimalLaunchpad()
     Gtk.main()
 EOF
 chmod +x /usr/local/bin/eonlux-launchpad
 
-# Camadas dos paineis e sincronizacao da classe dock-panel
 cat <<'EOF' > /usr/local/bin/eonlux-panels-layer
 #!/usr/bin/env python3
 import subprocess
@@ -1259,14 +1197,12 @@ PINNED_CLASSES = {
     "eonlux-start-menu",
 }
 
-
 def run_cmd(args):
     try:
         res = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False)
         return res.stdout.strip()
     except Exception:
         return ""
-
 
 def get_panel_windows():
     out = run_cmd(["wmctrl", "-lG"])
@@ -1291,7 +1227,6 @@ def get_panel_windows():
     dock_id = dock_candidates[0][2] if dock_candidates else None
     return top_ids, dock_id
 
-
 def sync_dock_appearance():
     for w in Gtk.Window.list_toplevels():
         title = w.get_title() or ""
@@ -1309,7 +1244,6 @@ def sync_dock_appearance():
                     else:
                         btn.show()
 
-
 def find_tasklist_buttons(container):
     found = []
     if not hasattr(container, "get_children"):
@@ -1321,7 +1255,6 @@ def find_tasklist_buttons(container):
             found.extend(find_tasklist_buttons(child))
     return found
 
-
 def collect_buttons(widget):
     btns = []
     if isinstance(widget, Gtk.Button):
@@ -1330,7 +1263,6 @@ def collect_buttons(widget):
         for child in widget.get_children():
             btns.extend(collect_buttons(child))
     return btns
-
 
 def main():
     Gtk.init([])
@@ -1344,13 +1276,11 @@ def main():
         sync_dock_appearance()
         time.sleep(0.15)
 
-
 if __name__ == "__main__":
     main()
 EOF
 chmod +x /usr/local/bin/eonlux-panels-layer
 
-# Boot splash finalizando direto na sessao grafica
 cat <<'EOF' > /usr/local/bin/eonlux-boot-ready
 #!/bin/bash
 set -euo pipefail
@@ -1432,4 +1362,3 @@ for user_home in /home/*; do
         chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
 done
-```[cite: 4]
