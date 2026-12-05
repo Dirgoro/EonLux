@@ -780,4 +780,656 @@ class MinimalLaunchpadStartMenu(Gtk.Window):
         self.flow = Gtk.FlowBox()
         self.flow.set_valign(Gtk.Align.START)
         self.flow.set_max_children_per_line(5)
-        self.flow.set_min_children_per_
+        self.flow.set_min_children_per_line(4)
+        self.flow.set_row_spacing(6)
+        self.flow.set_column_spacing(8)
+        self.flow.set_homogeneous(True)
+        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+
+        sc.add(self.flow)
+        self.panel.pack_start(sc, True, True, 0)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        footer.set_halign(Gtk.Align.END)
+        btn_power = Gtk.Button(label="Desligar")
+        btn_power.get_style_context().add_class("eonlux-sm-power")
+        btn_power.connect("clicked", lambda *_: (run_cmd("xfce4-session-logout"), Gtk.main_quit()))
+        footer.pack_end(btn_power, False, False, 0)
+        self.panel.pack_start(footer, False, False, 0)
+
+        self.connect("draw", self.on_draw)
+        self.connect("key-press-event", self.on_key)
+        self.connect("button-press-event", self.on_bg_click)
+
+        self.render()
+        self.show_all()
+        GLib.idle_add(self.search.grab_focus)
+
+    def on_cat(self, _b, cat):
+        self.active_cat = cat
+        for k, btn in self.cat_btns.items():
+            ctx = btn.get_style_context()
+            if k == cat:
+                ctx.add_class("active-cat")
+            else:
+                ctx.remove_class("active-cat")
+        self.render()
+
+    def render(self):
+        for ch in self.flow.get_children():
+            self.flow.remove(ch)
+
+        q = self.search.get_text().strip().lower()
+        items = [
+            a for a in self.apps
+            if (self.active_cat == "Todos" or a["category"] == self.active_cat)
+            and (not q or q in a["name"].lower())
+        ]
+        self.first_cmd = items[0]["cmd"] if items else None
+
+        for app in items:
+            btn = Gtk.Button()
+            btn.set_relief(Gtk.ReliefStyle.NONE)
+            btn.get_style_context().add_class("eonlux-sm-icon")
+
+            vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            vb.set_halign(Gtk.Align.CENTER)
+            vb.pack_start(make_icon(app["icon"], 40), False, False, 0)
+
+            lbl = Gtk.Label(label=app["name"])
+            lbl.set_max_width_chars(13)
+            lbl.set_ellipsize(3)
+            lbl.set_justify(Gtk.Justification.CENTER)
+            lbl.get_style_context().add_class("eonlux-sm-label")
+            vb.pack_start(lbl, False, False, 0)
+
+            btn.add(vb)
+            btn.connect("clicked", lambda _b, c=app["cmd"]: (run_cmd(c), Gtk.main_quit()))
+            self.flow.add(btn)
+
+        self.flow.show_all()
+
+    def on_draw(self, _w, cr):
+        if self.has_rgba:
+            cr.save()
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0.008, 0.043, 0.094, 0.14)
+            cr.paint()
+            cr.restore()
+        return False
+
+    def on_enter(self, _e):
+        if self.first_cmd:
+            run_cmd(self.first_cmd)
+            Gtk.main_quit()
+
+    def on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+    def on_bg_click(self, _w, ev):
+        alloc = self.panel.get_allocation()
+        if not (alloc.x <= ev.x <= alloc.x + alloc.width and alloc.y <= ev.y <= alloc.y + alloc.height):
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    MinimalLaunchpadStartMenu()
+    Gtk.main()
+EOF
+chmod +x /usr/local/bin/eonlux-start-menu
+
+# Launchpad minimalista
+cat <<'EOF' > /usr/local/bin/eonlux-launchpad
+#!/usr/bin/env python3
+import configparser
+import os
+import re
+import shlex
+import subprocess
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib
+
+
+MINIMAL_LP_CSS = """
+window.eonlux-launchpad-win {
+    background-color: rgba(2, 11, 24, 0.25);
+    color: #E6F4FF;
+    font-family: Inter, Noto Sans, sans-serif;
+}
+
+.eonlux-lp-panel {
+    background-color: rgba(6, 24, 48, 0.84);
+    border: 1px solid rgba(41, 197, 255, 0.32);
+    border-radius: 18px;
+    padding: 18px 22px;
+}
+
+entry.eonlux-lp-search {
+    background-color: rgba(2, 11, 24, 0.72);
+    color: #FFFFFF;
+    border: 1px solid rgba(41, 197, 255, 0.26);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+button.eonlux-lp-cat {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 8px;
+    padding: 4px 10px;
+    color: #B8D4EE;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+button.eonlux-lp-cat:hover,
+button.eonlux-lp-cat.active-cat {
+    color: #29C5FF;
+    font-weight: 700;
+}
+
+flowbox,
+flowboxchild,
+flowboxchild:hover,
+flowboxchild:selected,
+flowboxchild:focus {
+    background: none;
+    background-color: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+}
+
+button.eonlux-lp-icon,
+button.eonlux-lp-icon:hover,
+button.eonlux-lp-icon:active,
+button.eonlux-lp-icon:focus {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    padding: 8px 6px;
+    color: #F2F9FF;
+}
+
+button.eonlux-lp-icon:hover label {
+    color: #29C5FF;
+}
+
+.eonlux-lp-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: #EAF5FF;
+}
+"""
+
+CATEGORIES = ["Todos", "Sistema", "Rede", "Multimídia", "Utilitários"]
+
+
+def map_category(cats_str):
+    raw = (cats_str or "").lower()
+    if any(k in raw for k in ("network", "webbrowser", "chat")):
+        return "Rede"
+    if any(k in raw for k in ("audio", "video", "music", "graphics", "photography")):
+        return "Multimídia"
+    if any(k in raw for k in ("system", "settings", "monitor", "package")):
+        return "Sistema"
+    return "Utilitários"
+
+
+def clean_exec(exec_str):
+    if not exec_str:
+        return ""
+    return re.sub(r"\s+%[fFuUdDnNickvm]", "", exec_str).strip()
+
+
+def load_apps():
+    apps = {}
+    for base in ("/usr/share/applications", os.path.expanduser("~/.local/share/applications")):
+        if not os.path.isdir(base):
+            continue
+        for root, _, files in os.walk(base):
+            for fname in files:
+                if not fname.endswith(".desktop"):
+                    continue
+                path = os.path.join(root, fname)
+                cp = configparser.RawConfigParser(interpolation=None)
+                try:
+                    cp.read(path, encoding="utf-8")
+                except Exception:
+                    continue
+                if not cp.has_section("Desktop Entry"):
+                    continue
+                sec = cp["Desktop Entry"]
+                if sec.get("Type", "Application") != "Application":
+                    continue
+                if sec.get("NoDisplay", "false").lower() == "true" or sec.get("Hidden", "false").lower() == "true":
+                    continue
+                name = sec.get("Name", "").strip()
+                cmd = clean_exec(sec.get("Exec", "").strip())
+                if name and cmd and name.lower() not in apps:
+                    apps[name.lower()] = {
+                        "name": name,
+                        "cmd": cmd,
+                        "icon": sec.get("Icon", "application-x-executable").strip(),
+                        "category": map_category(sec.get("Categories", "")),
+                    }
+    return sorted(apps.values(), key=lambda x: x["name"].lower())
+
+
+def make_icon(icon_name, size=42):
+    theme = Gtk.IconTheme.get_default()
+    try:
+        if icon_name and os.path.isabs(icon_name) and os.path.isfile(icon_name):
+            from gi.repository import GdkPixbuf
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
+            return Gtk.Image.new_from_pixbuf(pb)
+        if icon_name and theme.has_icon(icon_name):
+            pb = theme.load_icon(icon_name, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            return Gtk.Image.new_from_pixbuf(pb)
+    except Exception:
+        pass
+    return Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
+
+
+def run_cmd(cmd):
+    if cmd:
+        try:
+            subprocess.Popen(
+                shlex.split(cmd),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except Exception:
+            pass
+
+
+class MinimalLaunchpad(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("EonLux Launchpad")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_app_paintable(True)
+        self.get_style_context().add_class("eonlux-launchpad-win")
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        self.has_rgba = False
+        if visual is not None:
+            self.set_visual(visual)
+            self.has_rgba = True
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(MINIMAL_LP_CSS.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+
+        self.apps = load_apps()
+        self.active_cat = "Todos"
+        self.cat_btns = {}
+        self.first_cmd = None
+
+        self.connect("draw", self.on_draw)
+        self.connect("key-press-event", self.on_key)
+        self.connect("button-press-event", self.on_bg_click)
+
+        mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 768
+        display = Gdk.Display.get_default()
+        if display:
+            mon = display.get_primary_monitor() or display.get_monitor(0)
+            if mon:
+                geo = mon.get_geometry()
+                mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
+
+        self.move(mon_x, mon_y)
+        self.set_default_size(mon_w, mon_h)
+        self.resize(mon_w, mon_h)
+
+        shell_w = min(820, max(560, int(mon_w * 0.62)))
+        shell_h = min(440, max(330, int(mon_h * 0.50)))
+        top_pad = max(36, mon_h - 134 - shell_h)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.set_halign(Gtk.Align.CENTER)
+        outer.set_valign(Gtk.Align.START)
+        outer.set_margin_top(top_pad)
+        self.add(outer)
+
+        self.panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.panel.set_size_request(shell_w, shell_h)
+        self.panel.get_style_context().add_class("eonlux-lp-panel")
+        outer.pack_start(self.panel, False, False, 0)
+
+        self.search = Gtk.Entry()
+        self.search.set_placeholder_text("Pesquisar...")
+        self.search.get_style_context().add_class("eonlux-lp-search")
+        self.search.connect("changed", lambda _e: self.render())
+        self.search.connect("activate", self.on_enter)
+        self.panel.pack_start(self.search, False, False, 0)
+
+        cat_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        cat_box.set_halign(Gtk.Align.CENTER)
+        for cat in CATEGORIES:
+            b = Gtk.Button(label=cat)
+            b.get_style_context().add_class("eonlux-lp-cat")
+            if cat == self.active_cat:
+                b.get_style_context().add_class("active-cat")
+            b.connect("clicked", self.on_cat, cat)
+            cat_box.pack_start(b, False, False, 0)
+            self.cat_btns[cat] = b
+        self.panel.pack_start(cat_box, False, False, 0)
+
+        sc = Gtk.ScrolledWindow()
+        sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+
+        self.flow = Gtk.FlowBox()
+        self.flow.set_valign(Gtk.Align.START)
+        self.flow.set_max_children_per_line(7)
+        self.flow.set_min_children_per_line(5)
+        self.flow.set_row_spacing(6)
+        self.flow.set_column_spacing(10)
+        self.flow.set_homogeneous(True)
+        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+
+        sc.add(self.flow)
+        self.panel.pack_start(sc, True, True, 0)
+
+        self.render()
+        self.show_all()
+        GLib.idle_add(self.search.grab_focus)
+
+    def on_cat(self, _b, cat):
+        self.active_cat = cat
+        for k, btn in self.cat_btns.items():
+            ctx = btn.get_style_context()
+            if k == cat:
+                ctx.add_class("active-cat")
+            else:
+                ctx.remove_class("active-cat")
+        self.render()
+
+    def render(self):
+        for ch in self.flow.get_children():
+            self.flow.remove(ch)
+
+        q = self.search.get_text().strip().lower()
+        items = [
+            a for a in self.apps
+            if (self.active_cat == "Todos" or a["category"] == self.active_cat)
+            and (not q or q in a["name"].lower())
+        ]
+        self.first_cmd = items[0]["cmd"] if items else None
+
+        for app in items:
+            btn = Gtk.Button()
+            btn.set_relief(Gtk.ReliefStyle.NONE)
+            btn.get_style_context().add_class("eonlux-lp-icon")
+
+            vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            vb.set_halign(Gtk.Align.CENTER)
+            vb.pack_start(make_icon(app["icon"], 42), False, False, 0)
+
+            lbl = Gtk.Label(label=app["name"])
+            lbl.set_max_width_chars(13)
+            lbl.set_ellipsize(3)
+            lbl.set_justify(Gtk.Justification.CENTER)
+            lbl.get_style_context().add_class("eonlux-lp-label")
+            vb.pack_start(lbl, False, False, 0)
+
+            btn.add(vb)
+            btn.connect("clicked", lambda _b, c=app["cmd"]: (run_cmd(c), Gtk.main_quit()))
+            self.flow.add(btn)
+
+        self.flow.show_all()
+
+    def on_draw(self, _w, cr):
+        if self.has_rgba:
+            cr.save()
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0.008, 0.043, 0.094, 0.22)
+            cr.paint()
+            cr.restore()
+        return False
+
+    def on_enter(self, _e):
+        if self.first_cmd:
+            run_cmd(self.first_cmd)
+            Gtk.main_quit()
+
+    def on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+    def on_bg_click(self, _w, ev):
+        alloc = self.panel.get_allocation()
+        if not (alloc.x <= ev.x <= alloc.x + alloc.width and alloc.y <= ev.y <= alloc.y + alloc.height):
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    MinimalLaunchpad()
+    Gtk.main()
+EOF
+chmod +x /usr/local/bin/eonlux-launchpad
+
+# Camadas dos paineis e sincronizacao da classe dock-panel
+cat <<'EOF' > /usr/local/bin/eonlux-panels-layer
+#!/usr/bin/env python3
+import subprocess
+import time
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gtk, Gdk
+
+PINNED_CLASSES = {
+    "thunar",
+    "firefox-esr",
+    "firefox",
+    "ristretto",
+    "org.xfce.ristretto",
+    "xfce4-screenshooter",
+    "mousepad",
+    "org.xfce.mousepad",
+    "eonlux-launchpad",
+    "eonlux-start-menu",
+}
+
+
+def run_cmd(args):
+    try:
+        res = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False)
+        return res.stdout.strip()
+    except Exception:
+        return ""
+
+
+def get_panel_windows():
+    out = run_cmd(["wmctrl", "-lG"])
+    top_ids = []
+    dock_candidates = []
+    if not out:
+        return top_ids, None
+    for line in out.splitlines():
+        parts = line.split(None, 7)
+        if len(parts) < 8:
+            continue
+        win_id = parts[0]
+        y = int(parts[3])
+        h = int(parts[5])
+        title = parts[7]
+        if "xfce4-panel" in title or "EonLux Top MenuBar" in title:
+            if y <= 60:
+                top_ids.append(win_id)
+            else:
+                dock_candidates.append((y, h, win_id))
+    dock_candidates.sort(key=lambda item: item[0], reverse=True)
+    dock_id = dock_candidates[0][2] if dock_candidates else None
+    return top_ids, dock_id
+
+
+def sync_dock_appearance():
+    for w in Gtk.Window.list_toplevels():
+        title = w.get_title() or ""
+        if "xfce4-panel" in title:
+            alloc = w.get_allocation()
+            if alloc.y > 80:
+                ctx = w.get_style_context()
+                if not ctx.has_class("dock-panel"):
+                    ctx.add_class("dock-panel")
+                w.queue_draw()
+                for btn in find_tasklist_buttons(w):
+                    wm_class = (btn.get_tooltip_text() or "").lower()
+                    if any(p in wm_class for p in PINNED_CLASSES):
+                        btn.hide()
+                    else:
+                        btn.show()
+
+
+def find_tasklist_buttons(container):
+    found = []
+    if not hasattr(container, "get_children"):
+        return found
+    for child in container.get_children():
+        if "tasklist" in type(child).__name__.lower():
+            found.extend(collect_buttons(child))
+        else:
+            found.extend(find_tasklist_buttons(child))
+    return found
+
+
+def collect_buttons(widget):
+    btns = []
+    if isinstance(widget, Gtk.Button):
+        btns.append(widget)
+    if hasattr(widget, "get_children"):
+        for child in widget.get_children():
+            btns.extend(collect_buttons(child))
+    return btns
+
+
+def main():
+    Gtk.init([])
+    for _ in range(10):
+        sync_dock_appearance()
+        time.sleep(0.05)
+
+    while True:
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        sync_dock_appearance()
+        time.sleep(0.15)
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x /usr/local/bin/eonlux-panels-layer
+
+# Boot splash finalizando direto na sessao grafica
+cat <<'EOF' > /usr/local/bin/eonlux-boot-ready
+#!/bin/bash
+set -euo pipefail
+
+notify_splash() {
+    if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
+        plymouth message --text="$1" >/dev/null 2>&1 || true
+    fi
+}
+
+notify_splash "Carregando kernel e modulos do sistema..."
+for _ in $(seq 1 40); do
+    if [ -n "${DISPLAY:-}" ] && xdpyinfo >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.15
+done
+
+notify_splash "Analisando hardware e dispositivos..."
+for _ in $(seq 1 40); do
+    if pgrep -x xfdesktop >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.15
+done
+
+notify_splash "Iniciando servicos essenciais..."
+for _ in $(seq 1 40); do
+    if pgrep -x xfce4-panel >/dev/null 2>&1; then
+        xfce4-panel -r >/dev/null 2>&1 || true
+        break
+    fi
+    sleep 0.15
+done
+
+notify_splash "Carregando papel de parede, barra superior e dockbar..."
+for _ in $(seq 1 40); do
+    if pgrep -f eonlux-panels-layer >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.15
+done
+
+notify_splash "Finalizando area de trabalho..."
+sleep 0.25
+
+if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
+    plymouth --quit >/dev/null 2>&1 || true
+fi
+EOF
+chmod +x /usr/local/bin/eonlux-boot-ready
+
+cat <<'EOF' > /etc/xdg/autostart/eonlux-panels-layer.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Panels Layer
+Exec=/usr/local/bin/eonlux-panels-layer
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
+
+cat <<'EOF' > /etc/xdg/autostart/eonlux-boot-ready.desktop
+[Desktop Entry]
+Type=Application
+Name=EonLux Boot Ready
+Exec=/usr/local/bin/eonlux-boot-ready
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
+
+for user_home in /home/*; do
+    if [ -d "$user_home" ]; then
+        uname=$(basename "$user_home")
+        mkdir -p "$user_home/.config/gtk-3.0" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml"
+        cp -f /etc/skel/.config/gtk-3.0/gtk.css "$user_home/.config/gtk-3.0/gtk.css"
+        cp -f "$PANEL_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+        cp -f "$XFW_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+        cp -f "$XSET_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
+        chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
+    fi
+done
+```[cite: 4]
