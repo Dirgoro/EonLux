@@ -15,8 +15,8 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk
 
-TOP_H = 28
-DOCK_H = 88
+TOP_H = 30
+DOCK_H = 84
 DOCK_MARGIN = 18
 
 
