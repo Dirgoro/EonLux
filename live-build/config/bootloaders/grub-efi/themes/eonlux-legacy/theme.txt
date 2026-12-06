@@ -1,0 +1,53 @@
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#040E1E"
+terminal-font: "DejaVu Sans Mono 14"
+message-font: "DejaVu Sans 14"
+message-color: "#DCEEFF"
+message-bg-color: "#061936"
+
++ image {
+    top = 11%
+    left = 50% - 110
+    width = 220
+    height = 220
+    file = "logo.png"
+}
+
++ label {
+    top = 39% + 14
+    left = 31%
+    width = 38%
+    align = "center"
+    text = "EonLux Legacy"
+    font = "DejaVu Sans Bold 17"
+    color = "#E8F4FF"
+}
+
++ boot_menu {
+    left = 31%
+    top = 39% + 66
+    width = 38%
+    height = 27%
+    item_font = "DejaVu Sans 16"
+    selected_item_font = "DejaVu Sans Bold 16"
+    item_color = "#DCEEFF"
+    selected_item_color = "#040E1E"
+    selected_item_pixmap_style = "selected_box_*.png"
+    item_height = 36
+    item_padding = 12
+    item_spacing = 4
+    icon_width = 0
+    icon_height = 0
+    menu_pixmap_style = "menu_box_*.png"
+}
+
++ label {
+    top = 87%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "EonLux Legacy"
+    font = "DejaVu Sans 15"
+    color = "#C7E2FF"
+}
