@@ -51,7 +51,7 @@ title_shadow_inactive=false
 full_width_title=true
 button_offset=6
 button_spacing=6
-button_layout=HMC|
+button_layout=MCO|
 maximized_border_width=0
 border_width=2
 frame_border_top=2
@@ -120,7 +120,7 @@ cat <<'EOF' > "$XFW_SKEL"
 <channel name="xfwm4" version="1.0">
   <property name="general" type="empty">
     <property name="theme" type="string" value="EonLux-Dark"/>
-    <property name="button_layout" type="string" value="HMC|"/>
+    <property name="button_layout" type="string" value="MCO|"/>
     <property name="use_compositing" type="bool" value="true"/>
     <property name="title_alignment" type="string" value="center"/>
   </property>
@@ -133,6 +133,30 @@ cat <<'EOF' > "$XSET_SKEL"
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
     <property name="ThemeName" type="string" value="EonLux-Dark"/>
+  </property>
+</channel>
+EOF
+
+# Adicionado: Configuração do papel de parede para evitar o rato padrão do XFCE
+DESKTOP_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+cat <<'EOF' > "$DESKTOP_SKEL"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/eonlux-bg.png"/>
+          <property name="image-style" type="int" value="5"/>
+        </property>
+      </property>
+      <property name="monitorVNC-0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/eonlux-bg.png"/>
+          <property name="image-style" type="int" value="5"/>
+        </property>
+      </property>
+    </property>
   </property>
 </channel>
 EOF
@@ -648,7 +672,7 @@ button.eonlux-dm-footer-btn:hover {
 
 EXCLUSIVE_SYSTEM_APPS = [
     ("Eonlux Care Center", "/usr/local/bin/eonlux-care-center", "utilities-system-monitor"),
-    ("Eorlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high"),
+    ("Eonlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high"),
     ("Eonlux Store", "/usr/local/bin/eonlux-store", "system-software-install"),
     ("Eonlux Shell", "/usr/local/bin/eonlux-shell", "utilities-terminal"),
     ("Eonlux Shell Web", "/usr/local/bin/eonlux-shell-web", "applications-internet"),
@@ -1110,7 +1134,7 @@ TABS = ["Social", "Produtividade", "Multimídia", "Internet", "Utilitários", "O
 
 EXCLUSIVE_APPS = [
     ("Eonlux Care Center", "/usr/local/bin/eonlux-care-center", "utilities-system-monitor", "Utilitários"),
-    ("Eorlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high", "Utilitários"),
+    ("Eonlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high", "Utilitários"),
     ("Eonlux Store", "/usr/local/bin/eonlux-store", "system-software-install", "Utilitários"),
     ("Eonlux Shell", "/usr/local/bin/eonlux-shell", "utilities-terminal", "Utilitários"),
     ("Eonlux Shell Web", "/usr/local/bin/eonlux-shell-web", "applications-internet", "Internet"),
@@ -1515,6 +1539,7 @@ if __name__ == "__main__":
 EOF
 chmod +x /usr/local/bin/eonlux-panels-layer
 
+# SCRIPT DE BOOT ATUALIZADO E OTIMIZADO
 cat <<'EOF' > /usr/local/bin/eonlux-boot-ready
 #!/bin/bash
 set -euo pipefail
@@ -1528,44 +1553,31 @@ notify_splash() {
     fi
 }
 
-notify_splash "Carregando kernel e modulos do sistema..." 70
-for _ in $(seq 1 30); do
-    if [ -n "${DISPLAY:-}" ] && command -v xdpyinfo >/dev/null 2>&1 && xdpyinfo >/dev/null 2>&1; then
-        break
-    fi
-    sleep 0.10
-done
+notify_splash "Carregando kernel e modulos..." 70
+sleep 0.5
 
-notify_splash "Analisando hardware e dispositivos..." 80
-for _ in $(seq 1 30); do
-    if pgrep -x xfdesktop >/dev/null 2>&1; then
+notify_splash "Iniciando servicos essenciais..." 85
+# Espera no máximo 2 segundos pelo painel ou desktop
+for _ in $(seq 1 20); do
+    if pgrep -x xfce4-panel >/dev/null 2>&1 || pgrep -x xfdesktop >/dev/null 2>&1; then
         break
     fi
-    sleep 0.10
-done
-
-notify_splash "Iniciando servicos essenciais..." 88
-for _ in $(seq 1 30); do
-    if pgrep -x xfce4-panel >/dev/null 2>&1; then
-        xfce4-panel -r >/dev/null 2>&1 || true
-        break
-    fi
-    sleep 0.10
-done
-
-notify_splash "Carregando papel de parede, barra superior e dockbar..." 95
-for _ in $(seq 1 30); do
-    if pgrep -f eonlux-panels-layer >/dev/null 2>&1; then
-        break
-    fi
-    sleep 0.10
+    sleep 0.1
 done
 
 notify_splash "Finalizando area de trabalho..." 100
-sleep 0.15
 
+# Força o encerramento do Plymouth (evita tela preta)
 if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
     plymouth --quit >/dev/null 2>&1 || true
+    # Se não sair em 3 segundos, mata o processo
+    for _ in $(seq 1 10); do
+        if ! pgrep -x plymouthd >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.3
+    done
+    pkill -9 plymouthd >/dev/null 2>&1 || true
 fi
 EOF
 chmod +x /usr/local/bin/eonlux-boot-ready
@@ -1596,6 +1608,7 @@ for user_home in /home/*; do
         cp -f "$PANEL_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
         cp -f "$XFW_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
         cp -f "$XSET_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
+        cp -f "$DESKTOP_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
         chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
 done
