@@ -82,18 +82,44 @@ jobs:
                 chmod -R +x config/includes.chroot/usr/local/bin
               fi
 
-              # Garante logo.png (256x256) no tema do GRUB e em pixmaps do chroot
+              # Garante eonlux-logo.png no tema do GRUB e em pixmaps antes do lb build
               GRUB_THEME_DIR="config/bootloaders/grub-pc/themes/eonlux-legacy"
               PIXMAPS_DIR="config/includes.chroot/usr/share/pixmaps"
               SVG_SRC="$PIXMAPS_DIR/eonlux-logo.svg"
               PNG_DST="$GRUB_THEME_DIR/logo.png"
+              PIXMAP_DST="$PIXMAPS_DIR/eonlux-logo.png"
 
               mkdir -p "$GRUB_THEME_DIR" "$PIXMAPS_DIR"
-              if [ -f "$SVG_SRC" ] && [ ! -f "$PNG_DST" ]; then
-                rsvg-convert -w 256 -h 256 "$SVG_SRC" -o "$PNG_DST"
+
+              FOUND_LOGO=""
+              for candidate in \
+                "$PIXMAP_DST" \
+                "$PNG_DST" \
+                "/workspace/eonlux-logo.png" \
+                "/workspace/live-build/eonlux-logo.png" \
+                "/workspace/assets/eonlux-logo.png" \
+                "/workspace/branding/eonlux-logo.png"
+              do
+                if [ -f "$candidate" ]; then
+                  FOUND_LOGO="$candidate"
+                  break
+                fi
+              done
+
+              if [ -z "$FOUND_LOGO" ]; then
+                FOUND_LOGO=$(find /workspace -maxdepth 5 -iname "eonlux-logo.png" 2>/dev/null | head -n 1 || true)
               fi
-              if [ -f "$PNG_DST" ] && [ ! -f "$PIXMAPS_DIR/eonlux-logo.png" ]; then
-                cp -f "$PNG_DST" "$PIXMAPS_DIR/eonlux-logo.png"
+
+              if [ -n "$FOUND_LOGO" ]; then
+                echo "Usando logotipo encontrado: $FOUND_LOGO"
+                cp -f "$FOUND_LOGO" "$PIXMAP_DST"
+                cp -f "$FOUND_LOGO" "$PNG_DST"
+              elif [ -f "$SVG_SRC" ]; then
+                echo "Convertendo SVG para PNG: $SVG_SRC"
+                rsvg-convert -w 256 -h 256 "$SVG_SRC" -o "$PNG_DST"
+                cp -f "$PNG_DST" "$PIXMAP_DST"
+              else
+                echo "AVISO: eonlux-logo.png não encontrado no repositório."
               fi
 
               # Limpa qualquer resquício, configura e constrói a ISO
