@@ -195,21 +195,21 @@ cat <<'EOF' > "$PANEL_SKEL"
       </property>
     </property>
     <property name="panel-2" type="empty">
-      <property name="position" type="string" value="p=10;x=0;y=16"/>
+      <property name="position" type="string" value="p=10;x=0;y=14"/>
       <property name="length" type="uint" value="1"/>
       <property name="length-adjust" type="bool" value="true"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="disable-struts" type="bool" value="true"/>
       <property name="keep-above" type="bool" value="false"/>
-      <property name="size" type="uint" value="96"/>
-      <property name="icon-size" type="uint" value="62"/>
+      <property name="size" type="uint" value="76"/>
+      <property name="icon-size" type="uint" value="48"/>
       <property name="autohide-behavior" type="uint" value="0"/>
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
-        <value type="double" value="0.023529"/>
-        <value type="double" value="0.082353"/>
-        <value type="double" value="0.160784"/>
-        <value type="double" value="0.720000"/>
+        <value type="double" value="0.027451"/>
+        <value type="double" value="0.094118"/>
+        <value type="double" value="0.188235"/>
+        <value type="double" value="0.780000"/>
       </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="10"/>
@@ -291,6 +291,7 @@ cat <<'EOF' > "$PANEL_SKEL"
 EOF
 
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
+/* Contraste alto padrao para janelas e conteudos GTK 3 */
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) {
     background-color: #041124;
     color: #F2F9FF;
@@ -372,6 +373,7 @@ window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):no
     color: #FFFFFF;
 }
 
+/* Barra superior 100% transparente e sem nenhuma linha */
 window.xfce4-panel:not(.dock-panel),
 window.xfce4-panel:not(.dock-panel):backdrop,
 window#XfcePanelWindow:not(.dock-panel),
@@ -385,11 +387,24 @@ window.eonlux-topbar-menus:backdrop,
 window.eonlux-topbar-menus *,
 window.eonlux-topbar-menus *:backdrop {
     background: none !important;
-    background-color: rgba(0, 0, 0, 0) !important;
+    background-color: transparent !important;
     background-image: none !important;
-    border: 0px none transparent !important;
+    border: none !important;
+    border-width: 0 !important;
     box-shadow: none !important;
     outline: none !important;
+}
+
+.xfce4-panel:not(.dock-panel) separator {
+    background: none !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 0 !important;
 }
 
 #launcher-5,
@@ -410,42 +425,59 @@ window.eonlux-topbar-menus *:backdrop {
 .xfce4-panel:not(.dock-panel) label,
 window.eonlux-topbar-menus menubar > menuitem > label {
     color: #FFFFFF !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65) !important;
 }
 
-window.eonlux-topbar-menus menubar > menuitem:hover > label {
-    color: #29C5FF !important;
+window.eonlux-topbar-menus menubar,
+window.eonlux-topbar-menus menubar > menuitem,
+window.eonlux-topbar-menus menu,
+window.eonlux-topbar-menus menu > menuitem,
+window.eonlux-topbar-menus menu > separator {
+    background: none !important;
+    background-color: rgba(6, 24, 48, 0.90) !important;
+    background-image: none !important;
+    border: none !important;
+    border-width: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 window.eonlux-topbar-menus menu {
-    background-color: rgba(6, 24, 48, 0.96) !important;
-    border: 1px solid rgba(41, 197, 255, 0.34) !important;
-    border-radius: 10px !important;
-    padding: 5px !important;
+    border-radius: 12px !important;
+    padding: 6px !important;
 }
 
-window.eonlux-topbar-menus menu menuitem {
+window.eonlux-topbar-menus menu > menuitem {
+    background-color: transparent !important;
     padding: 6px 14px !important;
-    border-radius: 6px !important;
+    border-radius: 8px !important;
     color: #F2F9FF !important;
 }
 
-window.eonlux-topbar-menus menu menuitem:hover {
-    background-color: #0066CC !important;
+window.eonlux-topbar-menus menu > menuitem:hover {
+    background-color: rgba(41, 197, 255, 0.22) !important;
     color: #FFFFFF !important;
 }
 
+window.eonlux-topbar-menus menu > separator {
+    background-color: transparent !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Dockbar em capsula compacta fiel a referencia visual */
 window.xfce4-panel.dock-panel,
 window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel,
 .xfce4-panel.dock-panel > box {
-    background-color: rgba(8, 28, 56, 0.72) !important;
-    background-image: linear-gradient(180deg, rgba(14, 42, 82, 0.76) 0%, rgba(6, 20, 42, 0.72) 100%) !important;
-    border: 1.5px solid rgba(110, 175, 245, 0.34) !important;
+    background-color: rgba(7, 24, 48, 0.78) !important;
+    background-image: linear-gradient(180deg, rgba(13, 38, 74, 0.82) 0%, rgba(5, 17, 36, 0.78) 100%) !important;
+    border: 1px solid rgba(130, 185, 240, 0.30) !important;
     border-radius: 999px !important;
-    padding: 10px 24px !important;
+    padding: 8px 18px !important;
     margin: 0 !important;
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45) !important;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45) !important;
 }
 
 .xfce4-panel.dock-panel > box > widget,
@@ -455,14 +487,14 @@ window.xfce4-panel.dock-panel:backdrop,
     background-image: none !important;
     border: none !important;
     border-radius: 0 !important;
-    padding: 0 4px !important;
+    padding: 0 2px !important;
     box-shadow: none !important;
 }
 
 .xfce4-panel.dock-panel separator {
-    background-color: rgba(165, 205, 245, 0.24) !important;
+    background-color: rgba(175, 210, 245, 0.20) !important;
     min-width: 1px !important;
-    margin: 12px 10px !important;
+    margin: 10px 7px !important;
 }
 
 .xfce4-panel.dock-panel button,
@@ -475,9 +507,9 @@ window.xfce4-panel.dock-panel:backdrop,
     background-color: transparent !important;
     background-image: none !important;
     border: none !important;
-    border-radius: 16px !important;
-    padding: 6px 8px !important;
-    margin: 0 5px !important;
+    border-radius: 14px !important;
+    padding: 4px 5px !important;
+    margin: 0 3px !important;
     min-width: 0 !important;
     min-height: 0 !important;
     box-shadow: none !important;
@@ -487,7 +519,7 @@ window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel button:hover,
 .xfce4-panel.dock-panel .button:hover,
 .xfce4-panel.dock-panel tasklist button:hover {
-    background-color: rgba(130, 190, 255, 0.16) !important;
+    background-color: rgba(150, 205, 255, 0.14) !important;
 }
 EOF
 
@@ -513,7 +545,7 @@ window.eonlux-start-menu {
     font-family: Inter, Noto Sans, sans-serif;
 }
 .eonlux-sm-panel {
-    background-color: rgba(6, 24, 48, 0.84);
+    background-color: rgba(6, 24, 48, 0.86);
     border: 1px solid rgba(41, 197, 255, 0.34);
     border-radius: 18px;
     padding: 16px 18px;
@@ -545,6 +577,12 @@ button.eonlux-sm-cat.active-cat {
     color: #29C5FF;
     font-weight: 700;
 }
+.eonlux-sm-section {
+    font-size: 11px;
+    font-weight: 700;
+    color: #8FB2D4;
+    margin-top: 2px;
+}
 flowbox, flowboxchild, flowboxchild:hover, flowboxchild:selected, flowboxchild:focus {
     background: none;
     background-color: transparent;
@@ -561,7 +599,7 @@ button.eonlux-sm-icon, button.eonlux-sm-icon:hover, button.eonlux-sm-icon:active
     border: none;
     outline: none;
     box-shadow: none;
-    padding: 8px 6px;
+    padding: 6px 4px;
     color: #F2F9FF;
 }
 button.eonlux-sm-icon:hover label {
@@ -571,6 +609,22 @@ button.eonlux-sm-icon:hover label {
     font-size: 11px;
     font-weight: 500;
     color: #EAF5FF;
+}
+button.eonlux-sm-folder, button.eonlux-sm-folder:hover, button.eonlux-sm-folder:active, button.eonlux-sm-folder:focus {
+    background-color: rgba(2, 11, 24, 0.52);
+    background-image: none;
+    border: 1px solid rgba(41, 197, 255, 0.20);
+    border-radius: 10px;
+    padding: 6px 10px;
+    color: #EAF5FF;
+}
+button.eonlux-sm-folder:hover {
+    border-color: rgba(41, 197, 255, 0.55);
+    color: #29C5FF;
+}
+.eonlux-sm-folder-label {
+    font-size: 11px;
+    font-weight: 500;
 }
 button.eonlux-sm-power {
     background-color: rgba(255, 92, 108, 0.16);
@@ -590,6 +644,15 @@ button.eonlux-sm-power:hover {
 
 CATEGORIES = ["Todos", "Sistema", "Rede", "Multimidia", "Utilitarios"]
 
+EXCLUSIVE_SYSTEM_APPS = [
+    ("Eonlux Care Center", "/usr/local/bin/eonlux-care-center", "utilities-system-monitor", "Sistema"),
+    ("Eorlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high", "Sistema"),
+    ("Eonlux Store", "/usr/local/bin/eonlux-store", "system-software-install", "Sistema"),
+    ("Eonlux Shell", "/usr/local/bin/eonlux-shell", "utilities-terminal", "Utilitarios"),
+    ("Eonlux Shell Web", "/usr/local/bin/eonlux-shell-web", "applications-internet", "Rede"),
+    ("Eonlux Desktop", "/usr/local/bin/eonlux-desktop-settings", "preferences-desktop", "Sistema"),
+]
+
 def map_category(cats_str):
     raw = (cats_str or "").lower()
     if any(k in raw for k in ("network", "webbrowser", "chat")):
@@ -606,7 +669,21 @@ def clean_exec(exec_str):
     return re.sub(r"\s+%[fFuUdDnNickvm]", "", exec_str).strip()
 
 def load_apps():
-    apps = {}
+    items = []
+    seen = set()
+
+    for name, cmd, icon, cat in EXCLUSIVE_SYSTEM_APPS:
+        key = name.lower()
+        if key not in seen:
+            seen.add(key)
+            items.append({
+                "name": name,
+                "cmd": cmd,
+                "icon": icon,
+                "category": cat,
+                "exclusive": True,
+            })
+
     for base in ("/usr/share/applications", os.path.expanduser("~/.local/share/applications")):
         if not os.path.isdir(base):
             continue
@@ -629,14 +706,34 @@ def load_apps():
                     continue
                 name = sec.get("Name", "").strip()
                 cmd = clean_exec(sec.get("Exec", "").strip())
-                if name and cmd and name.lower() not in apps:
-                    apps[name.lower()] = {
+                if name and cmd and name.lower() not in seen:
+                    seen.add(name.lower())
+                    items.append({
                         "name": name,
                         "cmd": cmd,
                         "icon": sec.get("Icon", "application-x-executable").strip(),
                         "category": map_category(sec.get("Categories", "")),
-                    }
-    return sorted(apps.values(), key=lambda x: x["name"].lower())
+                        "exclusive": False,
+                    })
+
+    excl = [x for x in items if x["exclusive"]]
+    others = sorted([x for x in items if not x["exclusive"]], key=lambda x: x["name"].lower())
+    return excl + others
+
+def get_user_folders():
+    home = os.path.expanduser("~")
+    candidates = [
+        ("Pasta Pessoal", home, "user-home"),
+        ("Documentos", os.path.join(home, "Documents"), "folder-documents"),
+        ("Downloads", os.path.join(home, "Downloads"), "folder-download"),
+        ("Imagens", os.path.join(home, "Pictures"), "folder-pictures"),
+        ("Videos", os.path.join(home, "Videos"), "folder-videos"),
+    ]
+    folders = []
+    for label, path, icon in candidates:
+        if os.path.isdir(path):
+            folders.append((label, path, icon))
+    return folders
 
 def make_icon(icon_name, size=40):
     theme = Gtk.IconTheme.get_default()
@@ -665,6 +762,10 @@ def run_cmd(cmd):
         except Exception:
             pass
 
+def open_folder(path):
+    if path and os.path.isdir(path):
+        run_cmd(f"thunar {shlex.quote(path)}")
+
 class MinimalLaunchpadStartMenu(Gtk.Window):
     def __init__(self):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
@@ -688,6 +789,7 @@ class MinimalLaunchpadStartMenu(Gtk.Window):
         Gtk.StyleContext.add_provider_for_screen(screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
 
         self.apps = load_apps()
+        self.folders = get_user_folders()
         self.active_cat = "Todos"
         self.cat_btns = {}
         self.first_cmd = None
@@ -704,14 +806,14 @@ class MinimalLaunchpadStartMenu(Gtk.Window):
         self.set_default_size(mon_w, mon_h)
         self.resize(mon_w, mon_h)
 
-        panel_w = min(580, max(420, int(mon_w * 0.44)))
-        panel_h = min(420, max(310, int(mon_h * 0.48)))
+        panel_w = min(620, max(440, int(mon_w * 0.46)))
+        panel_h = min(490, max(360, int(mon_h * 0.56)))
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.set_halign(Gtk.Align.START)
         outer.set_valign(Gtk.Align.START)
         outer.set_margin_start(12)
-        outer.set_margin_top(34)
+        outer.set_margin_top(30)
         self.add(outer)
 
         self.panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -738,6 +840,11 @@ class MinimalLaunchpadStartMenu(Gtk.Window):
             self.cat_btns[cat] = b
         self.panel.pack_start(cat_box, False, False, 0)
 
+        lbl_apps = Gtk.Label(label="Aplicacoes do Sistema")
+        lbl_apps.set_halign(Gtk.Align.START)
+        lbl_apps.get_style_context().add_class("eonlux-sm-section")
+        self.panel.pack_start(lbl_apps, False, False, 0)
+
         sc = Gtk.ScrolledWindow()
         sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
@@ -752,6 +859,33 @@ class MinimalLaunchpadStartMenu(Gtk.Window):
 
         sc.add(self.flow)
         self.panel.pack_start(sc, True, True, 0)
+
+        if self.folders:
+            lbl_folders = Gtk.Label(label="Pastas do Usuario")
+            lbl_folders.set_halign(Gtk.Align.START)
+            lbl_folders.get_style_context().add_class("eonlux-sm-section")
+            self.panel.pack_start(lbl_folders, False, False, 0)
+
+            folder_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            folder_row.set_homogeneous(True)
+            for label, path, icon in self.folders:
+                fbtn = Gtk.Button()
+                fbtn.set_relief(Gtk.ReliefStyle.NONE)
+                fbtn.get_style_context().add_class("eonlux-sm-folder")
+
+                fbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+                fbox.set_halign(Gtk.Align.CENTER)
+                fbox.pack_start(make_icon(icon, 22), False, False, 0)
+
+                flbl = Gtk.Label(label=label)
+                flbl.set_ellipsize(3)
+                flbl.get_style_context().add_class("eonlux-sm-folder-label")
+                fbox.pack_start(flbl, False, False, 0)
+
+                fbtn.add(fbox)
+                fbtn.connect("clicked", lambda _b, p=path: (open_folder(p), Gtk.main_quit()))
+                folder_row.pack_start(fbtn, True, True, 0)
+            self.panel.pack_start(folder_row, False, False, 0)
 
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         footer.set_halign(Gtk.Align.END)
@@ -798,10 +932,10 @@ class MinimalLaunchpadStartMenu(Gtk.Window):
 
             vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             vb.set_halign(Gtk.Align.CENTER)
-            vb.pack_start(make_icon(app["icon"], 40), False, False, 0)
+            vb.pack_start(make_icon(app["icon"], 38), False, False, 0)
 
             lbl = Gtk.Label(label=app["name"])
-            lbl.set_max_width_chars(13)
+            lbl.set_max_width_chars(14)
             lbl.set_ellipsize(3)
             lbl.set_justify(Gtk.Justification.CENTER)
             lbl.get_style_context().add_class("eonlux-sm-label")
@@ -1046,7 +1180,7 @@ class MinimalLaunchpad(Gtk.Window):
 
         shell_w = min(820, max(560, int(mon_w * 0.62)))
         shell_h = min(440, max(330, int(mon_h * 0.50)))
-        top_pad = max(36, mon_h - 134 - shell_h)
+        top_pad = max(36, mon_h - 110 - shell_h)
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.set_halign(Gtk.Align.CENTER)
@@ -1182,7 +1316,7 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gtk, Gdk
+from gi.repository import Gtk
 
 PINNED_CLASSES = {
     "thunar",
@@ -1203,29 +1337,6 @@ def run_cmd(args):
         return res.stdout.strip()
     except Exception:
         return ""
-
-def get_panel_windows():
-    out = run_cmd(["wmctrl", "-lG"])
-    top_ids = []
-    dock_candidates = []
-    if not out:
-        return top_ids, None
-    for line in out.splitlines():
-        parts = line.split(None, 7)
-        if len(parts) < 8:
-            continue
-        win_id = parts[0]
-        y = int(parts[3])
-        h = int(parts[5])
-        title = parts[7]
-        if "xfce4-panel" in title or "EonLux Top MenuBar" in title:
-            if y <= 60:
-                top_ids.append(win_id)
-            else:
-                dock_candidates.append((y, h, win_id))
-    dock_candidates.sort(key=lambda item: item[0], reverse=True)
-    dock_id = dock_candidates[0][2] if dock_candidates else None
-    return top_ids, dock_id
 
 def sync_dock_appearance():
     for w in Gtk.Window.list_toplevels():
