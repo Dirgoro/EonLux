@@ -78,7 +78,9 @@ jobs:
               # Garante permissão de execução nos scripts criados via navegador
               chmod +x auto/config auto/build auto/clean 2>/dev/null || true
               find config/hooks -type f -exec chmod +x {} + 2>/dev/null || true
-              find config/includes.chroot/usr/local/bin -type f -exec chmod +x {} + 2>/dev/null || true
+              if [ -d config/includes.chroot/usr/local/bin ]; then
+                chmod -R +x config/includes.chroot/usr/local/bin
+              fi
 
               # Garante logo.png (256x256) no tema do GRUB e em pixmaps do chroot
               GRUB_THEME_DIR="config/bootloaders/grub-pc/themes/eonlux-legacy"
