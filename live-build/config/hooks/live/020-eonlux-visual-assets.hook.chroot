@@ -1,508 +1,184 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Gerando ativos visuais, barra superior sem marcas de divisao e dockbar uniforme..."
+echo "[EonLux] Configurando bootloader visual (GRUB e ISOLINUX) conforme Bootloader_2.jpg..."
 
-XFWM_DIR="/usr/share/themes/EonLux-Dark/xfwm4"
-ICON_SVG_DIR="/usr/share/icons/hicolor/scalable/apps"
-ICON_32_DIR="/usr/share/icons/hicolor/32x32/apps"
-ICON_48_DIR="/usr/share/icons/hicolor/48x48/apps"
-BG_DIR="/usr/share/backgrounds/eonlux"
-XFCONF_SKEL_DIR="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml"
-mkdir -p "$XFWM_DIR" "$ICON_SVG_DIR" "$ICON_32_DIR" "$ICON_48_DIR" "$BG_DIR" "/usr/share/pixmaps" "$XFCONF_SKEL_DIR"
+GRUB_THEME_DIR="/boot/grub/themes/eonlux-legacy"
+LB_THEME_DIR="/usr/share/grub/themes/eonlux-legacy"
+PIXMAPS_DIR="/usr/share/pixmaps"
 
-# Botoes das janelas em quadrados proximos e alinhados:
-# Minimizar = quadrado verde | Maximizar = quadrado amarelo | Fechar = quadrado vermelho
-gerar_botao_quadrado_xfwm() {
-    local arquivo="$1"
-    local fill_cor="$2"
-    local stroke_cor="$3"
+mkdir -p "$GRUB_THEME_DIR" "$LB_THEME_DIR" "$PIXMAPS_DIR"
 
-    cat > "$arquivo" <<EOF
-<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18">
-  <rect x="3" y="3" width="12" height="12" rx="2" fill="${fill_cor}" stroke="${stroke_cor}" stroke-width="1.3"/>
-</svg>
-EOF
-}
-
-for estado in active prelight pressed inactive; do
-    if [ "$estado" = "inactive" ]; then
-        gerar_botao_quadrado_xfwm "${XFWM_DIR}/hide-${estado}.svg" "#2A4D3A" "#3B6B50"
-        gerar_botao_quadrado_xfwm "${XFWM_DIR}/maximize-${estado}.svg" "#544A24" "#756733"
-        gerar_botao_quadrado_xfwm "${XFWM_DIR}/maximize-toggled-${estado}.svg" "#544A24" "#756733"
-        gerar_botao_quadrado_xfwm "${XFWM_DIR}/close-${estado}.svg" "#5A2A2E" "#7D3B41"
-    else
-        gerar_botao_quadrado_xfwm "${XFWM_DIR}/hide-${estado}.svg" "#2ECC71" "#58D68D"
-        gerar_botao_quadrado_xfwm "${XFWM_DIR}/maximize-${estado}.svg" "#F1C40F" "#F7DC6F"
-        gerar_botao_quadrado_xfwm "${XFWM_DIR}/maximize-toggled-${estado}.svg" "#F39C12" "#F8C471"
-        gerar_botao_quadrado_xfwm "${XFWM_DIR}/close-${estado}.svg" "#E74C3C" "#FF6B6B"
-    fi
-done
-
-cat > "${XFWM_DIR}/themerc" <<'EOF'
-active_text_color=#E6F4FF
-inactive_text_color=#7A96B2
-title_shadow_active=false
-title_shadow_inactive=false
-button_spacing=2
-button_offset=6
-maximized_border_width=0
-border_width=2
-title_horizontal_offset=8
-title_vertical_offset_center=0
-full_width_title=true
-EOF
-
-cat > "${XFWM_DIR}/title-1-active.svg" <<'EOF'
-<svg xmlns="http://www.w3.org/2000/svg" width="2" height="28" viewBox="0 0 2 28">
-  <rect width="2" height="28" fill="#061830"/>
-  <rect y="27" width="2" height="1" fill="#29C5FF" fill-opacity="0.24"/>
-</svg>
-EOF
-
-cat > "${XFWM_DIR}/title-1-inactive.svg" <<'EOF'
-<svg xmlns="http://www.w3.org/2000/svg" width="2" height="28" viewBox="0 0 2 28">
-  <rect width="2" height="28" fill="#020B18"/>
-  <rect y="27" width="2" height="1" fill="#084C7F" fill-opacity="0.35"/>
-</svg>
-EOF
-
-for n in 2 3 4 5; do
-    cp "${XFWM_DIR}/title-1-active.svg" "${XFWM_DIR}/title-${n}-active.svg"
-    cp "${XFWM_DIR}/title-1-inactive.svg" "${XFWM_DIR}/title-${n}-inactive.svg"
-done
-
-# Botoes no lado direito (|HMC): Minimizar, Maximizar, Fechar
-cat <<'EOF' > "${XFCONF_SKEL_DIR}/xfwm4.xml"
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="xfwm4" version="1.0">
-  <property name="general" type="empty">
-    <property name="theme" type="string" value="EonLux-Dark"/>
-    <property name="button_layout" type="string" value="|HMC"/>
-    <property name="title_alignment" type="string" value="left"/>
-    <property name="use_compositing" type="bool" value="true"/>
-  </property>
-</channel>
-EOF
-
-# CSS do painel XFCE:
-# - Barra superior totalmente limpa, sem linhas ou marcas de divisao
-# - Dockbar suspensa com cantos arredondados e mesmo fundo normal em todos os itens (incluindo tasklist)
-mkdir -p /etc/skel/.config/gtk-3.0
-cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
-.xfce4-panel:not(.dock-panel),
-.xfce4-panel:not(.dock-panel) *,
-.xfce4-panel:not(.dock-panel) separator,
-.xfce4-panel:not(.dock-panel) .separator,
-.xfce4-panel:not(.dock-panel) widget,
-.xfce4-panel:not(.dock-panel) box,
-.xfce4-panel:not(.dock-panel) button,
-.xfce4-panel:not(.dock-panel) menubar,
-.xfce4-panel:not(.dock-panel) menuitem {
-    background: none !important;
-    background-color: transparent !important;
-    background-image: none !important;
-    border: none !important;
-    border-width: 0 !important;
-    border-image: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-.xfce4-panel:not(.dock-panel) separator,
-.xfce4-panel:not(.dock-panel) .separator {
-    min-width: 0 !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    opacity: 0 !important;
-}
-
-.xfce4-panel.dock-panel {
-    background-color: rgba(2, 11, 24, 0.56);
-    border: 1px solid rgba(41, 197, 255, 0.45);
-    border-radius: 18px;
-    padding: 4px 10px;
-    margin-bottom: 10px;
-    box-shadow: 0 6px 18px rgba(0, 102, 204, 0.28);
-}
-
-.xfce4-panel.dock-panel button,
-.xfce4-panel.dock-panel .button,
-.xfce4-panel.dock-panel tasklist button,
-.xfce4-panel.dock-panel tasklist button:checked,
-.xfce4-panel.dock-panel tasklist button:active,
-.xfce4-panel.dock-panel tasklist button:focus,
-.xfce4-panel.dock-panel tasklist button:selected {
-    background-color: rgba(6, 24, 48, 0.62);
-    background-image: none;
-    border: 1px solid rgba(41, 197, 255, 0.24);
-    border-radius: 12px;
-    padding: 3px 6px;
-    margin: 0 3px;
-    box-shadow: none;
-    outline: none;
-}
-
-.xfce4-panel.dock-panel button:hover,
-.xfce4-panel.dock-panel .button:hover,
-.xfce4-panel.dock-panel tasklist button:hover {
-    background-color: rgba(0, 102, 204, 0.58);
-    border-color: rgba(41, 197, 255, 0.60);
-}
-EOF
-
-# Gera PNG 32x32 para eonlux-launchpad
-python3 - <<'PY'
-import struct, zlib, math
-
-w = h = 32
-raw = bytearray()
-dots = [
-    (9, 9, (41, 197, 255)),
-    (16, 9, (0, 102, 204)),
-    (23, 9, (8, 76, 127)),
-    (9, 16, (0, 102, 204)),
-    (16, 16, (230, 244, 255)),
-    (23, 16, (41, 197, 255)),
-    (9, 23, (8, 76, 127)),
-    (16, 23, (41, 197, 255)),
-    (23, 23, (0, 102, 204)),
-]
-radius = 2.6
-
-for y in range(h):
-    raw.append(0)
-    for x in range(w):
-        r, g, b, a = 2, 11, 24, 230
-        for dx, dy, (dr, dg, db) in dots:
-            dist = math.hypot(x - dx, y - dy)
-            if dist <= radius + 0.6:
-                t = max(0.0, min(1.0, (radius + 0.6 - dist) / 1.2))
-                r = int(r * (1 - t) + dr * t)
-                g = int(g * (1 - t) + dg * t)
-                b = int(b * (1 - t) + db * t)
-                a = 255
-        raw.extend((r, g, b, a))
-
-def chunk(tag, data):
-    return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
-
-ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
-png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
-with open("/usr/share/icons/hicolor/32x32/apps/eonlux-launchpad.png", "wb") as f:
-    f.write(png)
-PY
-
-cat > "${ICON_SVG_DIR}/eonlux-logo.svg" <<'EOF'
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-  <circle cx="24" cy="24" r="20" fill="#020B18" stroke="#29C5FF" stroke-width="2.5"/>
-  <path d="M8 26 Q24 14 40 24" fill="none" stroke="#29C5FF" stroke-width="3" stroke-linecap="round"/>
-  <path d="M10 31 Q24 21 38 30" fill="none" stroke="#0066CC" stroke-width="2.5" stroke-linecap="round"/>
-</svg>
-EOF
-
-python3 - <<'PY'
-import struct, zlib, math
-
-w = h = 32
-cx = cy = 15.5
-raw = bytearray()
-for y in range(h):
-    raw.append(0)
-    for x in range(w):
-        dx = x - cx
-        dy = y - cy
-        dist = math.hypot(dx, dy)
-        r, g, b, a = 0, 0, 0, 0
-        if dist <= 13.5:
-            r, g, b, a = 2, 11, 24, 255
-        if 12.0 <= dist <= 13.8:
-            r, g, b, a = 41, 197, 255, 255
-        arc1 = abs((dy + 1.5) - (-0.045 * (dx * dx) + 3.5))
-        if dist < 11.5 and arc1 <= 1.2:
-            r, g, b, a = 41, 197, 255, 255
-        arc2 = abs((dy - 2.5) - (-0.035 * (dx * dx) + 2.5))
-        if dist < 10.5 and arc2 <= 1.0:
-            r, g, b, a = 0, 102, 204, 255
-        raw.extend((r, g, b, a))
-
-def chunk(tag, data):
-    return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
-
-ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
-png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
-for dst in ("/usr/share/icons/hicolor/32x32/apps/eonlux-logo.png",
-            "/usr/share/icons/hicolor/48x48/apps/eonlux-logo.png",
-            "/usr/share/pixmaps/eonlux-logo.png"):
-    with open(dst, "wb") as f:
-        f.write(png)
-PY
-
-if [ ! -f "${BG_DIR}/eonlux-wallpaper-1.jpg" ] && [ ! -f "${BG_DIR}/eonlux-wallpaper-1.png" ]; then
-    python3 - <<'PY'
-import struct, zlib, math
-
-w, h = 1920, 1200
-cx, cy = w * 0.5, h * 0.45
-max_d = math.hypot(cx, cy)
-raw = bytearray()
-for y in range(h):
-    raw.append(0)
-    for x in range(w):
-        t = min(1.0, math.hypot(x - cx, y - cy) / max_d)
-        k = (1.0 - t) ** 1.6
-        r = int(2 + k * 10)
-        g = int(11 + k * 42)
-        b = int(24 + k * 82)
-        raw.extend((r, g, b))
-
-def chunk(tag, data):
-    return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
-
-ihdr = struct.pack("!IIBBBBB", w, h, 8, 2, 0, 0, 0)
-png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
-with open("/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png", "wb") as f:
-    f.write(png)
-PY
-fi
-
-WALLPAPER_DEFAULT="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
-[ ! -f "$WALLPAPER_DEFAULT" ] && WALLPAPER_DEFAULT="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png"
-
-cat <<EOF > "${XFCONF_SKEL_DIR}/xfce4-desktop.xml"
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="xfce4-desktop" version="1.0">
-  <property name="backdrop" type="empty">
-    <property name="screen0" type="empty">
-      <property name="monitor0" type="empty">
-        <property name="workspace0" type="empty">
-          <property name="color-style" type="int" value="0"/>
-          <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="${WALLPAPER_DEFAULT}"/>
-        </property>
-      </property>
-      <property name="monitorVirtual1" type="empty">
-        <property name="workspace0" type="empty">
-          <property name="color-style" type="int" value="0"/>
-          <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="${WALLPAPER_DEFAULT}"/>
-        </property>
-      </property>
-      <property name="monitor1" type="empty">
-        <property name="workspace0" type="empty">
-          <property name="color-style" type="int" value="0"/>
-          <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="${WALLPAPER_DEFAULT}"/>
-        </property>
-      </property>
-    </property>
-  </property>
-  <property name="desktop-icons" type="empty">
-    <property name="style" type="int" value="0"/>
-    <property name="file-icons" type="empty">
-      <property name="show-home" type="bool" value="false"/>
-      <property name="show-filesystem" type="bool" value="false"/>
-      <property name="show-trash" type="bool" value="false"/>
-      <property name="show-removable" type="bool" value="false"/>
-    </property>
-  </property>
-</channel>
-EOF
-
-for app_file in /usr/share/applications/exo-mail-reader.desktop \
-                /usr/share/applications/xfce4-mail-reader.desktop \
-                /usr/share/applications/xfce4-about.desktop; do
-    if [ -f "$app_file" ]; then
-        if grep -q "^NoDisplay=" "$app_file"; then
-            sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$app_file"
-        else
-            echo "NoDisplay=true" >> "$app_file"
-        fi
-    fi
-done
-
-mkdir -p /etc/xdg/autostart
-if [ -f /etc/xdg/autostart/nm-applet.desktop ]; then
-    sed -i 's/^NotShowIn=.*/NotShowIn=KDE;GNOME;/' /etc/xdg/autostart/nm-applet.desktop 2>/dev/null || true
-fi
-
-cat <<'EOF' > /usr/local/bin/eonlux-apply-desktop
-#!/bin/bash
-
-WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
-[ ! -f "$WALLPAPER" ] && WALLPAPER="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.png"
-
-for _ in $(seq 1 50); do
-    if pgrep -x xfwm4 >/dev/null && pgrep -x xfdesktop >/dev/null && pgrep -x xfce4-panel >/dev/null; then
+SRC_LOGO=""
+for candidate in \
+    "/usr/share/pixmaps/eonlux-logo.png" \
+    "/usr/share/eonlux/eonlux-logo.png" \
+    "/etc/eonlux/eonlux-logo.png"
+do
+    if [ -f "$candidate" ]; then
+        SRC_LOGO="$candidate"
         break
     fi
-    sleep 0.1
 done
 
-if command -v xrandr >/dev/null 2>&1; then
-    for out in $(xrandr --query | awk '/ connected/{print $1}'); do
-        xrandr --output "$out" --auto 2>/dev/null || true
-    done
+if [ -n "$SRC_LOGO" ] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$SRC_LOGO" "$PIXMAPS_DIR/eonlux-logo.png" "$GRUB_THEME_DIR/logo.png" <<'PY'
+import sys
+from PIL import Image, ImageDraw
+
+src_path, pix_out, grub_out = sys.argv[1], sys.argv[2], sys.argv[3]
+im = Image.open(src_path).convert("RGBA")
+px = im.load()
+w, h = im.size
+
+# Remove fundo branco externo conectado às bordas preservando o brilho interno do logo
+visited = set()
+stack = []
+for x in range(w):
+    stack.append((x, 0))
+    stack.append((x, h - 1))
+for y in range(h):
+    stack.append((0, y))
+    stack.append((w - 1, y))
+
+def is_white_bg(rgba):
+    r, g, b, a = rgba
+    return a > 0 and r >= 242 and g >= 242 and b >= 242
+
+while stack:
+    x, y = stack.pop()
+    if (x, y) in visited or x < 0 or y < 0 or x >= w or y >= h:
+        continue
+    visited.add((x, y))
+    if is_white_bg(px[x, y]):
+        px[x, y] = (0, 0, 0, 0)
+        stack.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
+
+bbox = im.getbbox()
+if bbox:
+    im = im.crop(bbox)
+
+# Normaliza em quadrado de 220x220 mantendo proporção
+canvas_size = 220
+max_side = max(im.width, im.height)
+scale = (canvas_size - 16) / max(1, max_side)
+nw = max(1, int(round(im.width * scale)))
+nh = max(1, int(round(im.height * scale)))
+resized = im.resize((nw, nh), Image.LANCZOS)
+
+final_im = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
+final_im.paste(resized, ((canvas_size - nw) // 2, (canvas_size - nh) // 2), resized)
+
+final_im.save(pix_out)
+final_im.save(grub_out)
+
+# Gera fundo 1920x1080 no estilo da imagem Bootloader_2.jpg
+bg_w, bg_h = 1920, 1080
+bg = Image.new("RGBA", (bg_w, bg_h), (4, 13, 30, 255))
+draw = ImageDraw.Draw(bg, "RGBA")
+
+for y in range(bg_h):
+    t = y / max(1, bg_h - 1)
+    r = int(4 + 2 * t)
+    g = int(14 + 8 * t)
+    b = int(32 + 20 * t)
+    draw.line([(0, y), (bg_w, y)], fill=(r, g, b, 255))
+
+# Faixa de luz ciano no topo
+for i in range(1, 70):
+    alpha = max(0, int(90 * (1 - i / 70.0) ** 2))
+    draw.line([(0, i), (bg_w, i)], fill=(35, 195, 255, alpha))
+draw.line([(0, 1), (bg_w, 1)], fill=(130, 230, 255, 190), width=2)
+
+# Arcos decorativos sutis nos cantos superior esquerdo e inferior direito
+draw.arc([-260, -140, 420, 440], start=10, end=110, fill=(45, 145, 245, 70), width=3)
+draw.arc([bg_w - 420, bg_h - 440, bg_w + 260, bg_h + 140], start=190, end=290, fill=(45, 145, 245, 70), width=3)
+
+bg.convert("RGB").save("/boot/grub/themes/eonlux-legacy/background.png")
+bg.convert("RGB").save("/usr/share/grub/themes/eonlux-legacy/background.png")
+PY
 fi
 
-RES=$(xrandr --current 2>/dev/null | grep -oE '[0-9]+x[0-9]+\+' | head -n1 | tr -d '+')
-WIDTH=${RES%x*}
-HEIGHT=${RES#*x}
-WIDTH=${WIDTH:-1280}
-HEIGHT=${HEIGHT:-720}
+cp -f "$GRUB_THEME_DIR/logo.png" "$LB_THEME_DIR/logo.png" 2>/dev/null || true
 
-if [ "$HEIGHT" -le 640 ]; then
-    DPI=96
-    TOP_SIZE=24
-    TOP_ICON=14
-    DOCK_SIZE=40
-    DOCK_ICON=26
-elif [ "$WIDTH" -ge 3200 ] || [ "$HEIGHT" -ge 2000 ]; then
-    DPI=192
-    TOP_SIZE=42
-    TOP_ICON=24
-    DOCK_SIZE=68
-    DOCK_ICON=48
-elif [ "$WIDTH" -ge 2400 ] || [ "$HEIGHT" -ge 1400 ]; then
-    DPI=144
-    TOP_SIZE=34
-    TOP_ICON=20
-    DOCK_SIZE=54
-    DOCK_ICON=38
-else
-    DPI=96
-    TOP_SIZE=28
-    TOP_ICON=16
-    DOCK_SIZE=46
-    DOCK_ICON=30
+cat <<'EOF' > "$GRUB_THEME_DIR/theme.txt"
+title-text: "EonLux Legacy"
+title-font: "DejaVu Sans Bold 18"
+title-color: "#E8F4FF"
+desktop-image: "background.png"
+desktop-color: "#040E1E"
+terminal-font: "DejaVu Sans Mono 14"
+message-font: "DejaVu Sans 14"
+message-color: "#DCEEFF"
+message-bg-color: "#061936"
+
++ image {
+    top = 11%
+    left = 50% - 110
+    width = 220
+    height = 220
+    file = "logo.png"
+}
+
++ boot_menu {
+    left = 31%
+    top = 39%
+    width = 38%
+    height = 33%
+    item_font = "DejaVu Sans 16"
+    selected_item_font = "DejaVu Sans Bold 16"
+    item_color = "#DCEEFF"
+    selected_item_color = "#040E1E"
+    selected_item_pixmap_style = "selected_box_*.png"
+    item_height = 36
+    item_padding = 8
+    item_spacing = 4
+    icon_width = 0
+    icon_height = 0
+    menu_pixmap_style = "menu_box_*.png"
+}
+
++ label {
+    top = 87%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "EonLux Legacy"
+    font = "DejaVu Sans 15"
+    color = "#C7E2FF"
+}
+EOF
+
+cp -f "$GRUB_THEME_DIR/theme.txt" "$LB_THEME_DIR/theme.txt"
+
+# Gera pixmaps de caixa do menu com borda azul e barra de seleção clara
+if command -v python3 >/dev/null 2>&1; then
+    python3 - "$GRUB_THEME_DIR" "$LB_THEME_DIR" <<'PY'
+import sys
+from PIL import Image, ImageDraw
+
+dirs = sys.argv[1:]
+
+for d in dirs:
+    menu_bg = Image.new("RGBA", (600, 320), (6, 22, 52, 225))
+    draw = ImageDraw.Draw(menu_bg, "RGBA")
+    draw.rectangle([1, 1, 598, 318], outline=(38, 132, 235, 190), width=2)
+    draw.rectangle([24, 54, 576, 56], fill=(38, 132, 235, 175))
+    menu_bg.save(f"{d}/menu_box_c.png")
+
+    sel_bg = Image.new("RGBA", (540, 36), (242, 248, 255, 255))
+    sel_bg.save(f"{d}/selected_box_c.png")
+PY
 fi
 
-# Botoes no lado direito (|HMC): Minimizar, Maximizar, Fechar
-xfconf-query -c xfwm4 -p /general/theme -n -t string -s "EonLux-Dark" 2>/dev/null || true
-xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "|HMC" 2>/dev/null || true
-xfconf-query -c xfwm4 -p /general/title_alignment -n -t string -s "left" 2>/dev/null || true
-
-xfconf-query -c xsettings -p /Xft/DPI -n -t int -s "$DPI" 2>/dev/null || true
-xfconf-query -c xfce4-panel -p /panels/panel-1/size -n -t uint -s "$TOP_SIZE" 2>/dev/null || true
-xfconf-query -c xfce4-panel -p /panels/panel-1/icon-size -n -t uint -s "$TOP_ICON" 2>/dev/null || true
-xfconf-query -c xfce4-panel -p /panels/panel-2/size -n -t uint -s "$DOCK_SIZE" 2>/dev/null || true
-xfconf-query -c xfce4-panel -p /panels/panel-2/icon-size -n -t uint -s "$DOCK_ICON" 2>/dev/null || true
-
-# Mantem o panel-2 ancorado na base central e bloqueado contra movimentacao
-xfconf-query -c xfce4-panel -p /panels/panel-2/position -n -t string -s "p=10;x=0;y=0" 2>/dev/null || true
-xfconf-query -c xfce4-panel -p /panels/panel-2/position-locked -n -t bool -s true 2>/dev/null || true
-
-xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || true
-xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-home -n -t bool -s false 2>/dev/null || true
-xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-filesystem -n -t bool -s false 2>/dev/null || true
-xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-trash -n -t bool -s false 2>/dev/null || true
-xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-removable -n -t bool -s false 2>/dev/null || true
-
-CONNECTED_OUTS=$(xrandr --query 2>/dev/null | awk '/ connected/{print $1}')
-for monitor in monitor0 monitorVirtual1 monitor1 Virtual1 eDP-1 LVDS-1 HDMI-1 DP-1 VGA-1 $CONNECTED_OUTS; do
-    xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${monitor}/workspace0/image-style" -n -t int -s 5 2>/dev/null || true
-    xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${monitor}/workspace0/last-image" -n -t string -s "$WALLPAPER" 2>/dev/null || true
-done
-
-for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep "last-image" || true); do
-    xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null || true
-done
-for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep "image-style" || true); do
-    xfconf-query -c xfce4-desktop -p "$prop" -s 5 2>/dev/null || true
-done
-
-xfdesktop --reload 2>/dev/null || true
-sleep 0.35
-sudo /usr/bin/plymouth quit 2>/dev/null || true
+# Configura /etc/default/grub para usar o tema e resolução limpa
+if [ -f /etc/default/grub ]; then
+    sed -i '/^GRUB_THEME=/d' /etc/default/grub
+    sed -i '/^GRUB_GFXMODE=/d' /etc/default/grub
+    sed -i '/^GRUB_DISTRIBUTOR=/d' /etc/default/grub
+    cat <<'EOF' >> /etc/default/grub
+GRUB_DISTRIBUTOR="EonLux Legacy"
+GRUB_GFXMODE="1280x720,1024x768,auto"
+GRUB_THEME="/boot/grub/themes/eonlux-legacy/theme.txt"
 EOF
-chmod +x /usr/local/bin/eonlux-apply-desktop
-
-cat <<'EOF' > /usr/local/bin/eonlux-dock-layer
-#!/usr/bin/env python3
-import subprocess
-import time
-import gi
-
-gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk
-
-
-def get_screen_height():
-    display = Gdk.Display.get_default()
-    if display:
-        primary = display.get_primary_monitor() or display.get_monitor(0)
-        if primary:
-            return primary.get_geometry().height
-    screen = Gdk.Screen.get_default()
-    return screen.get_height() if screen else 768
-
-
-def get_pointer_y():
-    display = Gdk.Display.get_default()
-    if display:
-        seat = display.get_default_seat()
-        if seat and seat.get_pointer():
-            _, _, y = seat.get_pointer().get_position()
-            return y
-    return 0
-
-
-def run_wmctrl(args):
-    try:
-        subprocess.run(["wmctrl"] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    except Exception:
-        pass
-
-
-def main():
-    Gdk.init([])
-    elevated = False
-    while True:
-        h = get_screen_height()
-        y = get_pointer_y()
-        dock_zone_y = h - max(52, int(h * 0.07))
-
-        if y >= dock_zone_y:
-            if not elevated:
-                run_wmctrl(["-r", "xfce4-panel", "-b", "add,above"])
-                elevated = True
-        else:
-            if elevated:
-                run_wmctrl(["-r", "xfce4-panel", "-b", "remove,above"])
-                run_wmctrl(["-a", ":ACTIVE:"])
-                elevated = False
-
-        time.sleep(0.06)
-
-
-if __name__ == "__main__":
-    main()
-EOF
-chmod +x /usr/local/bin/eonlux-dock-layer
-
-mkdir -p /etc/udev/rules.d
-cat <<'EOF' > /etc/udev/rules.d/95-eonlux-display-hotplug.rules
-ACTION=="change", SUBSYSTEM=="drm", RUN+="/usr/bin/su -s /bin/bash -c 'DISPLAY=:0 /usr/local/bin/eonlux-apply-desktop &' live"
-EOF
-
-cat <<'EOF' > /etc/xdg/autostart/eonlux-apply-desktop.desktop
-[Desktop Entry]
-Type=Application
-Name=EonLux Desktop Setup
-Exec=/usr/local/bin/eonlux-apply-desktop
-OnlyShowIn=XFCE;
-NoDisplay=true
-EOF
-
-cat <<'EOF' > /etc/xdg/autostart/eonlux-dock-layer.desktop
-[Desktop Entry]
-Type=Application
-Name=EonLux Dock Layer Controller
-Exec=/usr/local/bin/eonlux-dock-layer
-OnlyShowIn=XFCE;
-NoDisplay=true
-EOF
-
-gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
-echo "[EonLux Legacy] Ativos visuais aplicados com sucesso."
+fi
