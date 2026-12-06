@@ -60,45 +60,59 @@ frame_border_left=2
 frame_border_right=2
 EOF
 
-render_xfwm_btn() {
-    local name="$1"
-    local color="$2"
-    local symbol_svg="$3"
-    local out_dir="/usr/share/themes/EonLux-Dark/xfwm4"
+if command -v rsvg-convert >/dev/null 2>&1; then
+    python3 - <<'PY'
+import os
+import shutil
+import subprocess
 
-    cat <<EOF> "/tmp/${name}.svg"
-<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" width="24" height="24" viewBox="0 0 24 24">
-  <circle cx="12" cy="12" r="9.5" fill="${color}"/>
-  ${symbol_svg}
-</svg>
-EOF
+out_dir = "/usr/share/themes/EonLux-Dark/xfwm4"
+svg_ns = "http://" + "www.w3.org/2000/svg"
 
-    if command -v rsvg-convert >/dev/null 2>&1; then
-        rsvg-convert -w 24 -h 24 "/tmp/${name}.svg" -o "${out_dir}/${name}.png"
-        for st in active inactive prelight pressed; do
-            cp -f "${out_dir}/${name}.png" "${out_dir}/${name}-${st}.png"
-        done
-    fi
-    rm -f "/tmp/${name}.svg"
-}
+btns = [
+    ("minimize", "#29C5FF", '<line x1="8" y1="13" x2="16" y2="13" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/>'),
+    ("maximize", "#0066CC", '<rect x="8" y="8" width="8" height="8" rx="1.5" fill="none" stroke="#E6F4FF" stroke-width="2"/>'),
+    ("close", "#FF5C6C", '<line x1="8.5" y1="8.5" x2="15.5" y2="15.5" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/><line x1="15.5" y1="8.5" x2="8.5" y2="15.5" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/>'),
+]
 
-render_xfwm_btn "minimize" "#29C5FF" '<line x1="8" y1="13" x2="16" y2="13" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/>'
-render_xfwm_btn "maximize" "#0066CC" '<rect x="8" y="8" width="8" height="8" rx="1.5" fill="none" stroke="#E6F4FF" stroke-width="2"/>'
-render_xfwm_btn "close" "#FF5C6C" '<line x1="8.5" y1="8.5" x2="15.5" y2="15.5" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/><line x1="15.5" y1="8.5" x2="8.5" y2="15.5" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/>'
+for name, color, symbol_svg in btns:
+    svg_path = f"/tmp/{name}.svg"
+    png_path = os.path.join(out_dir, f"{name}.png")
+    with open(svg_path, "w", encoding="utf-8") as f:
+        f.write(
+            f'<svg xmlns="{svg_ns}" width="24" height="24" viewBox="0 0 24 24">'
+            f'<circle cx="12" cy="12" r="9.5" fill="{color}"/>'
+            f'{symbol_svg}'
+            f'</svg>\n'
+        )
+    subprocess.run(["rsvg-convert", "-w", "24", "-h", "24", svg_path, "-o", png_path], check=True)
+    for st in ("active", "inactive", "prelight", "pressed"):
+        shutil.copyfile(png_path, os.path.join(out_dir, f"{name}-{st}.png"))
+    os.remove(svg_path)
 
-for base_piece in top-left top-right top-mid left-mid right-mid bottom-left bottom-right bottom-mid title-1-left title-1-right title-2-left title-2-right title-3-left title-3-right title-4-left title-4-right title-5-left title-5-right; do
-    if command -v rsvg-convert >/dev/null 2>&1; then
-        cat <<EOF> "/tmp/${base_piece}.svg"
-<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" width="16" height="28" viewBox="0 0 16 28">
-  <rect x="0" y="0" width="16" height="28" fill="#061830"/>
-  <rect x="0" y="26" width="16" height="2" fill="#29C5FF" fill-opacity="0.35"/>
-</svg>
-EOF
-        rsvg-convert -w 16 -h 28 "/tmp/${base_piece}.svg" -o "/usr/share/themes/EonLux-Dark/xfwm4/${base_piece}-active.png"
-        rsvg-convert -w 16 -h 28 "/tmp/${base_piece}.svg" -o "/usr/share/themes/EonLux-Dark/xfwm4/${base_piece}-inactive.png"
-        rm -f "/tmp/${base_piece}.svg"
-    fi
-done
+pieces = [
+    "top-left", "top-right", "top-mid", "left-mid", "right-mid",
+    "bottom-left", "bottom-right", "bottom-mid",
+    "title-1-left", "title-1-right", "title-2-left", "title-2-right",
+    "title-3-left", "title-3-right", "title-4-left", "title-4-right",
+    "title-5-left", "title-5-right",
+]
+
+for piece in pieces:
+    svg_path = f"/tmp/{piece}.svg"
+    with open(svg_path, "w", encoding="utf-8") as f:
+        f.write(
+            f'<svg xmlns="{svg_ns}" width="16" height="28" viewBox="0 0 16 28">'
+            f'<rect x="0" y="0" width="16" height="28" fill="#061830"/>'
+            f'<rect x="0" y="26" width="16" height="2" fill="#29C5FF" fill-opacity="0.35"/>'
+            f'</svg>\n'
+        )
+    for state in ("active", "inactive"):
+        out_png = os.path.join(out_dir, f"{piece}-{state}.png")
+        subprocess.run(["rsvg-convert", "-w", "16", "-h", "28", svg_path, "-o", out_png], check=True)
+    os.remove(svg_path)
+PY
+fi
 
 XFW_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
 cat <<'EOF' > "$XFW_SKEL"
@@ -1600,3 +1614,4 @@ for user_home in /home/*; do
         chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
 done
+```[cite: 12]
