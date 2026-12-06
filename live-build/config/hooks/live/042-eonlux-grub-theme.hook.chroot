@@ -1,113 +1,97 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux] Configurando tema visual do bootloader GRUB..."
+echo "[EonLux] Gerando assets visuais e instalando o tema do GRUB..."
 
-GRUB_THEME_DIR="/boot/grub/themes/eonlux"
-PIXMAPS_DIR="/usr/share/pixmaps"
-mkdir -p "$GRUB_THEME_DIR" "$PIXMAPS_DIR"
-
-if command -v rsvg-convert >/dev/null 2>&1 && [ -f "$PIXMAPS_DIR/eonlux-logo.svg" ]; then
-    rsvg-convert -w 220 -h 220 "$PIXMAPS_DIR/eonlux-logo.svg" -o "$GRUB_THEME_DIR/logo.png"
-elif [ -f "$PIXMAPS_DIR/eonlux-logo.png" ]; then
-    cp -f "$PIXMAPS_DIR/eonlux-logo.png" "$GRUB_THEME_DIR/logo.png"
+# Garante que o python3-cairo está instalado para desenhar as imagens
+if ! python3 -c "import cairo" 2>/dev/null; then
+    echo "[EonLux] Instalando python3-cairo..."
+    apt-get update >/dev/null 2>&1 || true
+    apt-get install -y python3-cairo >/dev/null 2>&1 || true
 fi
 
-if command -v rsvg-convert >/dev/null 2>&1; then
-    cat <<'EOF' > /tmp/eonlux_grub_bg.svg
-<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-  <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#020B18"/>
-      <stop offset="55%" stop-color="#041226"/>
-      <stop offset="100%" stop-color="#061830"/>
-    </linearGradient>
-    <radialGradient id="centerGlow" cx="50%" cy="55%" r="35%">
-      <stop offset="0%" stop-color="#0066CC" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#020B18" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="topBeam" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0066CC" stop-opacity="0.15"/>
-      <stop offset="50%" stop-color="#29C5FF" stop-opacity="0.95"/>
-      <stop offset="100%" stop-color="#0066CC" stop-opacity="0.15"/>
-    </linearGradient>
-  </defs>
-  <rect width="1920" height="1080" fill="url(#bgGrad)"/>
-  <rect width="1920" height="1080" fill="url(#centerGlow)"/>
-  <circle cx="120" cy="40" r="360" fill="none" stroke="#29C5FF" stroke-opacity="0.28" stroke-width="2"/>
-  <circle cx="1820" cy="1040" r="380" fill="none" stroke="#29C5FF" stroke-opacity="0.28" stroke-width="2"/>
-  <line x1="0" y1="18" x2="1920" y2="18" stroke="url(#topBeam)" stroke-width="3"/>
-</svg>
-EOF
-    rsvg-convert -w 1920 -h 1080 /tmp/eonlux_grub_bg.svg -o "$GRUB_THEME_DIR/background.png"
-    rm -f /tmp/eonlux_grub_bg.svg
-fi
+THEME_DIR="/boot/grub/themes/eonlux"
+mkdir -p "$THEME_DIR"
 
-cat <<'EOF' > "$GRUB_THEME_DIR/theme.txt"
-# EonLux GRUB Theme
-title-text: "EonLux"
-title-color: "#E6F4FF"
-title-font: "DejaVu Sans Bold 18"
-desktop-color: "#020B18"
-terminal-box: "box_*.png"
-terminal-font: "DejaVu Sans Mono 14"
+cat << 'PYEOF' > /tmp/gen_grub_theme.py
+import cairo
+import os
+import math
 
-+ image {
-    top = 11%
-    left = 50%-110
-    width = 220
-    height = 220
-    file = "logo.png"
-}
+OUT = "/boot/grub/themes/eonlux"
+os.makedirs(OUT, exist_ok=True)
 
-+ label {
-    top = 35%
-    left = 0%
-    width = 100%
-    align = "center"
-    text = "EonLux"
-    color = "#E6F4FF"
-    font = "DejaVu Sans Bold 20"
-}
+# Cores baseadas na sua imagem
+BG = (0.008, 0.043, 0.094, 1.0)     # #020b18 (Azul muito escuro)
+BORDER = (0.16, 0.77, 1.0, 1.0)     # #29C5FF (Ciano)
+SELECT = (1.0, 1.0, 1.0, 1.0)       # #FFFFFF (Branco da seleção)
 
-+ boot_menu {
-    left = 30%
-    top = 42%
-    width = 40%
-    height = 36%
-    item_font = "DejaVu Sans 15"
-    selected_item_font = "DejaVu Sans Bold 15"
-    item_color = "#E6F4FF"
-    selected_item_color = "#020B18"
-    selected_item_bgcolor = "#FFFFFF"
-    item_height = 34
-    item_padding = 8
-    item_spacing = 6
-    icon_width = 0
-    icon_height = 0
-    scrollbar = false
-}
+def draw_rounded_rect(cr, x, y, w, h, r):
+    cr.new_path()
+    cr.arc(x + r, y + r, r, math.pi, math.pi * 1.5)
+    cr.arc(x + w - r, y + r, r, math.pi * 1.5, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi * 0.5)
+    cr.arc(x + r, y + h - r, r, math.pi * 0.5, math.pi)
+    cr.close_path()
 
-+ label {
-    top = 87%
-    left = 0%
-    width = 100%
-    align = "center"
-    text = "EonLux"
-    color = "#E6F4FF"
-    font = "DejaVu Sans 16"
-}
+# 1. Gerar as bordas da caixa do menu (box_*.png)
+size = 32
+for suffix in ["nw", "n", "ne", "w", "c", "e", "sw", "s", "se"]:
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+    cr = cairo.Context(surface)
+    
+    cr.set_source_rgba(*BG)
+    cr.rectangle(0, 0, size, size)
+    cr.fill()
+    
+    cr.set_source_rgba(*BORDER)
+    cr.set_line_width(2)
+    
+    if suffix == "nw": draw_rounded_rect(cr, -16, -16, 48, 48, 16); cr.stroke()
+    elif suffix == "ne": draw_rounded_rect(cr, -16, -16, 48, 48, 16); cr.stroke()
+    elif suffix == "sw": draw_rounded_rect(cr, -16, -16, 48, 48, 16); cr.stroke()
+    elif suffix == "se": draw_rounded_rect(cr, -16, -16, 48, 48, 16); cr.stroke()
+    elif suffix == "n": cr.move_to(0, 1); cr.line_to(size, 1); cr.stroke()
+    elif suffix == "s": cr.move_to(0, size-1); cr.line_to(size, size-1); cr.stroke()
+    elif suffix == "w": cr.move_to(1, 0); cr.line_to(1, size); cr.stroke()
+    elif suffix == "e": cr.move_to(size-1, 0); cr.line_to(size-1, size); cr.stroke()
+    
+    # Ajuste fino para os cantos
+    if suffix in ["nw", "ne", "sw", "se"]:
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 16, 16)
+        cr = cairo.Context(surface)
+        cr.set_source_rgba(*BG); cr.rectangle(0,0,16,16); cr.fill()
+        cr.set_source_rgba(*BORDER); cr.set_line_width(2)
+        if suffix == "nw": draw_rounded_rect(cr, 0, 0, 32, 32, 16); cr.stroke()
+        if suffix == "ne": draw_rounded_rect(cr, -16, 0, 32, 32, 16); cr.stroke()
+        if suffix == "sw": draw_rounded_rect(cr, 0, -16, 32, 32, 16); cr.stroke()
+        if suffix == "se": draw_rounded_rect(cr, -16, -16, 32, 32, 16); cr.stroke()
 
-+ label {
-    id = "__timeout__"
-    top = 92%
-    left = 0%
-    width = 100%
-    align = "center"
-    text = "Inicializando em %d s"
-    color = "#29C5FF"
-    font = "DejaVu Sans 12"
-}
-EOF
+    surface.write_to_png(f"{OUT}/box_{suffix}.png")
 
-echo "[EonLux] Tema do GRUB instalado em $GRUB_THEME_DIR."
+# 2. Gerar a barra de seleção branca (select_*.png)
+for suffix in ["nw", "n", "ne", "w", "c", "e", "sw", "s", "se"]:
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 16, 16)
+    cr = cairo.Context(surface)
+    cr.set_source_rgba(*SELECT)
+    cr.rectangle(0, 0, 16, 16)
+    cr.fill()
+    surface.write_to_png(f"{OUT}/select_{suffix}.png")
+
+# 3. Gerar imagem de fundo provisória (fundo escuro com linhas azuis)
+surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1024, 768)
+cr = cairo.Context(surface)
+cr.set_source_rgba(*BG)
+cr.paint()
+cr.set_source_rgba(0.16, 0.77, 1.0, 0.3)
+cr.set_line_width(3)
+cr.arc(100, 0, 250, 0, math.pi*2); cr.stroke()
+cr.arc(900, 768, 350, 0, math.pi*2); cr.stroke()
+surface.write_to_png(f"{OUT}/background.png")
+PYEOF
+
+# Executa o script python e limpa
+python3 /tmp/gen_grub_theme.py
+rm /tmp/gen_grub_theme.py
+
+echo "[EonLux] Assets do GRUB gerados com sucesso."
