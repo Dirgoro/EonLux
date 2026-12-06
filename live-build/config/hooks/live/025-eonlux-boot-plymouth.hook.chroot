@@ -6,7 +6,6 @@ echo "[EonLux] Configurando tema Plymouth com logo 1.5x e barra de progresso..."
 THEME_DIR="/usr/share/plymouth/themes/eonlux"
 mkdir -p "$THEME_DIR"
 
-# Renderiza ou redimensiona o logo em 1.5x (de 140px para 210px)
 if [ -f /usr/share/pixmaps/eonlux-logo.svg ] && command -v rsvg-convert >/dev/null 2>&1; then
     rsvg-convert -w 210 -h 210 /usr/share/pixmaps/eonlux-logo.svg -o "$THEME_DIR/logo.png"
 elif [ -f /usr/share/pixmaps/eonlux-logo.png ] && command -v python3 >/dev/null 2>&1; then
@@ -36,7 +35,6 @@ Window.SetBackgroundBottomColor(0.016, 0.075, 0.165);
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
 
-# Logo aumentado em 1.5x
 logo.original = Image("logo.png");
 logo.w = Math.Int(logo.original.GetWidth() * 1.5);
 logo.h = Math.Int(logo.original.GetHeight() * 1.5);
@@ -51,18 +49,14 @@ logo.sprite.SetX(Math.Int((screen_w - logo.w) / 2));
 logo.sprite.SetY(Math.Int(screen_h * 0.42 - logo.h / 2));
 logo.sprite.SetZ(10);
 
-# Dimensoes da barra de progresso
 bar_w = Math.Int(Math.Min(420, screen_w * 0.42));
 bar_h = 8;
 bar_x = Math.Int((screen_w - bar_w) / 2);
 bar_y = logo.sprite.GetY() + logo.h + 36;
 
-# Fundo da barra de progresso
-bar_bg.image = Image.Text("", 1, 1, 1);
 bar_bg.sprite = Sprite();
 bar_bg.sprite.SetPosition(bar_x, bar_y, 11);
 
-# Preenchimento da barra de progresso
 bar_fg.sprite = Sprite();
 bar_fg.sprite.SetPosition(bar_x, bar_y, 12);
 
@@ -88,7 +82,6 @@ fun update_bar(p) {
 
 update_bar(current_progress);
 
-# Texto de status abaixo da barra
 status.sprite = Sprite();
 status.sprite.SetZ(15);
 
@@ -102,7 +95,6 @@ fun set_status_text(txt) {
 
 set_status_text("Iniciando EonLux Legacy...");
 
-# Avanco suave da barra sincronizado com boot_progress e mensagens
 fun refresh_callback() {
     if (current_progress < target_progress) {
         step = (target_progress - current_progress) * 0.12;
@@ -115,7 +107,6 @@ fun refresh_callback() {
 Plymouth.SetRefreshFunction(refresh_callback);
 
 fun boot_progress_callback(duration, progress) {
-    # O systemd envia progress entre 0.0 e 1.0 durante o boot base (ate ~65%)
     mapped = 0.10 + (progress * 0.55);
     if (mapped > target_progress) {
         target_progress = mapped;
