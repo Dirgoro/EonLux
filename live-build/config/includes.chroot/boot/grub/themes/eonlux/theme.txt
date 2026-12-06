@@ -1,48 +1,72 @@
-desktop-image: "background.png"
-desktop-color: "#030B16"
+# =====================================================================
+# EonluxOS 0.9 - Tema do GRUB
+# =====================================================================
 
 title-text: ""
-message-color: "#9EC5E8"
-message-bg-color: "#030B16"
 
-terminal-box: "terminal_*.png"
-terminal-left: "0"
-terminal-top: "0"
-terminal-width: "100%"
-terminal-height: "100%"
-terminal-border: "0"
+# Imagem de fundo gerada pelo script
+desktop-image: "background.png"
+desktop-color: "#020b18"
 
-+ image {
-    left = 50%-56
-    top = 11%
-    width = 112
-    height = 112
-    file = "logo.png"
+# ---------------------------------------------------------------------
+# TÍTULO DENTRO DA CAIXA DO MENU
+# ---------------------------------------------------------------------
++ label {
+    top = 34%
+    left = 25%
+    width = 50%
+    align = "center"
+    color = "#E6F4FF"
+    font = "DejaVu Sans Regular 20"
+    text = "EonluxOS 0.9"
 }
 
+# Linha separadora abaixo do título
++ label {
+    top = 40%
+    left = 26%
+    width = 48%
+    align = "center"
+    color = "#29C5FF"
+    text = "────────────────────────────────────────"
+}
+
+# ---------------------------------------------------------------------
+# CAIXA E ITENS DO MENU
+# ---------------------------------------------------------------------
 + boot_menu {
-    left = 50%-250
-    top = 35%
-    width = 500
-    height = 34%
-    item_color = "#DCEBFA"
-    selected_item_color = "#061426"
-    item_height = 36
+    left = 25%
+    top = 44%
+    width = 50%
+    height = 35%
+
+    # Fontes e Cores
+    item_font = "DejaVu Sans Regular 16"
+    item_color = "#E6F4FF"
+    selected_item_color = "#000000"
+
+    # Altura de cada linha
+    item_height = 32
     item_padding = 10
-    item_spacing = 6
+    item_spacing = 2
+
+    # Imagens geradas pelo hook 042
+    menu_pixmap_style = "box_*.png"
+    selected_item_pixmap_style = "select_*.png"
+    
     icon_width = 0
     icon_height = 0
-    item_icon_space = 0
-    selected_item_pixmap_style = "select_*.png"
-    menu_pixmap_style = "menu_*.png"
-    scrollbar = false
 }
 
+# ---------------------------------------------------------------------
+# RODAPÉ
+# ---------------------------------------------------------------------
 + label {
-    left = 50%-220
-    top = 86%
-    width = 440
+    top = 92%
+    left = 0
+    width = 100%
     align = "center"
-    text = "EonLux Legacy"
-    color = "#C8DFEA"
+    color = "#E6F4FF"
+    font = "DejaVu Sans Regular 18"
+    text = "EonluxOS 0.9"
 }
