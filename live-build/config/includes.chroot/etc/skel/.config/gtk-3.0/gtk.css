@@ -114,25 +114,29 @@ window.eonlux-topbar-menus *:backdrop {
     opacity: 0 !important;
 }
 
+/* Logo do menu iniciar no canto superior esquerdo ligeiramente menor que na imagem */
 #launcher-5,
 #launcher-5 button,
 #launcher-5 .button {
-    min-width: 28px !important;
+    min-width: 26px !important;
     min-height: 26px !important;
-    padding: 0 4px !important;
+    padding: 1px 4px !important;
+    margin-left: 4px !important;
 }
 
 #launcher-5 image,
 #launcher-5 GtkImage {
-    min-width: 24px !important;
-    min-height: 24px !important;
-    -gtk-icon-size: 24px !important;
+    min-width: 22px !important;
+    min-height: 22px !important;
+    -gtk-icon-size: 22px !important;
 }
 
 .xfce4-panel:not(.dock-panel) label,
 window.eonlux-topbar-menus menubar > menuitem > label {
     color: #FFFFFF !important;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55) !important;
 }
 
 /* Menus superiores limpos e sem linhas */
@@ -179,18 +183,18 @@ window.eonlux-topbar-menus menu > separator {
     padding: 0 !important;
 }
 
-/* Dockbar em capsula compacta fiel a referencia visual */
+/* Dockbar em capsula fiel ao design da imagem */
 window.xfce4-panel.dock-panel,
 window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel,
 .xfce4-panel.dock-panel > box {
-    background-color: rgba(7, 24, 48, 0.78) !important;
-    background-image: linear-gradient(180deg, rgba(13, 38, 74, 0.82) 0%, rgba(5, 17, 36, 0.78) 100%) !important;
-    border: 1px solid rgba(130, 185, 240, 0.30) !important;
+    background-color: rgba(11, 37, 74, 0.74) !important;
+    background-image: linear-gradient(180deg, rgba(17, 52, 102, 0.78) 0%, rgba(8, 27, 56, 0.74) 100%) !important;
+    border: 1px solid rgba(110, 175, 245, 0.34) !important;
     border-radius: 999px !important;
-    padding: 8px 18px !important;
+    padding: 10px 22px !important;
     margin: 0 !important;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45) !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45) !important;
 }
 
 .xfce4-panel.dock-panel > box > widget,
@@ -205,9 +209,9 @@ window.xfce4-panel.dock-panel:backdrop,
 }
 
 .xfce4-panel.dock-panel separator {
-    background-color: rgba(175, 210, 245, 0.20) !important;
+    background-color: rgba(175, 210, 245, 0.22) !important;
     min-width: 1px !important;
-    margin: 10px 7px !important;
+    margin: 12px 8px !important;
 }
 
 .xfce4-panel.dock-panel button,
@@ -220,9 +224,9 @@ window.xfce4-panel.dock-panel:backdrop,
     background-color: transparent !important;
     background-image: none !important;
     border: none !important;
-    border-radius: 14px !important;
-    padding: 4px 5px !important;
-    margin: 0 3px !important;
+    border-radius: 16px !important;
+    padding: 5px 6px !important;
+    margin: 0 4px !important;
     min-width: 0 !important;
     min-height: 0 !important;
     box-shadow: none !important;
@@ -232,5 +236,5 @@ window.xfce4-panel.dock-panel:backdrop,
 .xfce4-panel.dock-panel button:hover,
 .xfce4-panel.dock-panel .button:hover,
 .xfce4-panel.dock-panel tasklist button:hover {
-    background-color: rgba(150, 205, 255, 0.14) !important;
+    background-color: rgba(150, 205, 255, 0.16) !important;
 }
