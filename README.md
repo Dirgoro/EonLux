@@ -1,56 +1,58 @@
-# EonLux Legacy
+# EonLux 🌌
 
-**EonLux Legacy** é uma distribuição Linux customizada baseada em **Debian 13 (Trixie)** com ambiente **XFCE**, compilada com `live-build` e projetada para oferecer baixo consumo de recursos, interface coesa e utilitários próprios do sistema.
+**EonLux** é uma distribuição Linux customizada, baseada no **Debian 13 (Trixie)** e no ambiente gráfico **XFCE**, projetada especificamente para **revitalizar computadores legados**. 
 
----
-
-## Principais Características
-
-* **Base e Ambiente:** Debian 13 (Trixie) com desktop XFCE e **Thunar** como gerenciador de arquivos padrão.
-* **Interface e Experiência Visual:**
-  * Barra superior transparente com menu iniciar no canto superior esquerdo e indicador de data/hora.
-  * *Dockbar* flutuante em cápsula com atalhos rápidos, janela de tarefas e lançador de aplicativos por seções (*Launchpad*).
-  * Botões de controle de janela ordenados da esquerda para a direita como **Minimizar**, **Maximizar** e **Fechar**.
-  * Tema visual unificado para GRUB, Plymouth e sessões GTK 3 / XFCE.
-* **Utilitários Exclusivos do Sistema:**
-  * **Eonlux Care Center:** Monitoramento de recursos e dados do sistema (uso de memória RAM, espaço em disco e temperaturas).
-  * **Eorlux Safe Guard:** Diagnóstico e apoio à manutenção preventiva do hardware.
-  * **Eonlux Store:** Central de aplicativos e pacotes do sistema.
-  * **Eonlux Shell:** Terminal do sistema.
-  * **Eonlux Shell Web:** Versão com acesso web integrada.
-* **Política de Pacotes na ISO Live:** Clientes de e-mail e o servidor **CUPS** não são incluídos na imagem *live* por padrão (drivers de impressora destinam-se à instalação em disco).
+Desenvolvida tendo como principal hardware de referência o *Acer Aspire D260* (Intel Atom, 1-2GB de RAM), a EonLux foca em entregar uma experiência de usuário moderna, fluida e visualmente impressionante, sem sacrificar a performance em máquinas com recursos limitados.
 
 ---
 
-## Estrutura do Projeto (`live-build`)
+## ✨ Principais Características
 
-* `live-build/config/hooks/live/`: Hooks executados no ambiente `chroot` durante a montagem do sistema de arquivos base e da interface:
-  * `010-eonlux-core-services.hook.chroot` — Serviços essenciais do sistema.
-  * `020-eonlux-visual-assets.hook.chroot` — Geração e aplicação de ativos visuais e tema do bootloader.
-  * `025-eonlux-boot-plymouth.hook.chroot` — Configuração de inicialização com Plymouth.
-  * `029-eonlux-shutdown-screen.hook.chroot` — Configuração da tela de desligamento.
-  * `042-eonlux-grub-theme.hook.chroot` e `051-eonlux-bootloader-theme.hook.chroot` — Temas e configurações do GRUB.
-  * `045-eonlux-plymouth.hook.chroot` e `046-eonlux-plymouth-shutdown.hook.chroot` — Temas de *splash* e encerramento.
-  * `050-eonlux-final-ui-lock.hook.chroot` — Barra superior, *dockbar*, menu iniciar, *launchpad*, temas XFWM4/GTK 3 e scripts auxiliares.
-  * `060-build-eonlux-desktop.hook.chroot` — Ajustes finais do XFCE, remoção de clientes de e-mail/CUPS na *live* e utilitários exclusivos.
-* `live-build/config/hooks/normal/`: Hooks executados na etapa de montagem da imagem/binário (ex.: `028-eonlux-binary-bootloader-assets.hook.binary`).
+### 🎨 Interface e Design Customizados
+*   **Barra Superior Transparente:** Painel superior limpo, sem bordas e totalmente integrado ao papel de parede.
+*   **Dock em Cápsula:** Uma dock flutuante no estilo *Glassmorphism*, otimizada para acesso rápido aos aplicativos favoritos.
+*   **Menu Iniciar e Launchpad Próprios:** Menus construídos em Python/GTK para oferecer uma navegação suave, rápida e categorizada.
+*   **Tema Unificado:** Janelas, menus e botões seguem um design coeso com paleta de cores em tons de azul escuro e ciano (Dark Mode nativo).
+
+### 🚀 Otimização Extrema para Hardware Legado
+*   **Baixo Consumo de RAM:** Remoção de serviços desnecessários (CUPS, clientes de e-mail, Avahi, ModemManager) para liberar memória.
+*   **ZRAM Ativado:** Compressão de memória Swap na própria RAM, evitando o uso lento do disco rígido (HDD).
+*   **EarlyOOM:** Gerenciamento inteligente de memória para evitar congelamentos do sistema em situações de estresse.
+*   **Kernel e Init Otimizados:** Ajustes finos para inicialização rápida em processadores single/dual-core.
+
+### 🛠️ Aplicativos Exclusivos
+*   **Eonlux Care Center:** Central de controle para gerenciar o sistema e limpar arquivos temporários.
+*   **Eonlux Safe Guard:** Ferramenta de segurança e privacidade integrada.
+*   **Eonlux Store:** Gerenciador de pacotes simplificado.
+*   **Eonlux Shell:** Terminal customizado com visual moderno.
+
+<!-- 
+[ESPAÇO RESERVADO PARA SCREENSHOTS]
+Quando o projeto estiver mais maduro, adicione imagens aqui no formato:
+![Área de Trabalho](link-da-imagem.png)
+![Menu Iniciar](link-da-imagem.png)
+-->
 
 ---
 
-## Validação e Compilação
+## 💻 Hardware Alvo (Requisitos Mínimos)
 
-O repositório utiliza **GitHub Actions** para validar a sintaxe dos scripts Shell (`bash -n` / `shellcheck`) e Python (`python3 -m py_compile`) antes de compilar a ISO Debian 13 (`amd64`) e publicar o artefato com seu respectivo `SHA256`.
-
-### Testes em Máquina Virtual
-
-Para testar e depurar a ISO gerada sem alterar o sistema principal, recomenda-se utilizar uma máquina virtual (como **Oracle VirtualBox**) com alocação moderada de CPU e RAM, verificando:
-
-1. Inicialização do menu do GRUB e transição para o *splash* visual.
-2. Carregamento da sessão XFCE, barra superior, *dockbar*, menu iniciar e *launchpad*.
-3. Execução dos utilitários exclusivos (`Eonlux Care Center`, `Eorlux Safe Guard`, `Eonlux Store`, `Eonlux Shell` e `Eonlux Shell Web`) e abertura de pastas no **Thunar**.
+O EonLux foi desenhado para rodar onde outros sistemas falham:
+*   **Processador:** Intel Atom, Celeron ou equivalentes (1.0 GHz+)
+*   **Memória RAM:** 1 GB (Recomendado 2 GB para navegação web fluida)
+*   **Armazenamento:** 8 GB (HDD ou SSD)
+*   **Arquitetura:** amd64 (64-bit)
 
 ---
 
-## Repositório
+## 📥 Como Baixar e Instalar
 
-* **GitHub:** `https://github.com/Dirgoro/eonLux-legacy`
+Como o projeto está em desenvolvimento ativo, as ISOs são geradas automaticamente via GitHub Actions a cada atualização bem-sucedida.
+
+1. Acesse a aba **[Actions](https://github.com/Dirgoro/EonLux/actions)** no repositório.
+2. Clique no workflow mais recente com o ícone verde (build bem-sucedido).
+3. Role até a parte inferior da página e baixe o artefato **`eonlux-iso`**.
+4. Descompacte o arquivo `.zip` para obter a imagem `.iso`.
+5. Grave a ISO em um pendrive (mínimo 8GB) usando ferramentas como **BalenaEtcher**, **Ventoy** ou o comando `dd` no Linux:
+   ```bash
+   sudo dd if=eonlux.iso of=/dev/sdX bs=4M status=progress && sync
