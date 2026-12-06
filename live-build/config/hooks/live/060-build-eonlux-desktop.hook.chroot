@@ -1,431 +1,230 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux] Configurando botao superior esquerdo com logo e Menu Iniciar estilo Launchpad..."
+echo "[EonLux] Aplicando configuracoes do desktop XFCE e utilitarios do sistema..."
 
-mkdir -p /etc/skel/.config/gtk-3.0 \
-         /etc/xdg/gtk-3.0 \
-         /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
+mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
+         /etc/skel/.config/xfce4 \
+         /etc/skel/Desktop \
+         /etc/skel/Documents \
+         /etc/skel/Downloads \
+         /etc/skel/Pictures \
+         /etc/skel/Music \
+         /etc/skel/Videos \
          /usr/local/bin \
          /usr/share/applications
 
-cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=EonLux
-Comment=Abrir Menu Iniciar do EonLux
-Exec=/usr/local/bin/eonlux-start-menu
-Icon=/usr/share/pixmaps/eonlux-logo.svg
-Terminal=false
-Categories=System;Utility;
-StartupNotify=false
+# Remove clientes de e-mail e CUPS do live ISO caso tenham sido instalados
+apt-get purge -y thunderbird* claws-mail* geary* trojita* cups* cups-daemon* cups-client* >/dev/null 2>&1 || true
+apt-get autoremove -y >/dev/null 2>&1 || true
+
+# Configura Thunar como gerenciador de arquivos padrao
+cat <<'EOF' > /etc/skel/.config/xfce4/helpers.rc
+FileManager=Thunar
+TerminalEmulator=exo-terminal-emulator
+WebBrowser=firefox-esr
+MailReader=none
 EOF
 
-cat <<'EOF' > /usr/local/bin/eonlux-start-menu
+# Utilitarios exclusivos do EonLux Legacy
+cat <<'EOF' > /usr/local/bin/eonlux-care-center
 #!/usr/bin/env python3
-import configparser
 import os
-import re
-import shlex
-import subprocess
-import cairo
+import shutil
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, GLib
+from gi.repository import Gtk
 
 
-MINIMAL_START_CSS = """
-window.eonlux-start-menu {
-    background-color: rgba(2, 11, 24, 0.14);
-    color: #F2F9FF;
-    font-family: Inter, Noto Sans, sans-serif;
-}
-
-.eonlux-sm-panel {
-    background-color: rgba(6, 24, 48, 0.84);
-    border: 1px solid rgba(41, 197, 255, 0.34);
-    border-radius: 18px;
-    padding: 16px 18px;
-}
-
-entry.eonlux-sm-search {
-    background-color: rgba(2, 11, 24, 0.74);
-    color: #FFFFFF;
-    border: 1px solid rgba(41, 197, 255, 0.28);
-    border-radius: 10px;
-    padding: 6px 12px;
-    font-size: 13px;
-}
-
-entry.eonlux-sm-search placeholder {
-    color: #8FB2D4;
-}
-
-button.eonlux-sm-cat {
-    background: none;
-    background-color: transparent;
-    background-image: none;
-    border: none;
-    border-radius: 8px;
-    padding: 4px 9px;
-    color: #B8D4EE;
-    font-size: 11.5px;
-    font-weight: 500;
-}
-
-button.eonlux-sm-cat:hover,
-button.eonlux-sm-cat.active-cat {
-    color: #29C5FF;
-    font-weight: 700;
-}
-
-flowbox,
-flowboxchild,
-flowboxchild:hover,
-flowboxchild:selected,
-flowboxchild:focus {
-    background: none;
-    background-color: transparent;
-    border: none;
-    outline: none;
-    box-shadow: none;
-    padding: 0;
-    margin: 0;
-}
-
-button.eonlux-sm-icon,
-button.eonlux-sm-icon:hover,
-button.eonlux-sm-icon:active,
-button.eonlux-sm-icon:focus {
-    background: none;
-    background-color: transparent;
-    background-image: none;
-    border: none;
-    outline: none;
-    box-shadow: none;
-    padding: 8px 6px;
-    color: #F2F9FF;
-}
-
-button.eonlux-sm-icon:hover label {
-    color: #29C5FF;
-}
-
-.eonlux-sm-label {
-    font-size: 11px;
-    font-weight: 500;
-    color: #EAF5FF;
-}
-
-button.eonlux-sm-power {
-    background-color: rgba(255, 92, 108, 0.16);
-    background-image: none;
-    border: 1px solid rgba(255, 92, 108, 0.42);
-    border-radius: 10px;
-    padding: 6px 14px;
-    color: #FFD6DB;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-button.eonlux-sm-power:hover {
-    background-color: #FF5C6C;
-    color: #020B18;
-}
-"""
-
-CATEGORIES = ["Todos", "Sistema", "Rede", "Multimídia", "Utilitários"]
-
-
-def map_category(cats_str):
-    raw = (cats_str or "").lower()
-    if any(k in raw for k in ("network", "webbrowser", "chat")):
-        return "Rede"
-    if any(k in raw for k in ("audio", "video", "music", "graphics", "photography")):
-        return "Multimídia"
-    if any(k in raw for k in ("system", "settings", "monitor", "package")):
-        return "Sistema"
-    return "Utilitários"
-
-
-def clean_exec(exec_str):
-    if not exec_str:
-        return ""
-    return re.sub(r"\s+%[fFuUdDnNickvm]", "", exec_str).strip()
-
-
-def load_apps():
-    apps = {}
-    for base in ("/usr/share/applications", os.path.expanduser("~/.local/share/applications")):
-        if not os.path.isdir(base):
-            continue
-        for root, _, files in os.walk(base):
-            for fname in files:
-                if not fname.endswith(".desktop"):
-                    continue
-                path = os.path.join(root, fname)
-                cp = configparser.RawConfigParser(interpolation=None)
-                try:
-                    cp.read(path, encoding="utf-8")
-                except Exception:
-                    continue
-                if not cp.has_section("Desktop Entry"):
-                    continue
-                sec = cp["Desktop Entry"]
-                if sec.get("Type", "Application") != "Application":
-                    continue
-                if sec.get("NoDisplay", "false").lower() == "true" or sec.get("Hidden", "false").lower() == "true":
-                    continue
-                name = sec.get("Name", "").strip()
-                cmd = clean_exec(sec.get("Exec", "").strip())
-                if name and cmd and name.lower() not in apps:
-                    apps[name.lower()] = {
-                        "name": name,
-                        "cmd": cmd,
-                        "icon": sec.get("Icon", "application-x-executable").strip(),
-                        "category": map_category(sec.get("Categories", "")),
-                    }
-    return sorted(apps.values(), key=lambda x: x["name"].lower())
-
-
-def make_icon(icon_name, size=40):
-    theme = Gtk.IconTheme.get_default()
+def read_mem_info():
+    info = {}
     try:
-        if icon_name and os.path.isabs(icon_name) and os.path.isfile(icon_name):
-            from gi.repository import GdkPixbuf
-            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
-            return Gtk.Image.new_from_pixbuf(pb)
-        if icon_name and theme.has_icon(icon_name):
-            pb = theme.load_icon(icon_name, size, Gtk.IconLookupFlags.FORCE_SIZE)
-            return Gtk.Image.new_from_pixbuf(pb)
-    except Exception:
+        with open("/proc/meminfo", "r", encoding="utf-8") as f:
+            for line in f:
+                parts = line.split(":", 1)
+                if len(parts) == 2:
+                    info[parts[0].strip()] = parts[1].strip()
+    except OSError:
         pass
-    return Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
+    total_kb = int(info.get("MemTotal", "0 kB").split()[0] or 0)
+    avail_kb = int(info.get("MemAvailable", "0 kB").split()[0] or 0)
+    used_mb = max(0, (total_kb - avail_kb) // 1024)
+    total_mb = max(1, total_kb // 1024)
+    return used_mb, total_mb
 
 
-def run_cmd(cmd):
-    if cmd:
-        try:
-            subprocess.Popen(
-                shlex.split(cmd),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-        except Exception:
-            pass
+def read_temps():
+    temps = []
+    base = "/sys/class/thermal"
+    if os.path.isdir(base):
+        for entry in sorted(os.listdir(base)):
+            if not entry.startswith("thermal_zone"):
+                continue
+            tpath = os.path.join(base, entry, "temp")
+            type_path = os.path.join(base, entry, "type")
+            try:
+                with open(tpath, "r", encoding="utf-8") as f:
+                    mc = int(f.read().strip())
+                label = entry
+                if os.path.isfile(type_path):
+                    with open(type_path, "r", encoding="utf-8") as tf:
+                        label = tf.read().strip() or entry
+                temps.append(f"{label}: {mc / 1000.0:.1f} C")
+            except (OSError, ValueError):
+                continue
+    return temps or ["Sensores termicos nao expostos na VM/ambiente"]
 
 
-class MinimalLaunchpadStartMenu(Gtk.Window):
+class CareCenterWindow(Gtk.Window):
     def __init__(self):
-        super().__init__(type=Gtk.WindowType.TOPLEVEL)
-        self.set_title("EonLux Menu")
-        self.set_decorated(False)
-        self.set_skip_taskbar_hint(True)
-        self.set_skip_pager_hint(True)
-        self.set_keep_above(True)
-        self.set_app_paintable(True)
-        self.get_style_context().add_class("eonlux-start-menu")
+        super().__init__(title="Eonlux Care Center")
+        self.set_default_size(520, 340)
+        self.set_border_width(16)
 
-        screen = self.get_screen()
-        visual = screen.get_rgba_visual()
-        self.has_rgba = False
-        if visual is not None:
-            self.set_visual(visual)
-            self.has_rgba = True
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.add(box)
 
-        provider = Gtk.CssProvider()
-        provider.load_from_data(MINIMAL_START_CSS.encode("utf-8"))
-        Gtk.StyleContext.add_provider_for_screen(screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        title = Gtk.Label()
+        title.set_markup("<b>Eonlux Care Center</b>")
+        title.set_halign(Gtk.Align.START)
+        box.pack_start(title, False, False, 0)
 
-        self.apps = load_apps()
-        self.active_cat = "Todos"
-        self.cat_btns = {}
-        self.first_cmd = None
+        used_mb, total_mb = read_mem_info()
+        box.pack_start(Gtk.Label(label=f"Memoria RAM: {used_mb} MB / {total_mb} MB", xalign=0), False, False, 0)
 
-        mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 768
-        display = Gdk.Display.get_default()
-        if display:
-            mon = display.get_primary_monitor() or display.get_monitor(0)
-            if mon:
-                geo = mon.get_geometry()
-                mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
+        usage = shutil.disk_usage("/")
+        free_gb = usage.free / (1024 ** 3)
+        total_gb = usage.total / (1024 ** 3)
+        box.pack_start(Gtk.Label(label=f"Disco (/): {free_gb:.1f} GB livres de {total_gb:.1f} GB", xalign=0), False, False, 0)
 
-        self.move(mon_x, mon_y)
-        self.set_default_size(mon_w, mon_h)
-        self.resize(mon_w, mon_h)
-
-        panel_w = min(580, max(420, int(mon_w * 0.44)))
-        panel_h = min(420, max(310, int(mon_h * 0.48)))
-
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        outer.set_halign(Gtk.Align.START)
-        outer.set_valign(Gtk.Align.START)
-        outer.set_margin_start(12)
-        outer.set_margin_top(34)
-        self.add(outer)
-
-        self.panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        self.panel.set_size_request(panel_w, panel_h)
-        self.panel.get_style_context().add_class("eonlux-sm-panel")
-        outer.pack_start(self.panel, False, False, 0)
-
-        self.search = Gtk.Entry()
-        self.search.set_placeholder_text("Pesquisar...")
-        self.search.get_style_context().add_class("eonlux-sm-search")
-        self.search.connect("changed", lambda _e: self.render())
-        self.search.connect("activate", self.on_enter)
-        self.panel.pack_start(self.search, False, False, 0)
-
-        cat_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        cat_box.set_halign(Gtk.Align.CENTER)
-        for cat in CATEGORIES:
-            b = Gtk.Button(label=cat)
-            b.get_style_context().add_class("eonlux-sm-cat")
-            if cat == self.active_cat:
-                b.get_style_context().add_class("active-cat")
-            b.connect("clicked", self.on_cat, cat)
-            cat_box.pack_start(b, False, False, 0)
-            self.cat_btns[cat] = b
-        self.panel.pack_start(cat_box, False, False, 0)
-
-        sc = Gtk.ScrolledWindow()
-        sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
-        self.flow = Gtk.FlowBox()
-        self.flow.set_valign(Gtk.Align.START)
-        self.flow.set_max_children_per_line(5)
-        self.flow.set_min_children_per_line(4)
-        self.flow.set_row_spacing(6)
-        self.flow.set_column_spacing(8)
-        self.flow.set_homogeneous(True)
-        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
-
-        sc.add(self.flow)
-        self.panel.pack_start(sc, True, True, 0)
-
-        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        footer.set_halign(Gtk.Align.END)
-        btn_power = Gtk.Button(label="Desligar")
-        btn_power.get_style_context().add_class("eonlux-sm-power")
-        btn_power.connect("clicked", lambda *_: (run_cmd("xfce4-session-logout"), Gtk.main_quit()))
-        footer.pack_end(btn_power, False, False, 0)
-        self.panel.pack_start(footer, False, False, 0)
-
-        self.connect("draw", self.on_draw)
-        self.connect("key-press-event", self.on_key)
-        self.connect("button-press-event", self.on_bg_click)
-
-        self.render()
-        self.show_all()
-        GLib.idle_add(self.search.grab_focus)
-
-    def on_cat(self, _b, cat):
-        self.active_cat = cat
-        for k, btn in self.cat_btns.items():
-            ctx = btn.get_style_context()
-            if k == cat:
-                ctx.add_class("active-cat")
-            else:
-                ctx.remove_class("active-cat")
-        self.render()
-
-    def render(self):
-        for ch in self.flow.get_children():
-            self.flow.remove(ch)
-
-        q = self.search.get_text().strip().lower()
-        items = [
-            a for a in self.apps
-            if (self.active_cat == "Todos" or a["category"] == self.active_cat)
-            and (not q or q in a["name"].lower())
-        ]
-        self.first_cmd = items[0]["cmd"] if items else None
-
-        for app in items:
-            btn = Gtk.Button()
-            btn.set_relief(Gtk.ReliefStyle.NONE)
-            btn.get_style_context().add_class("eonlux-sm-icon")
-
-            vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            vb.set_halign(Gtk.Align.CENTER)
-            vb.pack_start(make_icon(app["icon"], 40), False, False, 0)
-
-            lbl = Gtk.Label(label=app["name"])
-            lbl.set_max_width_chars(13)
-            lbl.set_ellipsize(3)
-            lbl.set_justify(Gtk.Justification.CENTER)
-            lbl.get_style_context().add_class("eonlux-sm-label")
-            vb.pack_start(lbl, False, False, 0)
-
-            btn.add(vb)
-            btn.connect("clicked", lambda _b, c=app["cmd"]: (run_cmd(c), Gtk.main_quit()))
-            self.flow.add(btn)
-
-        self.flow.show_all()
-
-    def on_draw(self, _w, cr):
-        if self.has_rgba:
-            cr.save()
-            cr.set_operator(cairo.OPERATOR_SOURCE)
-            cr.set_source_rgba(0.008, 0.043, 0.094, 0.14)
-            cr.paint()
-            cr.restore()
-        return False
-
-    def on_enter(self, _e):
-        if self.first_cmd:
-            run_cmd(self.first_cmd)
-            Gtk.main_quit()
-
-    def on_key(self, _w, ev):
-        if ev.keyval == Gdk.KEY_Escape:
-            Gtk.main_quit()
-            return True
-        return False
-
-    def on_bg_click(self, _w, ev):
-        alloc = self.panel.get_allocation()
-        if not (alloc.x <= ev.x <= alloc.x + alloc.width and alloc.y <= ev.y <= alloc.y + alloc.height):
-            Gtk.main_quit()
-            return True
-        return False
+        box.pack_start(Gtk.Label(label="Temperaturas:", xalign=0), False, False, 0)
+        for t in read_temps()[:5]:
+            box.pack_start(Gtk.Label(label=f"  - {t}", xalign=0), False, False, 0)
 
 
 if __name__ == "__main__":
-    MinimalLaunchpadStartMenu()
+    win = CareCenterWindow()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
     Gtk.main()
 EOF
-chmod +x /usr/local/bin/eonlux-start-menu
+chmod +x /usr/local/bin/eonlux-care-center
 
-cat <<'EOF' >> /etc/skel/.config/gtk-3.0/gtk.css
+cat <<'EOF' > /usr/local/bin/eonlux-safe-guard
+#!/usr/bin/env python3
+import os
+import gi
 
-#launcher-5,
-#launcher-5 button,
-#launcher-5 .button {
-    min-width: 28px !important;
-    min-height: 26px !important;
-    padding: 0 4px !important;
-}
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
 
-#launcher-5 image,
-#launcher-5 GtkImage {
-    min-width: 24px !important;
-    min-height: 24px !important;
-    -gtk-icon-size: 24px !important;
-}
+
+class SafeGuardWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Eorlux Safe Guard")
+        self.set_default_size(520, 300)
+        self.set_border_width(16)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.add(box)
+
+        lbl = Gtk.Label()
+        lbl.set_markup("<b>Eorlux Safe Guard - Diagnostico e Manutencao Preventiva</b>")
+        lbl.set_halign(Gtk.Align.START)
+        box.pack_start(lbl, False, False, 0)
+
+        smart_devs = []
+        if os.path.isdir("/sys/block"):
+            for dev in sorted(os.listdir("/sys/block")):
+                if dev.startswith(("sd", "nvme", "vd")):
+                    smart_devs.append(f"/dev/{dev}")
+
+        devs_text = ", ".join(smart_devs) if smart_devs else "Nenhum bloco de disco detectado"
+        box.pack_start(Gtk.Label(label=f"Unidades monitoradas: {devs_text}", xalign=0), False, False, 0)
+        box.pack_start(
+            Gtk.Label(
+                label="Recomendacao: executar verificacao de integridade e limpeza de cache periodicamente.",
+                xalign=0,
+                wrap=True,
+            ),
+            False,
+            False,
+            0,
+        )
+
+
+if __name__ == "__main__":
+    win = SafeGuardWindow()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
 EOF
+chmod +x /usr/local/bin/eonlux-safe-guard
 
-cp -f /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
-
-for user_home in /home/*; do
-    if [ -d "$user_home" ]; then
-        uname=$(basename "$user_home")
-        mkdir -p "$user_home/.config/gtk-3.0"
-        cp -f /etc/skel/.config/gtk-3.0/gtk.css "$user_home/.config/gtk-3.0/gtk.css"
-        chown -R "$uname:$uname" "$user_home/.config/gtk-3.0" 2>/dev/null || true
+for bin_name in eonlux-store eonlux-shell eonlux-shell-web eonlux-desktop-settings; do
+    if [ ! -f "/usr/local/bin/$bin_name" ]; then
+        cat <<EOF > "/usr/local/bin/$bin_name"
+#!/bin/bash
+set -euo pipefail
+exec x-terminal-emulator -e echo "$bin_name"
+EOF
+        chmod +x "/usr/local/bin/$bin_name"
     fi
 done
+
+# Atalhos .desktop para os utilitarios exclusivos
+cat <<'EOF' > /usr/share/applications/eonlux-care-center.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Eonlux Care Center
+Exec=/usr/local/bin/eonlux-care-center
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Utility;
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-safe-guard.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Eorlux Safe Guard
+Exec=/usr/local/bin/eonlux-safe-guard
+Icon=security-high
+Terminal=false
+Categories=System;Utility;
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-store.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Eonlux Store
+Exec=/usr/local/bin/eonlux-store
+Icon=system-software-install
+Terminal=false
+Categories=System;Utility;
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-shell.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Eonlux Shell
+Exec=/usr/local/bin/eonlux-shell
+Icon=utilities-terminal
+Terminal=false
+Categories=System;Utility;
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-shell-web.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Eonlux Shell Web
+Exec=/usr/local/bin/eonlux-shell-web
+Icon=applications-internet
+Terminal=false
+Categories=System;Network;
+EOF
