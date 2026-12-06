@@ -1,26 +1,487 @@
-# Garante que o lancador do canto superior esquerdo aponte para /usr/local/bin/eonlux-start-menu
-cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=EonLux
-Comment=Abrir Menu Iniciar do EonLux
-Exec=/usr/local/bin/eonlux-start-menu
-Icon=/usr/share/pixmaps/eonlux-logo.svg
-Terminal=false
-Categories=System;Utility;
-StartupNotify=false
-EOF
+#!/usr/bin/env python3
+import configparser
+import os
+import re
+import shlex
+import subprocess
+import cairo
+import gi
 
-# Vincula a tecla Super_L ao eonlux-start-menu no XFCE
-mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
-cat <<'EOF' > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="xfce4-keyboard-shortcuts" version="1.0">
-  <property name="commands" type="empty">
-    <property name="custom" type="empty">
-      <property name="Super_L" type="string" value="/usr/local/bin/eonlux-start-menu"/>
-    </property>
-  </property>
-</channel>
-EOF
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, Pango
+
+DESIGNER_LP_CSS = """
+window.eonlux-launchpad-win {
+    background-color: rgba(2, 11, 24, 0.22);
+    color: #F4FAFF;
+    font-family: Inter, Noto Sans, sans-serif;
+}
+
+.eonlux-lp-shell {
+    background-color: rgba(7, 33, 68, 0.86);
+    background-image: linear-gradient(180deg, rgba(13, 49, 95, 0.88) 0%, rgba(4, 19, 41, 0.92) 100%);
+    border: 1px solid rgba(105, 185, 255, 0.34);
+    border-radius: 20px;
+    padding: 20px 24px 22px 24px;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.52);
+}
+
+.eonlux-lp-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: #F4FAFF;
+}
+
+button.eonlux-lp-more,
+button.eonlux-lp-more:focus {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 8px;
+    padding: 2px 8px;
+    color: #D8ECFF;
+    font-size: 18px;
+    font-weight: 600;
+    box-shadow: none;
+    outline: none;
+}
+
+button.eonlux-lp-more:hover {
+    background-color: rgba(41, 197, 255, 0.18);
+    color: #FFFFFF;
+}
+
+button.eonlux-lp-tab,
+button.eonlux-lp-tab:focus {
+    background-color: rgba(14, 48, 92, 0.72);
+    background-image: none;
+    border: 1px solid rgba(110, 180, 245, 0.18);
+    border-radius: 8px;
+    padding: 7px 14px;
+    color: #E2F1FF;
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: none;
+    outline: none;
+}
+
+button.eonlux-lp-tab:hover {
+    background-color: rgba(24, 72, 134, 0.85);
+    border-color: rgba(125, 200, 255, 0.35);
+    color: #FFFFFF;
+}
+
+button.eonlux-lp-tab.active-tab,
+button.eonlux-lp-tab.active-tab:hover,
+button.eonlux-lp-tab.active-tab:focus {
+    background-color: #0B74FF;
+    background-image: linear-gradient(180deg, #1B84FF 0%, #0662E6 100%);
+    border: 1px solid rgba(155, 215, 255, 0.55);
+    border-radius: 8px;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.eonlux-lp-section-title {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #EBF5FF;
+    margin-top: 4px;
+    margin-bottom: 2px;
+}
+
+flowbox,
+flowboxchild,
+flowboxchild:hover,
+flowboxchild:selected,
+flowboxchild:focus {
+    background: none;
+    background-color: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+}
+
+button.eonlux-lp-app,
+button.eonlux-lp-app:hover,
+button.eonlux-lp-app:active,
+button.eonlux-lp-app:focus {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    padding: 6px 8px;
+    color: #F4FAFF;
+}
+
+button.eonlux-lp-app:hover {
+    background-color: rgba(41, 197, 255, 0.14);
+    border-radius: 12px;
+}
+
+button.eonlux-lp-app:hover label {
+    color: #FFFFFF;
+}
+
+.eonlux-lp-app-label {
+    font-size: 12px;
+    font-weight: 400;
+    color: #E8F3FF;
+}
+
+entry.eonlux-lp-quick-search {
+    background-color: rgba(3, 15, 34, 0.86);
+    color: #FFFFFF;
+    border: 1px solid rgba(105, 185, 255, 0.35);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+}
+"""
+
+TABS = ["Social", "Produtividade", "Multimídia", "Internet", "Utilitários", "Outros"]
+
+EXCLUSIVE_APPS = [
+    ("Eonlux Care Center", "/usr/local/bin/eonlux-care-center", "utilities-system-monitor", "Utilitários"),
+    ("Eorlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high", "Utilitários"),
+    ("Eonlux Store", "/usr/local/bin/eonlux-store", "system-software-install", "Utilitários"),
+    ("Eonlux Shell", "/usr/local/bin/eonlux-shell", "utilities-terminal", "Utilitários"),
+    ("Eonlux Shell Web", "/usr/local/bin/eonlux-shell-web", "applications-internet", "Internet"),
+]
+
+
+def map_category(name_str, cats_str):
+    name_l = (name_str or "").lower()
+    raw = (cats_str or "").lower()
+
+    if any(k in name_l for k in ("telegram", "discord", "element", "signal", "chat", "mail", "thunderbird")):
+        return "Social"
+    if any(k in raw for k in ("instantmessaging", "chat", "email", "contactmanagement")):
+        return "Social"
+
+    if any(k in name_l for k in ("writer", "calc", "impress", "libreoffice", "onlyoffice", "gedit", "mousepad", "notas", "notes", "editor")):
+        return "Produtividade"
+    if any(k in raw for k in ("office", "wordprocessor", "spreadsheet", "presentation", "texteditor")):
+        return "Produtividade"
+
+    if any(k in name_l for k in ("vlc", "audacious", "rhythmbox", "gimp", "shotcut", "inkscape", "ristretto", "camera", "screenshooter")):
+        return "Multimídia"
+    if any(k in raw for k in ("audiovideo", "audio", "video", "music", "graphics", "photography")):
+        return "Multimídia"
+
+    if any(k in name_l for k in ("firefox", "chrome", "chromium", "browser", "navegador")):
+        return "Internet"
+    if any(k in raw for k in ("webbrowser", "network")):
+        return "Internet"
+
+    if any(k in raw for k in ("system", "utility", "settings", "monitor", "terminal")):
+        return "Utilitários"
+
+    return "Outros"
+
+
+def clean_exec(exec_str):
+    if not exec_str:
+        return ""
+    return re.sub(r"\s+%[fFuUdDnNickvm]", "", exec_str).strip()
+
+
+def load_apps():
+    apps = {}
+
+    for name, cmd, icon, cat in EXCLUSIVE_APPS:
+        apps[name.lower()] = {
+            "name": name,
+            "cmd": cmd,
+            "icon": icon,
+            "category": cat,
+        }
+
+    for base in ("/usr/share/applications", os.path.expanduser("~/.local/share/applications")):
+        if not os.path.isdir(base):
+            continue
+        for root, _, files in os.walk(base):
+            for fname in files:
+                if not fname.endswith(".desktop"):
+                    continue
+                path = os.path.join(root, fname)
+                cp = configparser.RawConfigParser(interpolation=None)
+                try:
+                    cp.read(path, encoding="utf-8")
+                except Exception:
+                    continue
+                if not cp.has_section("Desktop Entry"):
+                    continue
+                sec = cp["Desktop Entry"]
+                if sec.get("Type", "Application") != "Application":
+                    continue
+                if sec.get("NoDisplay", "false").lower() == "true" or sec.get("Hidden", "false").lower() == "true":
+                    continue
+                name = sec.get("Name", "").strip()
+                cmd = clean_exec(sec.get("Exec", "").strip())
+                if name and cmd and name.lower() not in apps:
+                    apps[name.lower()] = {
+                        "name": name,
+                        "cmd": cmd,
+                        "icon": sec.get("Icon", "application-x-executable").strip(),
+                        "category": map_category(name, sec.get("Categories", "")),
+                    }
+
+    return sorted(apps.values(), key=lambda x: x["name"].lower())
+
+
+def make_icon(icon_name, size=48):
+    theme = Gtk.IconTheme.get_default()
+    try:
+        if icon_name and os.path.isabs(icon_name) and os.path.isfile(icon_name):
+            from gi.repository import GdkPixbuf
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
+            return Gtk.Image.new_from_pixbuf(pb)
+        if icon_name and theme.has_icon(icon_name):
+            pb = theme.load_icon(icon_name, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            return Gtk.Image.new_from_pixbuf(pb)
+    except Exception:
+        pass
+    return Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
+
+
+def run_cmd(cmd):
+    if cmd:
+        try:
+            subprocess.Popen(
+                shlex.split(cmd),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except Exception:
+            pass
+
+
+class DesignerLaunchpad(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("EonLux Launchpad")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_app_paintable(True)
+        self.get_style_context().add_class("eonlux-launchpad-win")
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        self.has_rgba = False
+        if visual is not None:
+            self.set_visual(visual)
+            self.has_rgba = True
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(DESIGNER_LP_CSS.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+
+        self.apps = load_apps()
+        self.active_tab = "Social"
+        self.show_all_sections = False
+        self.search_visible = False
+        self.tab_btns = {}
+
+        self.connect("draw", self.on_draw)
+        self.connect("key-press-event", self.on_key)
+        self.connect("button-press-event", self.on_bg_click)
+
+        mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 768
+        display = Gdk.Display.get_default()
+        if display:
+            mon = display.get_primary_monitor() or display.get_monitor(0)
+            if mon:
+                geo = mon.get_geometry()
+                mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
+
+        self.move(mon_x, mon_y)
+        self.set_default_size(mon_w, mon_h)
+        self.resize(mon_w, mon_h)
+
+        shell_w = min(940, max(680, int(mon_w * 0.72)))
+        shell_h = min(560, max(440, int(mon_h * 0.70)))
+        top_pad = max(38, int((mon_h - 110 - shell_h) / 2))
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.set_halign(Gtk.Align.CENTER)
+        outer.set_valign(Gtk.Align.START)
+        outer.set_margin_top(top_pad)
+        self.add(outer)
+
+        self.panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.panel.set_size_request(shell_w, shell_h)
+        self.panel.get_style_context().add_class("eonlux-lp-shell")
+        outer.pack_start(self.panel, False, False, 0)
+
+        # Topo: grade 3x3 + "Aplicativos" à esquerda e "..." à direita
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.panel.pack_start(header, False, False, 0)
+
+        grid_icon = make_icon("view-app-grid", 18)
+        header.pack_start(grid_icon, False, False, 0)
+
+        lbl_title = Gtk.Label(label="Aplicativos")
+        lbl_title.set_halign(Gtk.Align.START)
+        lbl_title.get_style_context().add_class("eonlux-lp-title")
+        header.pack_start(lbl_title, False, False, 0)
+
+        btn_more = Gtk.Button(label="⋯")
+        btn_more.set_relief(Gtk.ReliefStyle.NONE)
+        btn_more.get_style_context().add_class("eonlux-lp-more")
+        btn_more.connect("clicked", self.on_toggle_more)
+        header.pack_end(btn_more, False, False, 0)
+
+        # Barra de abas horizontais
+        tabs_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        tabs_bar.set_homogeneous(True)
+        self.panel.pack_start(tabs_bar, False, False, 0)
+
+        for tab_name in TABS:
+            btn = Gtk.Button(label=tab_name)
+            btn.set_relief(Gtk.ReliefStyle.NONE)
+            btn.get_style_context().add_class("eonlux-lp-tab")
+            if tab_name == self.active_tab:
+                btn.get_style_context().add_class("active-tab")
+            btn.connect("clicked", self.on_select_tab, tab_name)
+            tabs_bar.pack_start(btn, True, True, 0)
+            self.tab_btns[tab_name] = btn
+
+        # Busca opcional oculta até clicar em "..." ou digitar
+        self.search_entry = Gtk.Entry()
+        self.search_entry.set_placeholder_text("Filtrar aplicativos...")
+        self.search_entry.get_style_context().add_class("eonlux-lp-quick-search")
+        self.search_entry.connect("changed", lambda _e: self.render())
+        self.search_entry.set_no_show_all(True)
+        self.panel.pack_start(self.search_entry, False, False, 0)
+
+        # Área rolável com seções agrupadas
+        sc = Gtk.ScrolledWindow()
+        sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.sections_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        sc.add(self.sections_box)
+        self.panel.pack_start(sc, True, True, 0)
+
+        self.render()
+        self.show_all()
+
+    def on_toggle_more(self, _btn):
+        self.search_visible = not self.search_visible
+        self.show_all_sections = not self.show_all_sections
+        if self.search_visible:
+            self.search_entry.set_no_show_all(False)
+            self.search_entry.show()
+            self.search_entry.grab_focus()
+        else:
+            self.search_entry.set_text("")
+            self.search_entry.hide()
+        self.render()
+
+    def on_select_tab(self, _btn, tab_name):
+        self.active_tab = tab_name
+        self.show_all_sections = False
+        for k, b in self.tab_btns.items():
+            ctx = b.get_style_context()
+            if k == tab_name:
+                ctx.add_class("active-tab")
+            else:
+                ctx.remove_class("active-tab")
+        self.render()
+
+    def build_section(self, title, items):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+
+        lbl = Gtk.Label(label=title)
+        lbl.set_halign(Gtk.Align.START)
+        lbl.get_style_context().add_class("eonlux-lp-section-title")
+        box.pack_start(lbl, False, False, 0)
+
+        flow = Gtk.FlowBox()
+        flow.set_valign(Gtk.Align.START)
+        flow.set_max_children_per_line(6)
+        flow.set_min_children_per_line(4)
+        flow.set_row_spacing(8)
+        flow.set_column_spacing(12)
+        flow.set_homogeneous(True)
+        flow.set_selection_mode(Gtk.SelectionMode.NONE)
+
+        for app in items:
+            btn = Gtk.Button()
+            btn.set_relief(Gtk.ReliefStyle.NONE)
+            btn.get_style_context().add_class("eonlux-lp-app")
+
+            vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            vb.set_halign(Gtk.Align.CENTER)
+            vb.pack_start(make_icon(app["icon"], 48), False, False, 0)
+
+            albl = Gtk.Label(label=app["name"])
+            albl.set_max_width_chars(14)
+            albl.set_line_wrap(True)
+            albl.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            albl.set_ellipsize(Pango.EllipsizeMode.END)
+            albl.set_justify(Gtk.Justification.CENTER)
+            albl.get_style_context().add_class("eonlux-lp-app-label")
+            vb.pack_start(albl, False, False, 0)
+
+            btn.add(vb)
+            btn.connect("clicked", lambda _b, c=app["cmd"]: (run_cmd(c), Gtk.main_quit()))
+            flow.add(btn)
+
+        box.pack_start(flow, False, False, 0)
+        return box
+
+    def render(self):
+        for ch in self.sections_box.get_children():
+            self.sections_box.remove(ch)
+
+        q = self.search_entry.get_text().strip().lower()
+        filtered = [a for a in self.apps if not q or q in a["name"].lower()]
+
+        if q or self.show_all_sections:
+            ordered_cats = TABS
+        else:
+            start_idx = TABS.index(self.active_tab) if self.active_tab in TABS else 0
+            ordered_cats = TABS[start_idx:] + TABS[:start_idx]
+
+        for cat in ordered_cats:
+            cat_apps = [a for a in filtered if a["category"] == cat]
+            if cat_apps:
+                self.sections_box.pack_start(self.build_section(cat, cat_apps), False, False, 0)
+
+        self.sections_box.show_all()
+
+    def on_draw(self, _w, cr):
+        if self.has_rgba:
+            cr.save()
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0.008, 0.043, 0.094, 0.22)
+            cr.paint()
+            cr.restore()
+        return False
+
+    def on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+    def on_bg_click(self, _w, ev):
+        alloc = self.panel.get_allocation()
+        if not (alloc.x <= ev.x <= alloc.x + alloc.width and alloc.y <= ev.y <= alloc.y + alloc.height):
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    DesignerLaunchpad()
+    Gtk.main()
