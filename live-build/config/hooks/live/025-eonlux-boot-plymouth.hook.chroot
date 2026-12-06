@@ -1,52 +1,152 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux Legacy] Gerando sprites PNG dos 11 pontos e configurando Plymouth..."
+echo "[EonLux] Configurando tema Plymouth com logo 1.5x e barra de progresso..."
 
-THEME_DIR="/usr/share/plymouth/themes/eonlux-loading"
+THEME_DIR="/usr/share/plymouth/themes/eonlux"
 mkdir -p "$THEME_DIR"
 
-# Gera PNGs RGBA 16x16 reais (sem depender de bibliotecas externas)
-python3 - <<'PY'
-import struct, zlib, math, os
+# Renderiza ou redimensiona o logo em 1.5x (de 140px para 210px)
+if [ -f /usr/share/pixmaps/eonlux-logo.svg ] && command -v rsvg-convert >/dev/null 2>&1; then
+    rsvg-convert -w 210 -h 210 /usr/share/pixmaps/eonlux-logo.svg -o "$THEME_DIR/logo.png"
+elif [ -f /usr/share/pixmaps/eonlux-logo.png ] && command -v python3 >/dev/null 2>&1; then
+    python3 -c '
+from PIL import Image
+im = Image.open("/usr/share/pixmaps/eonlux-logo.png")
+w, h = int(im.width * 1.5), int(im.height * 1.5)
+im.resize((w, h), Image.LANCZOS).save("/usr/share/plymouth/themes/eonlux/logo.png")
+' 2>/dev/null || cp -f /usr/share/pixmaps/eonlux-logo.png "$THEME_DIR/logo.png"
+fi
 
-theme_dir = "/usr/share/plymouth/themes/eonlux-loading"
+cat <<'EOF' > "$THEME_DIR/eonlux.plymouth"
+[Plymouth Theme]
+Name=EonLux
+Description=EonLux Legacy Boot Splash
+ModuleName=script
 
-def make_circle_png(path, r, g, b, radius=6.2):
-    w = h = 16
-    cx = cy = 7.5
-    raw = bytearray()
-    for y in range(h):
-        raw.append(0)  # filter type 0
-        for x in range(w):
-            dist = math.hypot(x - cx, y - cy)
-            if dist <= radius - 0.6:
-                alpha = 255
-            elif dist <= radius + 0.6:
-                alpha = int(255 * max(0.0, min(1.0, (radius + 0.6 - dist) / 1.2)))
-            else:
-                alpha = 0
-            raw.extend((r, g, b, alpha))
+[script]
+ImageDir=/usr/share/plymouth/themes/eonlux
+ScriptFile=/usr/share/plymouth/themes/eonlux/eonlux.script
+EOF
 
-    def chunk(tag, data):
-        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+cat <<'EOF' > "$THEME_DIR/eonlux.script"
+Window.SetBackgroundTopColor(0.008, 0.043, 0.094);
+Window.SetBackgroundBottomColor(0.016, 0.075, 0.165);
 
-    ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
-    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
-    with open(path, "wb") as f:
-        f.write(png)
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
 
-make_circle_png(os.path.join(theme_dir, "dot-active.png"), 41, 197, 255, 6.5)   # #29C5FF
-make_circle_png(os.path.join(theme_dir, "dot-trail.png"), 0, 102, 204, 6.0)    # #0066CC
-make_circle_png(os.path.join(theme_dir, "dot-idle.png"), 8, 76, 127, 5.2)      # #084C7F
-PY
+# Logo aumentado em 1.5x
+logo.original = Image("logo.png");
+logo.w = Math.Int(logo.original.GetWidth() * 1.5);
+logo.h = Math.Int(logo.original.GetHeight() * 1.5);
+if (logo.w > Math.Int(screen_w * 0.45)) {
+    ratio = (screen_w * 0.45) / logo.w;
+    logo.w = Math.Int(logo.w * ratio);
+    logo.h = Math.Int(logo.h * ratio);
+}
+logo.image = logo.original.Scale(logo.w, logo.h);
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(Math.Int((screen_w - logo.w) / 2));
+logo.sprite.SetY(Math.Int(screen_h * 0.42 - logo.h / 2));
+logo.sprite.SetZ(10);
+
+# Dimensoes da barra de progresso
+bar_w = Math.Int(Math.Min(420, screen_w * 0.42));
+bar_h = 8;
+bar_x = Math.Int((screen_w - bar_w) / 2);
+bar_y = logo.sprite.GetY() + logo.h + 36;
+
+# Fundo da barra de progresso
+bar_bg.image = Image.Text("", 1, 1, 1);
+bar_bg.sprite = Sprite();
+bar_bg.sprite.SetPosition(bar_x, bar_y, 11);
+
+# Preenchimento da barra de progresso
+bar_fg.sprite = Sprite();
+bar_fg.sprite.SetPosition(bar_x, bar_y, 12);
+
+fun make_solid_image(w, h, r, g, b, a) {
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
+    img = Image.New(w, h);
+    img.Fill(r, g, b, a);
+    return img;
+}
+
+bar_bg.sprite.SetImage(make_solid_image(bar_w, bar_h, 0.05, 0.16, 0.30, 0.85));
+
+current_progress = 0.05;
+target_progress = 0.15;
+
+fun update_bar(p) {
+    if (p < 0.02) p = 0.02;
+    if (p > 1.0) p = 1.0;
+    fill_w = Math.Int(bar_w * p);
+    bar_fg.sprite.SetImage(make_solid_image(fill_w, bar_h, 0.16, 0.77, 1.0, 1.0));
+}
+
+update_bar(current_progress);
+
+# Texto de status abaixo da barra
+status.sprite = Sprite();
+status.sprite.SetZ(15);
+
+fun set_status_text(txt) {
+    if (!txt || txt == "") return;
+    msg_img = Image.Text(txt, 0.90, 0.96, 1.0, 1.0, "Inter 11");
+    status.sprite.SetImage(msg_img);
+    status.sprite.SetX(Math.Int((screen_w - msg_img.GetWidth()) / 2));
+    status.sprite.SetY(bar_y + bar_h + 18);
+}
+
+set_status_text("Iniciando EonLux Legacy...");
+
+# Avanco suave da barra sincronizado com boot_progress e mensagens
+fun refresh_callback() {
+    if (current_progress < target_progress) {
+        step = (target_progress - current_progress) * 0.12;
+        if (step < 0.002) step = 0.002;
+        current_progress += step;
+        if (current_progress > target_progress) current_progress = target_progress;
+        update_bar(current_progress);
+    }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun boot_progress_callback(duration, progress) {
+    # O systemd envia progress entre 0.0 e 1.0 durante o boot base (ate ~65%)
+    mapped = 0.10 + (progress * 0.55);
+    if (mapped > target_progress) {
+        target_progress = mapped;
+    }
+}
+Plymouth.SetBootProgressFunction(boot_progress_callback);
+
+fun message_callback(text) {
+    set_status_text(text);
+    if (text == "Carregando kernel e modulos do sistema...") {
+        if (target_progress < 0.70) target_progress = 0.70;
+    } else if (text == "Analisando hardware e dispositivos...") {
+        if (target_progress < 0.80) target_progress = 0.80;
+    } else if (text == "Iniciando servicos essenciais...") {
+        if (target_progress < 0.88) target_progress = 0.88;
+    } else if (text == "Carregando papel de parede, barra superior e dockbar...") {
+        if (target_progress < 0.95) target_progress = 0.95;
+    } else if (text == "Finalizando area de trabalho...") {
+        target_progress = 1.0;
+        current_progress = 1.0;
+        update_bar(1.0);
+    }
+}
+Plymouth.SetMessageFunction(message_callback);
+
+fun quit_callback() {
+    update_bar(1.0);
+}
+Plymouth.SetQuitFunction(quit_callback);
+EOF
 
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    plymouth-set-default-theme -R eonlux-loading || plymouth-set-default-theme eonlux-loading || true
+    plymouth-set-default-theme -R eonlux >/dev/null 2>&1 || plymouth-set-default-theme eonlux >/dev/null 2>&1 || true
 fi
-
-if command -v update-initramfs >/dev/null 2>&1; then
-    update-initramfs -u || true
-fi
-
-echo "[EonLux Legacy] Plymouth com 11 pontos configurado com sucesso."
