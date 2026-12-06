@@ -1,54 +1,572 @@
-cat <<'EOF' > /usr/local/bin/eonlux-boot-ready
-#!/bin/bash
-set -euo pipefail
+cat <<'EOF' > /usr/local/bin/eonlux-start-menu
+#!/usr/bin/env python3
+import configparser
+import getpass
+import os
+import re
+import shlex
+import subprocess
+import cairo
+import gi
 
-notify_splash() {
-    local msg="$1"
-    local pct="$2"
-    if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
-        plymouth system-update --progress="$pct" >/dev/null 2>&1 || true
-        plymouth message --text="$msg" >/dev/null 2>&1 || true
-    fi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib, Pango
+
+EONLUX_START_CSS = """
+window.eonlux-start-menu {
+    background-color: rgba(2, 11, 24, 0.14);
+    color: #F2F9FF;
+    font-family: Inter, Noto Sans, sans-serif;
 }
 
-notify_splash "Carregando kernel e modulos do sistema..." 70
-for _ in $(seq 1 40); do
-    if [ -n "${DISPLAY:-}" ] && xdpyinfo >/dev/null 2>&1; then
-        break
-    fi
-    sleep 0.15
-done
+.eonlux-sm-shell {
+    background-color: rgba(6, 24, 48, 0.86);
+    background-image: linear-gradient(180deg, rgba(10, 34, 68, 0.88) 0%, rgba(4, 15, 32, 0.90) 100%);
+    border: 1px solid rgba(41, 197, 255, 0.34);
+    border-radius: 16px;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
 
-notify_splash "Analisando hardware e dispositivos..." 80
-for _ in $(seq 1 40); do
-    if pgrep -x xfdesktop >/dev/null 2>&1; then
-        break
-    fi
-    sleep 0.15
-done
+.eonlux-sm-header {
+    padding: 14px 18px 10px 18px;
+}
 
-notify_splash "Iniciando servicos essenciais..." 88
-for _ in $(seq 1 40); do
-    if pgrep -x xfce4-panel >/dev/null 2>&1; then
-        xfce4-panel -r >/dev/null 2>&1 || true
-        break
-    fi
-    sleep 0.15
-done
+.eonlux-sm-avatar {
+    background-color: rgba(2, 11, 24, 0.85);
+    border: 1.5px solid rgba(41, 197, 255, 0.45);
+    border-radius: 999px;
+    min-width: 42px;
+    min-height: 42px;
+}
 
-notify_splash "Carregando papel de parede, barra superior e dockbar..." 95
-for _ in $(seq 1 40); do
-    if pgrep -f eonlux-panels-layer >/dev/null 2>&1; then
-        break
-    fi
-    sleep 0.15
-done
+.eonlux-sm-username {
+    font-size: 14px;
+    font-weight: 600;
+    color: #F2F9FF;
+}
 
-notify_splash "Finalizando area de trabalho..." 100
-sleep 0.30
+.eonlux-sm-left-col {
+    background-color: rgba(4, 16, 34, 0.45);
+    border-bottom-left-radius: 16px;
+    padding: 8px 12px 14px 12px;
+}
 
-if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
-    plymouth --quit >/dev/null 2>&1 || true
-fi
+.eonlux-sm-right-col {
+    background-color: rgba(8, 29, 58, 0.52);
+    border-bottom-right-radius: 16px;
+    padding: 8px 14px 14px 14px;
+}
+
+button.eonlux-sm-app-row,
+button.eonlux-sm-app-row:focus {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 8px;
+    color: #F2F9FF;
+    box-shadow: none;
+    outline: none;
+}
+
+button.eonlux-sm-app-row:hover {
+    background-color: rgba(41, 197, 255, 0.18);
+    color: #FFFFFF;
+}
+
+.eonlux-sm-app-title {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #F2F9FF;
+}
+
+.eonlux-sm-arrow {
+    font-size: 13px;
+    font-weight: 700;
+    color: #8FB2D4;
+}
+
+button.eonlux-sm-app-row:hover .eonlux-sm-arrow {
+    color: #29C5FF;
+}
+
+button.eonlux-sm-all-btn,
+button.eonlux-sm-all-btn:focus {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 10px;
+    color: #EAF5FF;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: none;
+    outline: none;
+}
+
+button.eonlux-sm-all-btn:hover {
+    background-color: rgba(41, 197, 255, 0.18);
+    color: #29C5FF;
+}
+
+.eonlux-sm-search-box {
+    background-color: rgba(2, 11, 24, 0.82);
+    border: 1px solid rgba(41, 197, 255, 0.34);
+    border-radius: 8px;
+    padding: 2px 8px;
+}
+
+entry.eonlux-sm-search,
+entry.eonlux-sm-search:focus {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    color: #FFFFFF;
+    font-size: 12px;
+    padding: 5px 4px;
+}
+
+entry.eonlux-sm-search placeholder {
+    color: #8FB2D4;
+    font-style: italic;
+}
+
+button.eonlux-sm-place,
+button.eonlux-sm-place:focus {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 10px;
+    color: #DCEEFF;
+    box-shadow: none;
+    outline: none;
+}
+
+button.eonlux-sm-place:hover {
+    background-color: rgba(41, 197, 255, 0.18);
+    color: #FFFFFF;
+}
+
+.eonlux-sm-place-label {
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.eonlux-sm-sep {
+    background-color: rgba(41, 197, 255, 0.18);
+    min-height: 1px;
+    margin: 5px 8px;
+}
+
+button.eonlux-sm-power,
+button.eonlux-sm-power:focus {
+    background-color: rgba(255, 92, 108, 0.16);
+    background-image: none;
+    border: 1px solid rgba(255, 92, 108, 0.42);
+    border-radius: 8px;
+    padding: 6px 14px;
+    color: #FFD6DB;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: none;
+    outline: none;
+}
+
+button.eonlux-sm-power:hover {
+    background-color: #FF5C6C;
+    border-color: #FF5C6C;
+    color: #020B18;
+}
+"""
+
+EXCLUSIVE_SYSTEM_APPS = [
+    ("Eonlux Care Center", "/usr/local/bin/eonlux-care-center", "utilities-system-monitor", True),
+    ("Eorlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high", True),
+    ("Eonlux Store", "/usr/local/bin/eonlux-store", "system-software-install", True),
+    ("Eonlux Shell", "/usr/local/bin/eonlux-shell", "utilities-terminal", True),
+    ("Eonlux Shell Web", "/usr/local/bin/eonlux-shell-web", "applications-internet", True),
+    ("Eonlux Desktop", "/usr/local/bin/eonlux-desktop-settings", "preferences-desktop", True),
+]
+
+
+def clean_exec(exec_str):
+    if not exec_str:
+        return ""
+    return re.sub(r"\s+%[fFuUdDnNickvm]", "", exec_str).strip()
+
+
+def load_apps():
+    items = []
+    seen = set()
+
+    for name, cmd, icon, has_arrow in EXCLUSIVE_SYSTEM_APPS:
+        seen.add(name.lower())
+        items.append({
+            "name": name,
+            "cmd": cmd,
+            "icon": icon,
+            "exclusive": True,
+            "arrow": has_arrow,
+        })
+
+    for base in ("/usr/share/applications", os.path.expanduser("~/.local/share/applications")):
+        if not os.path.isdir(base):
+            continue
+        for root, _, files in os.walk(base):
+            for fname in files:
+                if not fname.endswith(".desktop"):
+                    continue
+                path = os.path.join(root, fname)
+                cp = configparser.RawConfigParser(interpolation=None)
+                try:
+                    cp.read(path, encoding="utf-8")
+                except Exception:
+                    continue
+                if not cp.has_section("Desktop Entry"):
+                    continue
+                sec = cp["Desktop Entry"]
+                if sec.get("Type", "Application") != "Application":
+                    continue
+                if sec.get("NoDisplay", "false").lower() == "true" or sec.get("Hidden", "false").lower() == "true":
+                    continue
+                name = sec.get("Name", "").strip()
+                cmd = clean_exec(sec.get("Exec", "").strip())
+                if name and cmd and name.lower() not in seen:
+                    seen.add(name.lower())
+                    items.append({
+                        "name": name,
+                        "cmd": cmd,
+                        "icon": sec.get("Icon", "application-x-executable").strip(),
+                        "exclusive": False,
+                        "arrow": False,
+                    })
+
+    excl = [x for x in items if x["exclusive"]]
+    others = sorted([x for x in items if not x["exclusive"]], key=lambda x: x["name"].lower())
+    return excl + others
+
+
+def get_user_folders():
+    home = os.path.expanduser("~")
+    user_label = getpass.getuser()
+    candidates = [
+        (user_label, home),
+        ("Documentos", os.path.join(home, "Documents")),
+        ("Downloads", os.path.join(home, "Downloads")),
+        ("Imagens", os.path.join(home, "Pictures")),
+        ("Musicas", os.path.join(home, "Music")),
+        ("Videos", os.path.join(home, "Videos")),
+    ]
+    return [(lbl, p) for lbl, p in candidates if os.path.isdir(p)]
+
+
+def make_icon(icon_name, size=26):
+    theme = Gtk.IconTheme.get_default()
+    try:
+        if icon_name and os.path.isabs(icon_name) and os.path.isfile(icon_name):
+            from gi.repository import GdkPixbuf
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
+            return Gtk.Image.new_from_pixbuf(pb)
+        if icon_name and theme.has_icon(icon_name):
+            pb = theme.load_icon(icon_name, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            return Gtk.Image.new_from_pixbuf(pb)
+    except Exception:
+        pass
+    return Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.LARGE_TOOLBAR)
+
+
+def run_cmd(cmd):
+    if cmd:
+        try:
+            subprocess.Popen(
+                shlex.split(cmd),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except Exception:
+            pass
+
+
+def open_folder(path):
+    if path and os.path.isdir(path):
+        run_cmd(f"thunar {shlex.quote(path)}")
+
+
+class EonLuxClassicStartMenu(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("EonLux Menu")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_app_paintable(True)
+        self.get_style_context().add_class("eonlux-start-menu")
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        self.has_rgba = False
+        if visual is not None:
+            self.set_visual(visual)
+            self.has_rgba = True
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(EONLUX_START_CSS.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+
+        self.apps = load_apps()
+        self.folders = get_user_folders()
+        self.show_all_apps = False
+        self.first_cmd = None
+
+        mon_x, mon_y, mon_w, mon_h = 0, 0, 1280, 768
+        display = Gdk.Display.get_default()
+        if display:
+            mon = display.get_primary_monitor() or display.get_monitor(0)
+            if mon:
+                geo = mon.get_geometry()
+                mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
+
+        self.move(mon_x, mon_y)
+        self.set_default_size(mon_w, mon_h)
+        self.resize(mon_w, mon_h)
+
+        shell_w = min(460, max(390, int(mon_w * 0.34)))
+        shell_h = min(540, max(440, int(mon_h * 0.64)))
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.set_halign(Gtk.Align.START)
+        outer.set_valign(Gtk.Align.START)
+        outer.set_margin_start(12)
+        outer.set_margin_top(30)
+        self.add(outer)
+
+        self.shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.shell.set_size_request(shell_w, shell_h)
+        self.shell.get_style_context().add_class("eonlux-sm-shell")
+        outer.pack_start(self.shell, False, False, 0)
+
+        # Cabecalho com avatar e nome do usuario
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        header.get_style_context().add_class("eonlux-sm-header")
+
+        avatar_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        avatar_box.set_valign(Gtk.Align.CENTER)
+        avatar_box.get_style_context().add_class("eonlux-sm-avatar")
+        avatar_icon = make_icon("/usr/share/pixmaps/eonlux-logo.svg", 24)
+        avatar_icon.set_halign(Gtk.Align.CENTER)
+        avatar_icon.set_valign(Gtk.Align.CENTER)
+        avatar_box.pack_start(avatar_icon, True, True, 0)
+        header.pack_start(avatar_box, False, False, 0)
+
+        user_lbl = Gtk.Label(label=getpass.getuser())
+        user_lbl.set_halign(Gtk.Align.START)
+        user_lbl.get_style_context().add_class("eonlux-sm-username")
+        header.pack_start(user_lbl, True, True, 0)
+
+        self.shell.pack_start(header, False, False, 0)
+
+        # Corpo em duas colunas
+        cols = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        self.shell.pack_start(cols, True, True, 0)
+
+        # Coluna Esquerda: Apps + Todos os programas + Busca
+        left_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        left_col.set_size_request(int(shell_w * 0.56), -1)
+        left_col.get_style_context().add_class("eonlux-sm-left-col")
+        cols.pack_start(left_col, True, True, 0)
+
+        sc = Gtk.ScrolledWindow()
+        sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+
+        self.app_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        sc.add(self.app_list)
+        left_col.pack_start(sc, True, True, 0)
+
+        self.all_btn = Gtk.Button()
+        self.all_btn.set_relief(Gtk.ReliefStyle.NONE)
+        self.all_btn.get_style_context().add_class("eonlux-sm-all-btn")
+        all_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        all_row.pack_start(make_icon("view-list-symbolic", 16), False, False, 0)
+        self.all_lbl = Gtk.Label(label="Todos os programas")
+        self.all_lbl.set_halign(Gtk.Align.START)
+        all_row.pack_start(self.all_lbl, True, True, 0)
+        self.all_btn.add(all_row)
+        self.all_btn.connect("clicked", self.toggle_all_apps)
+        left_col.pack_start(self.all_btn, False, False, 0)
+
+        search_wrap = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        search_wrap.get_style_context().add_class("eonlux-sm-search-box")
+
+        self.search = Gtk.Entry()
+        self.search.set_placeholder_text("Pesquisar programas e arquivos")
+        self.search.get_style_context().add_class("eonlux-sm-search")
+        self.search.connect("changed", lambda _e: self.render())
+        self.search.connect("activate", self.on_enter)
+        search_wrap.pack_start(self.search, True, True, 0)
+
+        search_icon = make_icon("system-search-symbolic", 15)
+        search_wrap.pack_end(search_icon, False, False, 0)
+        left_col.pack_start(search_wrap, False, False, 0)
+
+        # Coluna Direita: Pastas principais, Sistema e Botao Desligar
+        right_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        right_col.set_size_request(int(shell_w * 0.44), -1)
+        right_col.get_style_context().add_class("eonlux-sm-right-col")
+        cols.pack_start(right_col, False, False, 0)
+
+        for label, path in self.folders:
+            right_col.pack_start(
+                self.make_place_button(label, lambda _b, p=path: (open_folder(p), Gtk.main_quit())),
+                False, False, 0,
+            )
+
+        sep1 = Gtk.Box()
+        sep1.get_style_context().add_class("eonlux-sm-sep")
+        right_col.pack_start(sep1, False, False, 2)
+
+        right_col.pack_start(
+            self.make_place_button("Computador", lambda *_: (open_folder("/"), Gtk.main_quit())),
+            False, False, 0,
+        )
+        right_col.pack_start(
+            self.make_place_button("Eonlux Store", lambda *_: (run_cmd("/usr/local/bin/eonlux-store"), Gtk.main_quit())),
+            False, False, 0,
+        )
+
+        sep2 = Gtk.Box()
+        sep2.get_style_context().add_class("eonlux-sm-sep")
+        right_col.pack_start(sep2, False, False, 2)
+
+        right_col.pack_start(
+            self.make_place_button("Configuracoes", lambda *_: (run_cmd("xfce4-settings-manager"), Gtk.main_quit())),
+            False, False, 0,
+        )
+        right_col.pack_start(
+            self.make_place_button("Saude do Sistema", lambda *_: (run_cmd("/usr/local/bin/eonlux-care-center"), Gtk.main_quit())),
+            False, False, 0,
+        )
+        right_col.pack_start(
+            self.make_place_button("Safe Guard", lambda *_: (run_cmd("/usr/local/bin/eonlux-safe-guard"), Gtk.main_quit())),
+            False, False, 0,
+        )
+
+        spacer = Gtk.Box()
+        right_col.pack_start(spacer, True, True, 0)
+
+        power_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        power_row.set_halign(Gtk.Align.START)
+        btn_power = Gtk.Button(label="Desligar   >")
+        btn_power.get_style_context().add_class("eonlux-sm-power")
+        btn_power.connect("clicked", lambda *_: (run_cmd("xfce4-session-logout"), Gtk.main_quit()))
+        power_row.pack_start(btn_power, False, False, 0)
+        right_col.pack_end(power_row, False, False, 0)
+
+        self.connect("draw", self.on_draw)
+        self.connect("key-press-event", self.on_key)
+        self.connect("button-press-event", self.on_bg_click)
+
+        self.render()
+        self.show_all()
+        GLib.idle_add(self.search.grab_focus)
+
+    def make_place_button(self, label, callback):
+        btn = Gtk.Button()
+        btn.set_relief(Gtk.ReliefStyle.NONE)
+        btn.get_style_context().add_class("eonlux-sm-place")
+        lbl = Gtk.Label(label=label)
+        lbl.set_halign(Gtk.Align.START)
+        lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        lbl.get_style_context().add_class("eonlux-sm-place-label")
+        btn.add(lbl)
+        btn.connect("clicked", callback)
+        return btn
+
+    def toggle_all_apps(self, _b):
+        self.show_all_apps = not self.show_all_apps
+        self.all_lbl.set_text("Voltar" if self.show_all_apps else "Todos os programas")
+        self.render()
+
+    def render(self):
+        for ch in self.app_list.get_children():
+            self.app_list.remove(ch)
+
+        q = self.search.get_text().strip().lower()
+        if q:
+            items = [a for a in self.apps if q in a["name"].lower()]
+        elif self.show_all_apps:
+            items = self.apps
+        else:
+            excl = [a for a in self.apps if a["exclusive"]]
+            extras = [a for a in self.apps if not a["exclusive"]][:2]
+            items = excl + extras
+
+        self.first_cmd = items[0]["cmd"] if items else None
+
+        for app in items:
+            btn = Gtk.Button()
+            btn.set_relief(Gtk.ReliefStyle.NONE)
+            btn.get_style_context().add_class("eonlux-sm-app-row")
+
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row.pack_start(make_icon(app["icon"], 26), False, False, 0)
+
+            lbl = Gtk.Label(label=app["name"])
+            lbl.set_halign(Gtk.Align.START)
+            lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            lbl.get_style_context().add_class("eonlux-sm-app-title")
+            row.pack_start(lbl, True, True, 0)
+
+            if app["arrow"] or app["exclusive"]:
+                arr = Gtk.Label(label=">")
+                arr.get_style_context().add_class("eonlux-sm-arrow")
+                row.pack_end(arr, False, False, 0)
+
+            btn.add(row)
+            btn.connect("clicked", lambda _b, c=app["cmd"]: (run_cmd(c), Gtk.main_quit()))
+            self.app_list.pack_start(btn, False, False, 0)
+
+        self.app_list.show_all()
+
+    def on_draw(self, _w, cr):
+        if self.has_rgba:
+            cr.save()
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0.008, 0.043, 0.094, 0.14)
+            cr.paint()
+            cr.restore()
+        return False
+
+    def on_enter(self, _e):
+        if self.first_cmd:
+            run_cmd(self.first_cmd)
+            Gtk.main_quit()
+
+    def on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+            return True
+        return False
+
+    def on_bg_click(self, _w, ev):
+        alloc = self.shell.get_allocation()
+        if not (alloc.x <= ev.x <= alloc.x + alloc.width and alloc.y <= ev.y <= alloc.y + alloc.height):
+            Gtk.main_quit()
+            return True
+        return False
+
+
+if __name__ == "__main__":
+    EonLuxClassicStartMenu()
+    Gtk.main()
 EOF
-chmod +x /usr/local/bin/eonlux-boot-ready
+chmod +x /usr/local/bin/eonlux-start-menu
