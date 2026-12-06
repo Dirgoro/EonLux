@@ -2,25 +2,37 @@
 set -euo pipefail
 
 notify_splash() {
+    local msg="$1"
+    local pct="$2"
     if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
-        plymouth message --text="$1" >/dev/null 2>&1 || true
+        plymouth system-update --progress="$pct" >/dev/null 2>&1 || true
+        plymouth message --text="$msg" >/dev/null 2>&1 || true
     fi
 }
 
-notify_splash "Carregando componentes do ambiente grafico..."
-for _ in $(seq 1 40); do
-    if [ -n "${DISPLAY:-}" ] && pgrep -x xfce4-panel >/dev/null 2>&1; then
+notify_splash "Carregando kernel e modulos..." 70
+sleep 0.5
+
+notify_splash "Iniciando servicos essenciais..." 85
+# Espera no máximo 2 segundos pelo painel ou desktop
+for _ in $(seq 1 20); do
+    if pgrep -x xfce4-panel >/dev/null 2>&1 || pgrep -x xfdesktop >/dev/null 2>&1; then
         break
     fi
-    sleep 0.25
+    sleep 0.1
 done
 
-notify_splash "Iniciando menus superiores e controle de janelas..."
-sleep 1.0
+notify_splash "Finalizando area de trabalho..." 100
 
-notify_splash "Area de trabalho pronta."
-sleep 0.3
-
+# Força o encerramento do Plymouth (evita tela preta)
 if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
     plymouth --quit >/dev/null 2>&1 || true
+    # Se não sair em 3 segundos, mata o processo
+    for _ in $(seq 1 10); do
+        if ! pgrep -x plymouthd >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.3
+    done
+    pkill -9 plymouthd >/dev/null 2>&1 || true
 fi
