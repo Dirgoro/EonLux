@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux] Aplicando interface consolidada conforme Designer Menu iniciar..."
+echo "[EonLux] Aplicando interface consolidada (barra transparente, logo superior menor, dock e menu iniciar em duas colunas)..."
 
 mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/xdg/gtk-3.0 \
@@ -538,6 +538,7 @@ EOF
 
 cp -f /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
 
+rm -f /usr/local/bin/eonlux-start-menu
 cat <<'EOF' > /usr/local/bin/eonlux-start-menu
 #!/usr/bin/env python3
 import configparser
@@ -698,7 +699,7 @@ def load_apps():
 
 def get_right_places():
     home = os.path.expanduser("~")
-    places = [
+    return [
         ("Imagens", "folder-pictures", lambda: open_folder(os.path.join(home, "Pictures"))),
         ("Downloads", "folder-download", lambda: open_folder(os.path.join(home, "Downloads"))),
         ("Documentos", "folder-documents", lambda: open_folder(os.path.join(home, "Documents"))),
@@ -709,10 +710,9 @@ def get_right_places():
         ("Rede", "network-workgroup", lambda: run_cmd("nm-connection-editor")),
         ("Configurações", "preferences-system", lambda: run_cmd("xfce4-settings-manager")),
     ]
-    return places
 
 
-def make_icon(icon_name, size=24):
+def make_icon(icon_name, size=22):
     theme = Gtk.IconTheme.get_default()
     try:
         if icon_name and os.path.isabs(icon_name) and os.path.isfile(icon_name):
@@ -801,11 +801,9 @@ class EonLuxDesignerStartMenu(Gtk.Window):
         self.card.get_style_context().add_class("eonlux-dm-card")
         outer.pack_start(self.card, False, False, 0)
 
-        # Duas colunas principais
         cols = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.card.pack_start(cols, True, True, 0)
 
-        # Coluna Esquerda: Aplicativos
         left_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         left_box.set_size_request(int(card_w * 0.50), -1)
         left_box.get_style_context().add_class("eonlux-dm-left")
@@ -817,7 +815,6 @@ class EonLuxDesignerStartMenu(Gtk.Window):
         sc.add(self.left_list)
         left_box.pack_start(sc, True, True, 0)
 
-        # Coluna Direita: Pastas e locais do sistema
         right_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         right_box.set_size_request(int(card_w * 0.50), -1)
         right_box.get_style_context().add_class("eonlux-dm-right")
@@ -828,7 +825,6 @@ class EonLuxDesignerStartMenu(Gtk.Window):
             btn.connect("clicked", lambda _b, fn=action: (fn(), Gtk.main_quit()))
             right_box.pack_start(btn, False, False, 0)
 
-        # Rodape em duas colunas: "Todos os aplicativos" | "Desligar >"
         footer_cols = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.card.pack_start(footer_cols, False, False, 0)
 
@@ -1307,13 +1303,6 @@ PINNED_CLASSES = {
     "eonlux-start-menu",
 }
 
-def run_cmd(args):
-    try:
-        res = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False)
-        return res.stdout.strip()
-    except Exception:
-        return ""
-
 def sync_dock_appearance():
     for w in Gtk.Window.list_toplevels():
         title = w.get_title() or ""
@@ -1382,40 +1371,40 @@ notify_splash() {
 }
 
 notify_splash "Carregando kernel e modulos do sistema..." 70
-for _ in $(seq 1 40); do
+for _ in $(seq 1 30); do
     if [ -n "${DISPLAY:-}" ] && xdpyinfo >/dev/null 2>&1; then
         break
     fi
-    sleep 0.15
+    sleep 0.10
 done
 
 notify_splash "Analisando hardware e dispositivos..." 80
-for _ in $(seq 1 40); do
+for _ in $(seq 1 30); do
     if pgrep -x xfdesktop >/dev/null 2>&1; then
         break
     fi
-    sleep 0.15
+    sleep 0.10
 done
 
 notify_splash "Iniciando servicos essenciais..." 88
-for _ in $(seq 1 40); do
+for _ in $(seq 1 30); do
     if pgrep -x xfce4-panel >/dev/null 2>&1; then
         xfce4-panel -r >/dev/null 2>&1 || true
         break
     fi
-    sleep 0.15
+    sleep 0.10
 done
 
 notify_splash "Carregando papel de parede, barra superior e dockbar..." 95
-for _ in $(seq 1 40); do
+for _ in $(seq 1 30); do
     if pgrep -f eonlux-panels-layer >/dev/null 2>&1; then
         break
     fi
-    sleep 0.15
+    sleep 0.10
 done
 
 notify_splash "Finalizando area de trabalho..." 100
-sleep 0.30
+sleep 0.15
 
 if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
     plymouth --quit >/dev/null 2>&1 || true
