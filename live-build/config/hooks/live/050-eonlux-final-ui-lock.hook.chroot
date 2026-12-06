@@ -401,6 +401,10 @@ class EonLuxDesignerStartMenu(Gtk.Window):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.set_title("EonLux Menu"); self.set_decorated(False); self.set_skip_taskbar_hint(True); self.set_skip_pager_hint(True); self.set_keep_above(True); self.set_app_paintable(True)
         self.get_style_context().add_class("eonlux-start-menu")
+        
+        # Fecha o Launchpad se estiver aberto
+        subprocess.run(["pkill", "-f", "eonlux-launchpad"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
         screen = self.get_screen(); visual = screen.get_rgba_visual()
         self.has_rgba = False
         if visual: self.set_visual(visual); self.has_rgba = True
@@ -417,7 +421,6 @@ class EonLuxDesignerStartMenu(Gtk.Window):
             if mon: geo = mon.get_geometry(); mon_x, mon_y, mon_w, mon_h = geo.x, geo.y, geo.width, geo.height
         self.move(mon_x, mon_y); self.set_default_size(mon_w, mon_h); self.resize(mon_w, mon_h)
         
-        # Posicionamento logo abaixo do logo superior esquerdo
         card_w, card_h = min(480, max(400, int(mon_w * 0.32))), min(560, max(450, int(mon_h * 0.65)))
         
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); outer.set_halign(Gtk.Align.START); outer.set_valign(Gtk.Align.START); outer.set_margin_start(8); outer.set_margin_top(34); self.add(outer)
@@ -426,18 +429,15 @@ class EonLuxDesignerStartMenu(Gtk.Window):
         
         cols = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0); self.card.pack_start(cols, True, True, 0)
         
-        # Coluna Esquerda (Apps Categorizados)
         left_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); left_box.set_size_request(int(card_w * 0.55), -1); left_box.get_style_context().add_class("eonlux-dm-left"); cols.pack_start(left_box, True, True, 0)
         sc_left = Gtk.ScrolledWindow(); sc_left.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); self.left_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); sc_left.add(self.left_list); left_box.pack_start(sc_left, True, True, 0)
         
-        # Coluna Direita (Pastas)
         right_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); right_box.set_size_request(int(card_w * 0.45), -1); right_box.get_style_context().add_class("eonlux-dm-right"); cols.pack_start(right_box, True, True, 0)
         sc_right = Gtk.ScrolledWindow(); sc_right.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); self.right_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); sc_right.add(self.right_list); right_box.pack_start(sc_right, True, True, 0)
         
         for label, icon, action in self.places:
             btn = self.make_row_button(label, icon); btn.connect("clicked", lambda _b, fn=action: (fn(), Gtk.main_quit())); self.right_list.pack_start(btn, False, False, 0)
 
-        # Rodapé
         footer_cols = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0); self.card.pack_start(footer_cols, False, False, 0)
         
         left_footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL); left_footer.set_size_request(int(card_w * 0.55), -1); left_footer.get_style_context().add_class("eonlux-dm-left")
@@ -473,7 +473,6 @@ class EonLuxDesignerStartMenu(Gtk.Window):
             for app in self.apps:
                 btn = self.make_row_button(app["name"], app["icon"]); btn.connect("clicked", lambda _b, c=app["cmd"]: (run_cmd(c), Gtk.main_quit())); self.left_list.pack_start(btn, False, False, 0)
         else:
-            # Exibe agrupado por categorias (Limite de 3 por categoria para não ficar gigante)
             categories = ["Social", "Produtividade", "Multimídia", "Internet", "Utilitários"]
             for cat in categories:
                 cat_apps = [a for a in self.apps if a["category"] == cat][:3]
@@ -488,9 +487,14 @@ class EonLuxDesignerStartMenu(Gtk.Window):
         if self.has_rgba: cr.save(); cr.set_operator(cairo.OPERATOR_SOURCE); cr.set_source_rgba(0, 0, 0, 0); cr.paint(); cr.restore()
         return False
     def on_key(self, _w, ev): return (Gtk.main_quit() or True) if ev.keyval == Gdk.KEY_Escape else False
+    
     def on_bg_click(self, _w, ev):
+        # Garante que o clique fora do card feche a janela
+        ok, x, y = self.card.translate_coordinates(self, 0, 0)
         alloc = self.card.get_allocation()
-        if not (alloc.x <= ev.x <= alloc.x + alloc.width and alloc.y <= ev.y <= alloc.y + alloc.height): Gtk.main_quit(); return True
+        if not (x <= ev.x <= x + alloc.width and y <= ev.y <= y + alloc.height):
+            Gtk.main_quit()
+            return True
         return False
 
 if __name__ == "__main__":
@@ -601,6 +605,10 @@ class DesignerLaunchpad(Gtk.Window):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.set_title("EonLux Launchpad"); self.set_decorated(False); self.set_skip_taskbar_hint(True); self.set_skip_pager_hint(True); self.set_keep_above(True); self.set_app_paintable(True)
         self.get_style_context().add_class("eonlux-launchpad-win")
+        
+        # Fecha o Menu Iniciar se estiver aberto
+        subprocess.run(["pkill", "-f", "eonlux-start-menu"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
         screen = self.get_screen(); visual = screen.get_rgba_visual()
         self.has_rgba = False
         if visual: self.set_visual(visual); self.has_rgba = True
@@ -698,9 +706,13 @@ class DesignerLaunchpad(Gtk.Window):
         if self.has_rgba: cr.save(); cr.set_operator(cairo.OPERATOR_SOURCE); cr.set_source_rgba(0.008, 0.043, 0.094, 0.4); cr.paint(); cr.restore()
         return False
     def on_key(self, _w, ev): return (Gtk.main_quit() or True) if ev.keyval == Gdk.KEY_Escape else False
+    
     def on_bg_click(self, _w, ev):
+        # Garante que o clique fora do painel feche a janela
+        ok, x, y = self.panel.translate_coordinates(self, 0, 0)
         alloc = self.panel.get_allocation()
-        if not (alloc.x <= ev.x <= alloc.x + alloc.width and alloc.y <= ev.y <= alloc.y + alloc.height): Gtk.main_quit(); return True
+        if not (x <= ev.x <= x + alloc.width and y <= ev.y <= y + alloc.height):
+            Gtk.main_quit(); return True
         return False
 
 if __name__ == "__main__":
