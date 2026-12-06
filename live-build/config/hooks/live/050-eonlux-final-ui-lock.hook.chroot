@@ -66,8 +66,8 @@ render_xfwm_btn() {
     local symbol_svg="$3"
     local out_dir="/usr/share/themes/EonLux-Dark/xfwm4"
 
-    cat <<EOF> "/tmp/${name}.svg"
-<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" width="24" height="24" viewBox="0 0 24 24">
+    cat <<EOF > "/tmp/${name}.svg"
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
   <circle cx="12" cy="12" r="9.5" fill="${color}"/>
   ${symbol_svg}
 </svg>
@@ -88,8 +88,8 @@ render_xfwm_btn "close" "#FF5C6C" '<line x1="8.5" y1="8.5" x2="15.5" y2="15.5" s
 
 for base_piece in top-left top-right top-mid left-mid right-mid bottom-left bottom-right bottom-mid title-1-left title-1-right title-2-left title-2-right title-3-left title-3-right title-4-left title-4-right title-5-left title-5-right; do
     if command -v rsvg-convert >/dev/null 2>&1; then
-        cat <<EOF> "/tmp/${base_piece}.svg"
-<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" width="16" height="28" viewBox="0 0 16 28">
+        cat <<EOF > "/tmp/${base_piece}.svg"
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="28" viewBox="0 0 16 28">
   <rect x="0" y="0" width="16" height="28" fill="#061830"/>
   <rect x="0" y="26" width="16" height="2" fill="#29C5FF" fill-opacity="0.35"/>
 </svg>
@@ -1600,3 +1600,4 @@ for user_home in /home/*; do
         chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
 done
+```[cite: 2, 9]
