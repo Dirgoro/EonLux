@@ -1614,4 +1614,6 @@ for user_home in /home/*; do
         chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
 done
-```[cite: 12]
+```[cite: 13]
+
+Para confirmar que o arquivo ficou sem sobras após salvar, vale conferir se ele tem cerca de 740 linhas e não passa de 1600 linhas[cite: 13]. Se você estiver editando no navegador do GitHub e o editor não substituir tudo corretamente, apagar o arquivo e recriá-lo (ou atualizar via `git push` local) resolve de vez.
