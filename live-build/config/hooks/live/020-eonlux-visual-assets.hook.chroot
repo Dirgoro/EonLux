@@ -3,11 +3,17 @@ set -euo pipefail
 
 echo "[EonLux] Configurando bootloader visual (GRUB e ISOLINUX) conforme Bootloader_2.jpg..."
 
-GRUB_THEME_DIR="/boot/grub/themes/eonlux-legacy"
-LB_THEME_DIR="/usr/share/grub/themes/eonlux-legacy"
+export DEBIAN_FRONTEND=noninteractive
+if ! python3 -c "import PIL" >/dev/null 2>&1 || ! command -v rsvg-convert >/dev/null 2>&1; then
+    apt-get update -qq
+    apt-get install -y --no-install-recommends python3-pil librsvg2-bin >/dev/null 2>&1
+fi
+
+GRUB_PC_THEME_DIR="/boot/grub/themes/eonlux-legacy"
+GRUB_EFI_THEME_DIR="/usr/share/grub/themes/eonlux-legacy"
 PIXMAPS_DIR="/usr/share/pixmaps"
 
-mkdir -p "$GRUB_THEME_DIR" "$LB_THEME_DIR" "$PIXMAPS_DIR"
+mkdir -p "$GRUB_PC_THEME_DIR" "$GRUB_EFI_THEME_DIR" "$PIXMAPS_DIR"
 
 SRC_LOGO=""
 for candidate in \
@@ -21,12 +27,12 @@ do
     fi
 done
 
-if [ -n "$SRC_LOGO" ] && command -v python3 >/dev/null 2>&1; then
-    python3 - "$SRC_LOGO" "$PIXMAPS_DIR/eonlux-logo.png" "$GRUB_THEME_DIR/logo.png" <<'PY'
+if [ -n "$SRC_LOGO" ]; then
+    python3 - "$SRC_LOGO" "$PIXMAPS_DIR/eonlux-logo.png" "$GRUB_PC_THEME_DIR/logo.png" "$GRUB_EFI_THEME_DIR/logo.png" <<'PY'
 import sys
 from PIL import Image, ImageDraw
 
-src_path, pix_out, grub_out = sys.argv[1], sys.argv[2], sys.argv[3]
+src_path, pix_out, grub_pc_out, grub_efi_out = sys.argv[1:5]
 im = Image.open(src_path).convert("RGBA")
 px = im.load()
 w, h = im.size
@@ -69,8 +75,8 @@ resized = im.resize((nw, nh), Image.LANCZOS)
 final_im = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
 final_im.paste(resized, ((canvas_size - nw) // 2, (canvas_size - nh) // 2), resized)
 
-final_im.save(pix_out)
-final_im.save(grub_out)
+for out_file in (pix_out, grub_pc_out, grub_efi_out):
+    final_im.save(out_file)
 
 # Gera fundo 1920x1080 no estilo da imagem Bootloader_2.jpg
 bg_w, bg_h = 1920, 1080
@@ -94,17 +100,25 @@ draw.line([(0, 1), (bg_w, 1)], fill=(130, 230, 255, 190), width=2)
 draw.arc([-260, -140, 420, 440], start=10, end=110, fill=(45, 145, 245, 70), width=3)
 draw.arc([bg_w - 420, bg_h - 440, bg_w + 260, bg_h + 140], start=190, end=290, fill=(45, 145, 245, 70), width=3)
 
-bg.convert("RGB").save("/boot/grub/themes/eonlux-legacy/background.png")
-bg.convert("RGB").save("/usr/share/grub/themes/eonlux-legacy/background.png")
+bg_rgb = bg.convert("RGB")
+bg_rgb.save("/boot/grub/themes/eonlux-legacy/background.png")
+bg_rgb.save("/usr/share/grub/themes/eonlux-legacy/background.png")
+
+# Gera pixmaps de caixa do menu com borda azul e barra de seleção clara
+for d in ("/boot/grub/themes/eonlux-legacy", "/usr/share/grub/themes/eonlux-legacy"):
+    menu_bg = Image.new("RGBA", (600, 320), (6, 22, 52, 225))
+    mdraw = ImageDraw.Draw(menu_bg, "RGBA")
+    mdraw.rectangle([1, 1, 598, 318], outline=(38, 132, 235, 190), width=2)
+    mdraw.rectangle([24, 54, 576, 56], fill=(38, 132, 235, 175))
+    menu_bg.save(f"{d}/menu_box_c.png")
+
+    sel_bg = Image.new("RGBA", (540, 36), (242, 248, 255, 255))
+    sel_bg.save(f"{d}/selected_box_c.png")
 PY
 fi
 
-cp -f "$GRUB_THEME_DIR/logo.png" "$LB_THEME_DIR/logo.png" 2>/dev/null || true
-
-cat <<'EOF' > "$GRUB_THEME_DIR/theme.txt"
-title-text: "EonLux Legacy"
-title-font: "DejaVu Sans Bold 18"
-title-color: "#E8F4FF"
+cat <<'EOF' > "$GRUB_PC_THEME_DIR/theme.txt"
+title-text: ""
 desktop-image: "background.png"
 desktop-color: "#040E1E"
 terminal-font: "DejaVu Sans Mono 14"
@@ -120,18 +134,28 @@ message-bg-color: "#061936"
     file = "logo.png"
 }
 
++ label {
+    top = 39% + 14
+    left = 31%
+    width = 38%
+    align = "center"
+    text = "EonLux Legacy"
+    font = "DejaVu Sans Bold 17"
+    color = "#E8F4FF"
+}
+
 + boot_menu {
     left = 31%
-    top = 39%
+    top = 39% + 66
     width = 38%
-    height = 33%
+    height = 27%
     item_font = "DejaVu Sans 16"
     selected_item_font = "DejaVu Sans Bold 16"
     item_color = "#DCEEFF"
     selected_item_color = "#040E1E"
     selected_item_pixmap_style = "selected_box_*.png"
     item_height = 36
-    item_padding = 8
+    item_padding = 12
     item_spacing = 4
     icon_width = 0
     icon_height = 0
@@ -149,29 +173,8 @@ message-bg-color: "#061936"
 }
 EOF
 
-cp -f "$GRUB_THEME_DIR/theme.txt" "$LB_THEME_DIR/theme.txt"
+cp -f "$GRUB_PC_THEME_DIR/theme.txt" "$GRUB_EFI_THEME_DIR/theme.txt"
 
-# Gera pixmaps de caixa do menu com borda azul e barra de seleção clara
-if command -v python3 >/dev/null 2>&1; then
-    python3 - "$GRUB_THEME_DIR" "$LB_THEME_DIR" <<'PY'
-import sys
-from PIL import Image, ImageDraw
-
-dirs = sys.argv[1:]
-
-for d in dirs:
-    menu_bg = Image.new("RGBA", (600, 320), (6, 22, 52, 225))
-    draw = ImageDraw.Draw(menu_bg, "RGBA")
-    draw.rectangle([1, 1, 598, 318], outline=(38, 132, 235, 190), width=2)
-    draw.rectangle([24, 54, 576, 56], fill=(38, 132, 235, 175))
-    menu_bg.save(f"{d}/menu_box_c.png")
-
-    sel_bg = Image.new("RGBA", (540, 36), (242, 248, 255, 255))
-    sel_bg.save(f"{d}/selected_box_c.png")
-PY
-fi
-
-# Configura /etc/default/grub para usar o tema e resolução limpa
 if [ -f /etc/default/grub ]; then
     sed -i '/^GRUB_THEME=/d' /etc/default/grub
     sed -i '/^GRUB_GFXMODE=/d' /etc/default/grub
