@@ -10,8 +10,8 @@
       <property name="position-locked" type="bool" value="true"/>
       <property name="disable-struts" type="bool" value="true"/>
       <property name="keep-above" type="bool" value="false"/>
-      <property name="size" type="uint" value="28"/>
-      <property name="icon-size" type="uint" value="20"/>
+      <property name="size" type="uint" value="30"/>
+      <property name="icon-size" type="uint" value="22"/>
       <property name="autohide-behavior" type="uint" value="0"/>
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
@@ -23,9 +23,10 @@
       <property name="plugin-ids" type="array">
         <value type="int" value="5"/>
         <value type="int" value="1"/>
+        <value type="int" value="4"/>
+        <value type="int" value="6"/>
         <value type="int" value="2"/>
         <value type="int" value="3"/>
-        <value type="int" value="4"/>
       </property>
     </property>
     <property name="panel-2" type="empty">
@@ -35,24 +36,23 @@
       <property name="position-locked" type="bool" value="true"/>
       <property name="disable-struts" type="bool" value="true"/>
       <property name="keep-above" type="bool" value="false"/>
-      <property name="size" type="uint" value="76"/>
-      <property name="icon-size" type="uint" value="48"/>
+      <property name="size" type="uint" value="84"/>
+      <property name="icon-size" type="uint" value="52"/>
       <property name="autohide-behavior" type="uint" value="0"/>
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
-        <value type="double" value="0.027451"/>
-        <value type="double" value="0.094118"/>
-        <value type="double" value="0.188235"/>
-        <value type="double" value="0.780000"/>
+        <value type="double" value="0.039216"/>
+        <value type="double" value="0.145098"/>
+        <value type="double" value="0.294118"/>
+        <value type="double" value="0.720000"/>
       </property>
       <property name="plugin-ids" type="array">
         <value type="int" value="10"/>
-        <value type="int" value="11"/>
         <value type="int" value="12"/>
         <value type="int" value="13"/>
         <value type="int" value="14"/>
         <value type="int" value="15"/>
-        <value type="int" value="16"/>
+        <value name="int" value="16"/>
         <value type="int" value="18"/>
         <value type="int" value="17"/>
       </property>
@@ -68,21 +68,24 @@
       <property name="expand" type="bool" value="true"/>
       <property name="style" type="uint" value="0"/>
     </property>
+    <property name="plugin-4" type="string" value="clock">
+      <property name="digital-format" type="string" value="%A, %d de %B"/>
+    </property>
+    <property name="plugin-6" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
     <property name="plugin-2" type="string" value="systray">
       <property name="square-icons" type="bool" value="true"/>
       <property name="icon-size" type="uint" value="16"/>
     </property>
-    <property name="plugin-3" type="string" value="power-manager-plugin"/>
-    <property name="plugin-4" type="string" value="clock">
-      <property name="digital-format" type="string" value="%a, %d %b  %H:%M   "/>
+    <property name="plugin-3" type="string" value="clock">
+      <property name="digital-format" type="string" value="  %H:%M  "/>
     </property>
     <property name="plugin-10" type="string" value="launcher">
       <property name="items" type="array">
         <value type="string" value="/usr/share/applications/eonlux-dock-logo.desktop"/>
       </property>
-    </property>
-    <property name="plugin-11" type="string" value="separator">
-      <property name="style" type="uint" value="1"/>
     </property>
     <property name="plugin-12" type="string" value="launcher">
       <property name="items" type="array">
