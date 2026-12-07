@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import shutil
 import subprocess
 import time
 import gi
@@ -21,19 +22,33 @@ def run_cmd(args):
         return ""
 
 
-def get_panel_windows():
-    out = run_cmd(["wmctrl", "-lG"])
+def parse_hex_id(raw_val):
+    if not raw_val:
+        return None
+    try:
+        val = int(raw_val.strip().rstrip(","), 16)
+        if val == 0:
+            return None
+        return f"0x{val:08x}"
+    except Exception:
+        return None
+
+
+def get_panel_windows(wmctrl_out):
     top_ids = []
     dock_candidates = []
-    if not out:
+    if not wmctrl_out:
         return top_ids, None
-    for line in out.splitlines():
+    for line in wmctrl_out.splitlines():
         parts = line.split(None, 7)
         if len(parts) < 8:
             continue
         win_id = parts[0]
-        y = int(parts[3])
-        h = int(parts[5])
+        try:
+            y = int(parts[3])
+            h = int(parts[5])
+        except ValueError:
+            continue
         title = parts[7]
         if "xfce4-panel" in title or "EonLux Top MenuBar" in title:
             if y <= 60:
@@ -49,25 +64,31 @@ def get_active_window_id():
     out = run_cmd(["xprop", "-root", "_NET_ACTIVE_WINDOW"])
     if not out:
         return None
-    parts = out.split()
-    for token in reversed(parts):
-        clean = token.strip().rstrip(",")
-        if clean.startswith("0x") and int(clean, 16) != 0:
-            return f"0x{int(clean, 16):08x}"
+    for token in reversed(out.split()):
+        parsed = parse_hex_id(token)
+        if parsed:
+            return parsed
     return None
 
 
-def get_window_info(win_id):
-    out = run_cmd(["wmctrl", "-lG"])
-    if not out or not win_id:
+def get_window_info(win_id, wmctrl_out):
+    if not wmctrl_out or not win_id:
         return None
-    target_hex = f"0x{int(win_id, 16):08x}"
-    for line in out.splitlines():
+    target_hex = parse_hex_id(win_id)
+    if not target_hex:
+        return None
+    for line in wmctrl_out.splitlines():
         parts = line.split(None, 7)
         if len(parts) < 8:
             continue
-        cur_hex = f"0x{int(parts[0], 16):08x}"
-        if cur_hex == target_hex:
+        if parse_hex_id(parts[0]) == target_hex:
+            try:
+                x = int(parts[2])
+                y = int(parts[3])
+                w = int(parts[4])
+                h = int(parts[5])
+            except ValueError:
+                return None
             state_out = run_cmd(["xprop", "-id", parts[0], "_NET_WM_STATE"])
             has_max = (
                 "_NET_WM_STATE_MAXIMIZED_VERT" in state_out
@@ -76,10 +97,10 @@ def get_window_info(win_id):
             has_fs = "_NET_WM_STATE_FULLSCREEN" in state_out
             return {
                 "id": parts[0],
-                "x": int(parts[2]),
-                "y": int(parts[3]),
-                "w": int(parts[4]),
-                "h": int(parts[5]),
+                "x": x,
+                "y": y,
+                "w": w,
+                "h": h,
                 "has_max": has_max,
                 "has_fs": has_fs,
             }
@@ -89,11 +110,12 @@ def get_window_info(win_id):
 def get_pointer_and_monitor():
     display = Gdk.Display.get_default()
     if not display:
-        return 0, 0, 1280, 768, 28, 46
+        return 0, 0, 0, 1280, 768, 28, 46
     seat = display.get_default_seat()
-    if not seat or not seat.get_pointer():
-        return 0, 0, 1280, 768, 28, 46
-    _, px, py = seat.get_pointer().get_position()
+    pointer = seat.get_pointer() if seat else None
+    if not pointer:
+        return 0, 0, 0, 1280, 768, 28, 46
+    _, px, py = pointer.get_position()
     monitor = (
         display.get_monitor_at_point(px, py)
         or display.get_primary_monitor()
@@ -123,6 +145,9 @@ def set_window_layer(wid, layer):
 
 
 def main():
+    if not shutil.which("wmctrl") or not shutil.which("xprop"):
+        return
+
     Gdk.init([])
     top_dropped = False
     dropped_wid = None
@@ -130,70 +155,83 @@ def main():
     last_has_max = None
 
     while True:
-        top_ids, dock_id = get_panel_windows()
-        all_panel_ids = {wid.lower() for wid in (list(top_ids) + ([dock_id] if dock_id else [])) if wid}
-        rel_y, mon_x, mon_y, mon_w, mon_h, top_h, dock_h = get_pointer_and_monitor()
+        try:
+            wmctrl_out = run_cmd(["wmctrl", "-lG"])
+            top_ids, dock_id = get_panel_windows(wmctrl_out)
+            all_panel_ids = {
+                pid
+                for pid in (
+                    [parse_hex_id(w) for w in top_ids] + [parse_hex_id(dock_id)]
+                )
+                if pid
+            }
 
-        active_id = get_active_window_id()
-        active_info = get_window_info(active_id) if active_id else None
-        if active_info and active_info["id"].lower() in all_panel_ids:
-            active_info = None
+            rel_y, mon_x, mon_y, mon_w, mon_h, top_h, dock_h = get_pointer_and_monitor()
 
-        has_active_max = bool(
-            active_info and (active_info["has_max"] or active_info["has_fs"] or top_dropped)
-        )
+            active_id = get_active_window_id()
+            active_info = get_window_info(active_id, wmctrl_out) if active_id else None
+            if active_info and parse_hex_id(active_info["id"]) in all_panel_ids:
+                active_info = None
 
-        # Atualiza camada padrao apenas quando muda entre modo maximizado e normal
-        if has_active_max != last_has_max:
-            if has_active_max:
-                for t_wid in top_ids:
-                    set_window_layer(t_wid, "below")
-                if dock_id and not dock_shown:
-                    set_window_layer(dock_id, "below")
-            else:
-                for t_wid in top_ids:
-                    set_window_layer(t_wid, "above")
-                if dock_id:
-                    set_window_layer(dock_id, "normal")
-                dock_shown = False
-            last_has_max = has_active_max
+            has_active_max = bool(
+                active_info and (active_info["has_max"] or active_info["has_fs"] or top_dropped)
+            )
 
-        if has_active_max:
-            target_info = get_window_info(dropped_wid) if (top_dropped and dropped_wid) else active_info
-
-            if target_info and not top_dropped and rel_y <= 3:
-                wid = target_info["id"]
-                if target_info["has_fs"]:
-                    run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,fullscreen"])
-                if target_info["has_max"]:
-                    run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,maximized_vert,maximized_horz"])
-                target_y = mon_y + top_h
-                target_h = max(200, mon_h - top_h)
-                run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{target_y},{mon_w},{target_h}"])
-                for t_wid in top_ids:
-                    set_window_layer(t_wid, "above")
-                dropped_wid = wid
-                top_dropped = True
-
-            elif top_dropped and rel_y > (top_h + 6):
-                if dropped_wid:
-                    run_cmd(["wmctrl", "-i", "-r", dropped_wid, "-e", f"0,{mon_x},{mon_y},{mon_w},{mon_h}"])
-                    run_cmd(["wmctrl", "-i", "-r", dropped_wid, "-b", "add,maximized_vert,maximized_horz"])
-                for t_wid in top_ids:
-                    set_window_layer(t_wid, "below")
-                dropped_wid = None
-                top_dropped = False
-
-            # Dockbar na borda inferior: sobe ao encostar no rodape e volta para tras ao sair
-            if dock_id:
-                if not dock_shown and rel_y >= (mon_h - 4):
-                    set_window_layer(dock_id, "above")
-                    dock_shown = True
-                elif dock_shown and rel_y < (mon_h - dock_h - 12):
-                    set_window_layer(dock_id, "below")
+            if has_active_max != last_has_max:
+                if has_active_max:
+                    for t_wid in top_ids:
+                        set_window_layer(t_wid, "below")
+                    if dock_id and not dock_shown:
+                        set_window_layer(dock_id, "below")
+                else:
+                    for t_wid in top_ids:
+                        set_window_layer(t_wid, "above")
+                    if dock_id:
+                        set_window_layer(dock_id, "normal")
                     dock_shown = False
+                last_has_max = has_active_max
 
-        time.sleep(0.06)
+            if has_active_max:
+                target_info = (
+                    get_window_info(dropped_wid, wmctrl_out)
+                    if (top_dropped and dropped_wid)
+                    else active_info
+                )
+
+                if target_info and not top_dropped and rel_y <= 3:
+                    wid = target_info["id"]
+                    if target_info["has_fs"]:
+                        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,fullscreen"])
+                    if target_info["has_max"]:
+                        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,maximized_vert,maximized_horz"])
+                    target_y = mon_y + top_h
+                    target_h = max(200, mon_h - top_h)
+                    run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{target_y},{mon_w},{target_h}"])
+                    for t_wid in top_ids:
+                        set_window_layer(t_wid, "above")
+                    dropped_wid = wid
+                    top_dropped = True
+
+                elif top_dropped and rel_y > (top_h + 6):
+                    if dropped_wid:
+                        run_cmd(["wmctrl", "-i", "-r", dropped_wid, "-e", f"0,{mon_x},{mon_y},{mon_w},{mon_h}"])
+                        run_cmd(["wmctrl", "-i", "-r", dropped_wid, "-b", "add,maximized_vert,maximized_horz"])
+                    for t_wid in top_ids:
+                        set_window_layer(t_wid, "below")
+                    dropped_wid = None
+                    top_dropped = False
+
+                if dock_id:
+                    if not dock_shown and rel_y >= (mon_h - 4):
+                        set_window_layer(dock_id, "above")
+                        dock_shown = True
+                    elif dock_shown and rel_y < (mon_h - dock_h - 12):
+                        set_window_layer(dock_id, "below")
+                        dock_shown = False
+        except Exception:
+            pass
+
+        time.sleep(0.10)
 
 
 if __name__ == "__main__":
