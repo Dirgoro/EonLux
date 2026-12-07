@@ -1,0 +1,209 @@
+/* ==========================================================================
+   EonLux Legacy - Override Global GTK3
+   Paleta: Fundo #020B18 | Cartões #061830 | Destaque #29C5FF | Texto #E6F4FF
+   ========================================================================== */
+
+/* Superfícies principais de janelas e fundos */
+window,
+window.background,
+dialog,
+messagedialog,
+.background {
+    background-color: #041020;
+    color: #E6F4FF;
+}
+
+/* Barras de ferramentas, cabeçalhos e barras de estado */
+menubar,
+.menubar,
+toolbar,
+.toolbar,
+headerbar,
+.titlebar,
+statusbar,
+.statusbar,
+actionbar {
+    background-color: #061830;
+    background-image: none;
+    color: #E6F4FF;
+    border-color: rgba(41, 197, 255, 0.25);
+}
+
+/* Menus suspensos, menus de contexto e popovers */
+menu,
+.menu,
+contextmenu,
+popover,
+popover.background {
+    background-color: #061830;
+    background-image: none;
+    color: #E6F4FF;
+    border: 1px solid rgba(41, 197, 255, 0.35);
+    border-radius: 8px;
+    padding: 4px;
+}
+
+menuitem,
+menu menuitem,
+.menu menuitem,
+modelbutton {
+    background-color: transparent;
+    color: #E6F4FF;
+    border-radius: 6px;
+    padding: 5px 10px;
+}
+
+menuitem:hover,
+menu menuitem:hover,
+.menu menuitem:hover,
+modelbutton:hover {
+    background-color: rgba(0, 102, 204, 0.65);
+    color: #FFFFFF;
+}
+
+menuitem:disabled,
+menu menuitem:disabled {
+    color: rgba(158, 216, 255, 0.42);
+}
+
+menu separator,
+popover separator {
+    background-color: rgba(41, 197, 255, 0.22);
+    min-height: 1px;
+    margin: 4px 6px;
+}
+
+/* Área de edição de texto (Mousepad, editores e campos multilinha) */
+textview,
+textview text {
+    background-color: #030E1C;
+    color: #E6F4FF;
+    caret-color: #29C5FF;
+}
+
+textview text selection,
+entry selection,
+label selection {
+    background-color: #0066CC;
+    color: #FFFFFF;
+}
+
+/* Campos de entrada (Entry / SearchEntry) */
+entry {
+    background-color: #020B18;
+    background-image: none;
+    color: #E6F4FF;
+    border: 1px solid rgba(41, 197, 255, 0.32);
+    border-radius: 6px;
+    padding: 5px 8px;
+    caret-color: #29C5FF;
+}
+
+entry:focus {
+    border-color: #29C5FF;
+    box-shadow: 0 0 0 1px rgba(41, 197, 255, 0.35);
+}
+
+/* Botões padrão */
+button {
+    background-color: #061830;
+    background-image: none;
+    color: #E6F4FF;
+    border: 1px solid rgba(41, 197, 255, 0.28);
+    border-radius: 6px;
+    padding: 5px 12px;
+}
+
+button:hover {
+    background-color: rgba(0, 102, 204, 0.55);
+    border-color: #29C5FF;
+    color: #FFFFFF;
+}
+
+button:active,
+button:checked {
+    background-color: #0066CC;
+    border-color: #29C5FF;
+    color: #FFFFFF;
+}
+
+button:disabled {
+    background-color: rgba(6, 24, 48, 0.45);
+    color: rgba(158, 216, 255, 0.42);
+    border-color: rgba(41, 197, 255, 0.14);
+}
+
+/* Listas, árvores (Thunar) e painéis laterais */
+treeview.view,
+iconview,
+list,
+row,
+.view,
+placessidebar,
+placessidebar list {
+    background-color: #030E1C;
+    color: #E6F4FF;
+}
+
+treeview.view:selected,
+iconview:selected,
+row:selected,
+.view:selected {
+    background-color: #0066CC;
+    color: #FFFFFF;
+}
+
+treeview.view header button {
+    background-color: #061830;
+    color: #9ED8FF;
+    border-color: rgba(41, 197, 255, 0.22);
+}
+
+/* Abas (Notebook - Mousepad, Terminal, Preferências) */
+notebook > header {
+    background-color: #020B18;
+    border-color: rgba(41, 197, 255, 0.25);
+}
+
+notebook > header tab {
+    background-color: #061830;
+    color: #9ED8FF;
+    border: 1px solid rgba(41, 197, 255, 0.18);
+    padding: 4px 10px;
+}
+
+notebook > header tab:checked {
+    background-color: #082244;
+    color: #FFFFFF;
+    border-bottom: 2px solid #29C5FF;
+}
+
+notebook > stack {
+    background-color: #030E1C;
+    color: #E6F4FF;
+}
+
+/* Barras de rolagem */
+scrollbar {
+    background-color: #020B18;
+}
+
+scrollbar slider {
+    background-color: rgba(41, 197, 255, 0.35);
+    border-radius: 999px;
+    min-width: 6px;
+    min-height: 6px;
+}
+
+scrollbar slider:hover {
+    background-color: rgba(41, 197, 255, 0.65);
+}
+
+/* Tooltips */
+tooltip,
+tooltip.background {
+    background-color: #061830;
+    color: #FFFFFF;
+    border: 1px solid #29C5FF;
+    border-radius: 6px;
+}
