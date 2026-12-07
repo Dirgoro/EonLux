@@ -5,7 +5,6 @@
 title-text: ""
 desktop-color: "#020B18"
 desktop-image: "eonlux-boot-bg.png"
-terminal-box: "menu_*.png"
 terminal-font: "DejaVu Sans Mono 13"
 
 # Logo / Identidade do sistema no topo da tela inicial
@@ -29,10 +28,9 @@ terminal-font: "DejaVu Sans Mono 13"
     font = "DejaVu Sans Regular 14"
 }
 
-# Se a logo PNG existir em boot/grub/themes/eonlux-legacy/eonlux-logo.png, exibe logo abaixo do titulo
 + image {
     top = 18%
-    left = 50%-48
+    left = 50% - 48
     width = 96
     height = 96
     file = "eonlux-logo.png"
@@ -48,15 +46,13 @@ terminal-font: "DejaVu Sans Mono 13"
     selected_item_font = "DejaVu Sans Bold 15"
     item_color = "#E6F4FF"
     selected_item_color = "#FFFFFF"
-    selected_item_bgcolor = "#0066CC"
+    selected_item_bg_color = "#0066CC"
     item_height = 42
     item_padding = 12
     item_spacing = 8
-    icon_width = 24
-    icon_height = 24
-    scrollbar = true
-    scrollbar_width = 8
-    scrollbar_thumb = "#29C5FF"
+    icon_width = 0
+    icon_height = 0
+    scrollbar = false
 }
 
 # Rodape com atalhos de navegacao
