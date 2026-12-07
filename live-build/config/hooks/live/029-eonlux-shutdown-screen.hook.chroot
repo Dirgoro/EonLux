@@ -4,7 +4,7 @@ set -euo pipefail
 echo "[EonLux Legacy] Configurando tela de desligamento limpa..."
 
 PLYMOUTH_DIR="/usr/share/plymouth/themes/eonlux-shutdown"
-mkdir -p "$PLYMOUTH_DIR"
+mkdir -p "$PLYMOUTH_DIR" /etc/plymouth
 
 # Gera imagem de fundo escura na paleta do sistema (1280x720)
 python3 - <<'PY'
@@ -131,10 +131,6 @@ EOF
 cat <<'EOF' > /usr/local/bin/eonlux-run-shutdown-splash
 #!/bin/bash
 set +e
-
-if [ -x /usr/sbin/plymouth-set-default-theme ]; then
-    /usr/sbin/plymouth-set-default-theme eonlux-shutdown >/dev/null 2>&1
-fi
 
 if ! pgrep -x plymouthd >/dev/null 2>&1; then
     if [ -x /usr/sbin/plymouthd ]; then
