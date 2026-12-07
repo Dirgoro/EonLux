@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import math
 import os
 import shutil
 import subprocess
@@ -97,33 +98,43 @@ button.eonlux-logout-cancel:hover {
 """
 
 
+def find_real_xfce_logout():
+    self_path = os.path.realpath(__file__)
+    for candidate in ("/usr/bin/xfce4-session-logout", shutil.which("xfce4-session-logout")):
+        if candidate and os.path.isfile(candidate) and os.path.realpath(candidate) != self_path:
+            return candidate
+    return None
+
+
 def run_system_action(action):
+    real_xfce = find_real_xfce_logout()
+    session_id = os.environ.get("XDG_SESSION_ID", "").strip()
+
     if action == "poweroff":
         cmds = [
             ["systemctl", "poweroff"],
             ["loginctl", "poweroff"],
-            ["xfce4-session-logout", "--halt"],
+            [real_xfce, "--halt"] if real_xfce else [],
             ["poweroff"],
         ]
     elif action == "reboot":
         cmds = [
             ["systemctl", "reboot"],
             ["loginctl", "reboot"],
-            ["xfce4-session-logout", "--reboot"],
+            [real_xfce, "--reboot"] if real_xfce else [],
             ["reboot"],
         ]
     else:
-        user_name = os.environ.get("USER", "")
         cmds = [
-            ["xfce4-session-logout", "--logout"],
-            ["pkill", "-KILL", "-u", user_name] if user_name else ["loginctl", "terminate-user", ""],
+            [real_xfce, "--logout"] if real_xfce else [],
+            ["loginctl", "terminate-session", session_id] if session_id else [],
         ]
 
     for cmd in cmds:
-        if not cmd or not cmd[-1]:
+        if not cmd or not cmd[0]:
             continue
-        exe = shutil.which(cmd[0])
-        if exe:
+        exe = cmd[0] if os.path.isabs(cmd[0]) else shutil.which(cmd[0])
+        if exe and os.path.isfile(exe):
             try:
                 subprocess.Popen(
                     [exe] + cmd[1:],
@@ -152,13 +163,13 @@ def make_symbol_icon(kind, size=28):
         r = size * 0.34
 
         if kind == "poweroff":
-            cr.arc(cx, cy + 1.0, r, -0.35 * 3.14159, 1.35 * 3.14159)
+            cr.arc(cx, cy + 1.0, r, -0.35 * math.pi, 1.35 * math.pi)
             cr.stroke()
             cr.move_to(cx, cy - r - 1.5)
             cr.line_to(cx, cy + 1.0)
             cr.stroke()
         elif kind == "reboot":
-            cr.arc(cx, cy, r, 0.15 * 3.14159, 1.85 * 3.14159)
+            cr.arc(cx, cy, r, 0.15 * math.pi, 1.85 * math.pi)
             cr.stroke()
             cr.move_to(cx + r - 1.0, cy - r * 0.45)
             cr.line_to(cx + r + 3.5, cy - r * 0.45)
@@ -224,6 +235,7 @@ class EonluxLogoutWindow(Gtk.Window):
         self.connect("draw", self.on_draw)
         self.connect("key-press-event", self.on_key_press)
         self.connect("button-press-event", self.on_backdrop_click)
+        self.connect("destroy", self.on_destroy)
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.set_halign(Gtk.Align.CENTER)
@@ -242,12 +254,22 @@ class EonluxLogoutWindow(Gtk.Window):
         self.show_all()
         GLib.idle_add(self.present)
 
-    def clear_card(self):
+    def stop_timer(self):
         if self.timer_id is not None:
             GLib.source_remove(self.timer_id)
             self.timer_id = None
+
+    def clear_card(self):
+        self.stop_timer()
         for child in self.card.get_children():
             self.card.remove(child)
+
+    def quit_app(self):
+        self.stop_timer()
+        Gtk.main_quit()
+
+    def on_destroy(self, _widget):
+        self.stop_timer()
 
     def show_main_view(self):
         self.clear_card()
@@ -299,7 +321,7 @@ class EonluxLogoutWindow(Gtk.Window):
 
         btn_cancel = Gtk.Button(label="Cancelar")
         btn_cancel.get_style_context().add_class("eonlux-logout-cancel")
-        btn_cancel.connect("clicked", lambda *_: Gtk.main_quit())
+        btn_cancel.connect("clicked", lambda *_: self.quit_app())
         footer.pack_end(btn_cancel, False, False, 0)
 
         self.card.show_all()
@@ -360,9 +382,7 @@ class EonluxLogoutWindow(Gtk.Window):
         return True
 
     def execute_and_quit(self, action):
-        if self.timer_id is not None:
-            GLib.source_remove(self.timer_id)
-            self.timer_id = None
+        self.stop_timer()
         run_system_action(action)
         Gtk.main_quit()
 
@@ -386,7 +406,7 @@ class EonluxLogoutWindow(Gtk.Window):
             if self.pending_action is not None:
                 self.show_main_view()
             else:
-                Gtk.main_quit()
+                self.quit_app()
             return True
         return False
 
@@ -396,7 +416,7 @@ class EonluxLogoutWindow(Gtk.Window):
             alloc.x <= event.x <= alloc.x + alloc.width
             and alloc.y <= event.y <= alloc.y + alloc.height
         ):
-            Gtk.main_quit()
+            self.quit_app()
             return True
         return False
 
