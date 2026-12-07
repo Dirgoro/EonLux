@@ -1,0 +1,941 @@
+#!/usr/bin/env python3
+"""
+EonLux Dock - Dock inferior translúcida com borda ciano para EonLux Legacy (GTK3 / Python)
+Recursos:
+- Visual cápsula escuro translúcido com borda azul-ciano (#29C5FF)
+- Logo EonLux fixa no início (não removível)
+- Ícones fixados (incluir/excluir) + janelas abertas (minimizar/expandir)
+- Ícone de Lixeira sempre como o último item antes do botão de Aplicativos (cheia/vazia e abre a lixeira)
+- Grade de Aplicativos fixa no final (não removível)
+- Expande automaticamente conforme a quantidade de ícones e ativa rolagem horizontal se necessário
+"""
+
+import configparser
+import ctypes
+import glob
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import unicodedata
+
+import cairo
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkX11", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf, GdkX11, GLib
+
+
+CONFIG_DIR = os.path.expanduser("~/.config/eonlux")
+PINS_FILE = os.path.join(CONFIG_DIR, "dock-pins.json")
+
+DEFAULT_PINS = [
+    {"id": "firefox-esr.desktop", "name": "Firefox", "icon": "firefox-esr", "exec": "firefox-esr"},
+    {"id": "xfce4-terminal.desktop", "name": "Terminal", "icon": "utilities-terminal", "exec": "xfce4-terminal"},
+    {"id": "mousepad.desktop", "name": "Mousepad", "icon": "org.xfce.mousepad", "exec": "mousepad"},
+    {"id": "thunar.desktop", "name": "Arquivos", "icon": "system-file-manager", "exec": "thunar"},
+    {"id": "xfce-settings-manager.desktop", "name": "Configurações", "icon": "preferences-system", "exec": "xfce4-settings-manager"},
+]
+
+CSS_STYLE = """
+window.dock-root {
+    background-color: transparent;
+}
+
+box.dock-pill {
+    background-color: rgba(14, 24, 42, 0.86);
+    border: 2px solid rgba(41, 197, 255, 0.88);
+    border-radius: 36px;
+    padding: 8px 18px 8px 18px;
+    box-shadow: 0 0 18px rgba(41, 197, 255, 0.24), inset 0 0 10px rgba(41, 197, 255, 0.10);
+}
+
+button.dock-btn {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid transparent;
+    border-radius: 16px;
+    padding: 4px 6px 2px 6px;
+    box-shadow: none;
+    transition: all 140ms ease;
+}
+
+button.dock-btn:hover {
+    background-color: rgba(41, 197, 255, 0.16);
+    border-color: rgba(41, 197, 255, 0.42);
+}
+
+button.dock-btn:active {
+    background-color: rgba(0, 122, 255, 0.30);
+}
+
+button.dock-btn.pinned-only {
+    opacity: 0.94;
+}
+
+button.dock-btn.running {
+    background-color: rgba(41, 197, 255, 0.10);
+}
+
+button.dock-btn.active-win {
+    background-color: rgba(41, 197, 255, 0.20);
+    border-color: rgba(41, 197, 255, 0.55);
+}
+
+button.dock-btn.minimized-win {
+    opacity: 0.78;
+}
+
+button.dock-btn.trash-full {
+    background-color: rgba(41, 197, 255, 0.10);
+}
+
+box.dock-sep {
+    background-color: rgba(130, 195, 255, 0.26);
+    min-width: 1px;
+    margin: 10px 6px 10px 6px;
+}
+
+scrolledwindow.dock-scroll,
+scrolledwindow.dock-scroll viewport {
+    background-color: transparent;
+}
+
+scrollbar.horizontal {
+    min-height: 4px;
+    background-color: transparent;
+}
+
+scrollbar.horizontal slider {
+    min-height: 4px;
+    border-radius: 999px;
+    background-color: rgba(41, 197, 255, 0.45);
+}
+"""
+
+
+def norm_text(value: str) -> str:
+    nfkd = unicodedata.normalize("NFD", (value or "").strip().lower())
+    return "".join(ch for ch in nfkd if unicodedata.category(ch) != "Mn")
+
+
+def ensure_config_dir():
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+
+
+def load_pins() -> list:
+    ensure_config_dir()
+    if not os.path.isfile(PINS_FILE):
+        save_pins(DEFAULT_PINS)
+        return list(DEFAULT_PINS)
+    try:
+        with open(PINS_FILE, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, list):
+            valid = []
+            for item in data:
+                if isinstance(item, dict) and item.get("exec"):
+                    valid.append({
+                        "id": item.get("id") or norm_text(item.get("name", item["exec"])) + ".desktop",
+                        "name": item.get("name") or item["exec"],
+                        "icon": item.get("icon") or "application-x-executable",
+                        "exec": item["exec"],
+                    })
+            return valid
+    except Exception:
+        pass
+    return list(DEFAULT_PINS)
+
+
+def save_pins(pins: list):
+    ensure_config_dir()
+    with open(PINS_FILE, "w", encoding="utf-8") as fh:
+        json.dump(pins, fh, indent=2, ensure_ascii=False)
+
+
+def get_trash_status() -> tuple:
+    """Verifica se há arquivos na lixeira e retorna (is_full, item_count)."""
+    trash_dirs = [
+        os.path.expanduser("~/.local/share/Trash/files"),
+        "/root/.local/share/Trash/files",
+    ]
+    seen_dirs = set()
+    total_items = 0
+
+    for tdir in trash_dirs:
+        real_dir = os.path.realpath(tdir)
+        if real_dir in seen_dirs or not os.path.isdir(real_dir):
+            continue
+        seen_dirs.add(real_dir)
+        try:
+            entries = os.listdir(real_dir)
+            total_items += len(entries)
+        except OSError:
+            continue
+
+    return (total_items > 0, total_items)
+
+
+def build_trash_pixbuf(size: int, is_full: bool) -> GdkPixbuf.Pixbuf:
+    """Carrega ícone de lixeira cheia ou vazia do tema ou desenha fallback nítido em Cairo."""
+    theme = Gtk.IconTheme.get_default()
+    icon_candidates = (
+        ["user-trash-full", "trashcan_full", "gnome-fs-trash-full", "edit-delete"]
+        if is_full
+        else ["user-trash", "trashcan_empty", "gnome-fs-trash-empty", "user-trash-full"]
+    )
+
+    for cand in icon_candidates:
+        try:
+            pb = theme.load_icon(cand, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            if pb is not None:
+                return pb
+        except Exception:
+            continue
+
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+    cr = cairo.Context(surf)
+
+    # Tampa e corpo da lixeira com estética azul-ciano do EonLux
+    left = size * 0.24
+    right = size * 0.76
+    top = size * 0.30
+    bottom = size * 0.88
+
+    cr.set_line_width(max(2.0, size * 0.055))
+    cr.set_source_rgba(0.16, 0.77, 1.0, 0.95)
+
+    # Tampa
+    cr.move_to(size * 0.18, top)
+    cr.line_to(size * 0.82, top)
+    cr.stroke()
+
+    # Alça superior
+    cr.arc(size * 0.50, top, size * 0.10, 3.14159265, 0)
+    cr.stroke()
+
+    # Corpo trapezoidal
+    cr.set_source_rgba(0.08, 0.22, 0.42, 0.85 if is_full else 0.45)
+    cr.move_to(left, top + 3)
+    cr.line_to(right, top + 3)
+    cr.line_to(right - size * 0.04, bottom)
+    cr.line_to(left + size * 0.04, bottom)
+    cr.close_path()
+    cr.fill_preserve()
+
+    cr.set_source_rgba(0.65, 0.90, 1.0, 0.95)
+    cr.stroke()
+
+    # Ranhuras verticais internas
+    cr.set_line_width(max(1.5, size * 0.04))
+    for frac in (0.38, 0.50, 0.62):
+        x_pos = size * frac
+        cr.move_to(x_pos, top + size * 0.12)
+        cr.line_to(x_pos, bottom - size * 0.10)
+        cr.stroke()
+
+    # Indicador visual de lixeira cheia (papel/brilho no topo)
+    if is_full:
+        cr.set_source_rgba(0.16, 0.77, 1.0, 1.0)
+        cr.arc(size * 0.50, top - size * 0.03, size * 0.075, 0, 2 * 3.14159265)
+        cr.fill()
+
+    return Gdk.pixbuf_get_from_surface(surf, 0, 0, size, size)
+
+
+def discover_desktop_apps() -> list:
+    """Lista aplicativos disponíveis no sistema para permitir incluir na dock."""
+    dirs = [
+        os.path.expanduser("~/.local/share/applications"),
+        "/usr/local/share/applications",
+        "/usr/share/applications",
+    ]
+    found = {}
+    for d in dirs:
+        if not os.path.isdir(d):
+            continue
+        for path in glob.glob(os.path.join(d, "*.desktop")):
+            base = os.path.basename(path)
+            if base in found or base.startswith("eonlux-"):
+                continue
+            parser = configparser.RawConfigParser()
+            try:
+                parser.read(path, encoding="utf-8")
+            except Exception:
+                continue
+            if not parser.has_section("Desktop Entry"):
+                continue
+            sec = parser["Desktop Entry"]
+            if sec.get("Type", "").strip() != "Application":
+                continue
+            if sec.get("NoDisplay", "false").strip().lower() == "true":
+                continue
+            name = (sec.get("Name[pt_BR]") or sec.get("Name[pt]") or sec.get("Name") or "").strip()
+            exec_cmd = sec.get("Exec", "").strip()
+            if not name or not exec_cmd:
+                continue
+            found[base] = {
+                "id": base,
+                "name": name,
+                "icon": sec.get("Icon", "application-x-executable").strip(),
+                "exec": exec_cmd,
+            }
+    apps = list(found.values())
+    apps.sort(key=lambda a: norm_text(a["name"]))
+    return apps
+
+
+def load_pixbuf_by_name(icon_name: str, size: int) -> GdkPixbuf.Pixbuf:
+    theme = Gtk.IconTheme.get_default()
+    if icon_name and os.path.isabs(icon_name) and os.path.isfile(icon_name):
+        try:
+            return GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
+        except Exception:
+            pass
+    if icon_name:
+        clean = os.path.splitext(icon_name)[0] if not os.path.isabs(icon_name) else icon_name
+        for cand in (icon_name, clean):
+            try:
+                pb = theme.load_icon(cand, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                if pb is not None:
+                    return pb
+            except Exception:
+                continue
+    for fb in ("application-x-executable", "system-run", "image-x-generic"):
+        try:
+            pb = theme.load_icon(fb, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            if pb is not None:
+                return pb
+        except Exception:
+            continue
+    pb = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, size, size)
+    pb.fill(0x29C5FFFF)
+    return pb
+
+
+def find_eonlux_logo_pixbuf(size: int) -> GdkPixbuf.Pixbuf:
+    candidates = [
+        "/usr/share/pixmaps/eonlux-logo.png",
+        "/usr/share/pixmaps/eonlux-logo.svg",
+        "/usr/share/icons/hicolor/scalable/apps/eonlux-logo.svg",
+        "/usr/share/icons/hicolor/256x256/apps/eonlux-logo.png",
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            try:
+                return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, size, size, True)
+            except Exception:
+                pass
+
+    img_surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+    cr = cairo.Context(img_surf)
+    cx, cy = size / 2.0, size / 2.0
+    r = size * 0.42
+    grad = cairo.RadialGradient(cx * 0.7, cy * 0.7, r * 0.1, cx, cy, r)
+    grad.add_color_stop_rgba(0.0, 0.25, 0.85, 1.0, 1.0)
+    grad.add_color_stop_rgba(0.6, 0.02, 0.42, 0.88, 1.0)
+    grad.add_color_stop_rgba(1.0, 0.02, 0.12, 0.30, 1.0)
+    cr.set_source(grad)
+    cr.arc(cx, cy, r, 0, 2 * 3.14159265)
+    cr.fill()
+    cr.set_line_width(max(2.0, size * 0.08))
+    cr.set_source_rgba(0.85, 0.97, 1.0, 0.92)
+    cr.arc(cx, cy, r * 0.62, 0.2, 2.5)
+    cr.stroke()
+    return Gdk.pixbuf_get_from_surface(img_surf, 0, 0, size, size)
+
+
+def build_app_grid_icon(size: int) -> Gtk.Image:
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+    cr = cairo.Context(surf)
+    cr.set_source_rgba(0.92, 0.96, 1.0, 0.96)
+    step = size / 3.0
+    rad = max(2.2, size * 0.075)
+    for row in range(3):
+        for col in range(3):
+            x = (col + 0.5) * step
+            y = (row + 0.5) * step
+            cr.arc(x, y, rad, 0, 2 * 3.14159265)
+            cr.fill()
+    return Gtk.Image.new_from_pixbuf(Gdk.pixbuf_get_from_surface(surf, 0, 0, size, size))
+
+
+class X11WindowManager:
+    """Gerencia listagem, minimização e restauração/expansão de janelas via X11."""
+
+    def __init__(self):
+        self.libx11 = None
+        self.dpy = None
+        self.root = None
+        self._init_x11()
+
+    def _init_x11(self):
+        try:
+            self.libx11 = ctypes.CDLL("libX11.so.6")
+            self.libx11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+            self.libx11.XOpenDisplay.restype = ctypes.c_void_p
+            self.libx11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+            self.libx11.XDefaultRootWindow.restype = ctypes.c_ulong
+            self.libx11.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+            self.libx11.XInternAtom.restype = ctypes.c_ulong
+            self.libx11.XIconifyWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int]
+            self.libx11.XIconifyWindow.restype = ctypes.c_int
+            self.libx11.XDefaultScreen.argtypes = [ctypes.c_void_p]
+            self.libx11.XDefaultScreen.restype = ctypes.c_int
+            self.libx11.XFlush.argtypes = [ctypes.c_void_p]
+
+            disp_name = os.environ.get("DISPLAY", ":0").encode("utf-8")
+            self.dpy = self.libx11.XOpenDisplay(disp_name)
+            if self.dpy:
+                self.root = self.libx11.XDefaultRootWindow(self.dpy)
+        except Exception:
+            self.libx11 = None
+            self.dpy = None
+            self.root = None
+
+    def get_windows(self) -> list:
+        """Retorna janelas normais abertas com xid, title, wm_class, minimized e active."""
+        if not shutil.which("xprop") or not os.environ.get("DISPLAY"):
+            return []
+
+        try:
+            root_out = subprocess.check_output(
+                ["xprop", "-root", "_NET_CLIENT_LIST", "_NET_ACTIVE_WINDOW"],
+                stderr=subprocess.DEVNULL,
+                text=True,
+            )
+        except Exception:
+            return []
+
+        active_xid = None
+        m_act = re.search(r"_NET_ACTIVE_WINDOW.*window id #\s*(0x[0-9a-fA-F]+)", root_out)
+        if m_act:
+            val = m_act.group(1).lower()
+            if val != "0x0":
+                active_xid = val
+
+        xids = []
+        m_list = re.search(r"_NET_CLIENT_LIST.*:\s*(.+)", root_out)
+        if m_list:
+            for token in re.findall(r"0x[0-9a-fA-F]+", m_list.group(1)):
+                low = token.lower()
+                if low not in xids:
+                    xids.append(low)
+
+        windows = []
+        for xid in xids:
+            try:
+                info = subprocess.check_output(
+                    ["xprop", "-id", xid, "_NET_WM_NAME", "WM_NAME", "WM_CLASS", "_NET_WM_STATE", "_NET_WM_WINDOW_TYPE"],
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                )
+            except Exception:
+                continue
+
+            if "_NET_WM_WINDOW_TYPE_DOCK" in info or "_NET_WM_WINDOW_TYPE_DESKTOP" in info:
+                continue
+
+            title = ""
+            m_net_name = re.search(r'_NET_WM_NAME\([^)]*\)\s*=\s*"(.*)"', info)
+            m_wm_name = re.search(r'WM_NAME\([^)]*\)\s*=\s*"(.*)"', info)
+            if m_net_name:
+                title = m_net_name.group(1)
+            elif m_wm_name:
+                title = m_wm_name.group(1)
+
+            if title.strip().lower() in ("eonlux dock", "eonlux launchpad", "eonlux start menu", "desktop"):
+                continue
+
+            wm_class = ""
+            m_cls = re.search(r'WM_CLASS\([^)]*\)\s*=\s*([^,\n]+),\s*([^\n]+)', info)
+            if m_cls:
+                wm_class = f"{m_cls.group(1).strip(' \"')} {m_cls.group(2).strip(' \"')}".strip()
+
+            minimized = "_NET_WM_STATE_HIDDEN" in info
+            is_active = (xid == active_xid) and (not minimized)
+
+            windows.append({
+                "xid": xid,
+                "title": title or wm_class or "Janela",
+                "wm_class": wm_class,
+                "minimized": minimized,
+                "active": is_active,
+            })
+
+        return windows
+
+    def minimize_window(self, xid_hex: str):
+        """Minimiza a janela para a dock."""
+        if self.libx11 and self.dpy:
+            try:
+                xid_int = int(xid_hex, 16)
+                scr = self.libx11.XDefaultScreen(self.dpy)
+                self.libx11.XIconifyWindow(self.dpy, xid_int, scr)
+                self.libx11.XFlush(self.dpy)
+                return
+            except Exception:
+                pass
+        if shutil.which("xdotool"):
+            subprocess.Popen(["xdotool", "windowminimize", xid_hex], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def unminimize_and_focus(self, xid_hex: str):
+        """Restaura/expande e traz a janela para o foco."""
+        if shutil.which("wmctrl"):
+            subprocess.Popen(["wmctrl", "-i", "-a", xid_hex], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        if shutil.which("xdotool"):
+            subprocess.Popen(["xdotool", "windowmap", xid_hex, "windowactivate", xid_hex], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class EonLuxDock(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("EonLux Dock")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_app_paintable(True)
+        self.get_style_context().add_class("dock-root")
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None and screen.is_composited():
+            self.set_visual(visual)
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS_STYLE.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+
+        self.wm = X11WindowManager()
+        self.pins = load_pins()
+        self.icon_size = 44
+
+        display = Gdk.Display.get_default()
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+        geom = monitor.get_geometry()
+        self.mon_x = geom.x
+        self.mon_y = geom.y
+        self.mon_w = geom.width
+        self.mon_h = geom.height
+
+        if self.mon_h <= 640 or self.mon_w <= 1060:
+            self.icon_size = 36
+        elif self.mon_w >= 2560:
+            self.icon_size = 54
+
+        self.build_ui()
+        self.rebuild_dock_items()
+
+        GLib.timeout_add(700, self._poll_windows)
+        self.connect("destroy", Gtk.main_quit)
+
+    def build_ui(self):
+        self.pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.pill.get_style_context().add_class("dock-pill")
+
+        # 1. Logo fixa no começo da dock (não pode ser excluída)
+        self.logo_btn = Gtk.Button()
+        self.logo_btn.get_style_context().add_class("dock-btn")
+        self.logo_btn.set_tooltip_text("EonLux Legacy - Menu Iniciar")
+        logo_pb = find_eonlux_logo_pixbuf(self.icon_size)
+        self.logo_btn.add(Gtk.Image.new_from_pixbuf(logo_pb))
+        self.logo_btn.connect("clicked", self.on_logo_clicked)
+        self.pill.pack_start(self.logo_btn, False, False, 0)
+
+        sep_left = Gtk.Box()
+        sep_left.get_style_context().add_class("dock-sep")
+        self.pill.pack_start(sep_left, False, False, 0)
+
+        # Área central expansível (com rolagem horizontal caso haja muitos itens)
+        self.scroller = Gtk.ScrolledWindow()
+        self.scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        self.scroller.get_style_context().add_class("dock-scroll")
+        self.scroller.set_hexpand(True)
+
+        self.items_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.scroller.add(self.items_box)
+        self.pill.pack_start(self.scroller, True, True, 0)
+
+        # 2. Ícone de Lixeira sempre como o último ícone antes do ícone de Aplicativos
+        self.trash_btn = Gtk.Button()
+        self.trash_btn.get_style_context().add_class("dock-btn")
+        self.trash_btn.connect("clicked", self.on_trash_clicked)
+        self.pill.pack_start(self.trash_btn, False, False, 0)
+
+        sep_right = Gtk.Box()
+        sep_right.get_style_context().add_class("dock-sep")
+        self.pill.pack_start(sep_right, False, False, 0)
+
+        # 3. Botão de Aplicativos fixo no final da dock (não pode ser excluído)
+        self.apps_btn = Gtk.Button()
+        self.apps_btn.get_style_context().add_class("dock-btn")
+        self.apps_btn.set_tooltip_text("Aplicativos (Launchpad)")
+        self.apps_btn.add(build_app_grid_icon(int(self.icon_size * 0.85)))
+        self.apps_btn.connect("clicked", self.on_apps_clicked)
+        self.pill.pack_start(self.apps_btn, False, False, 0)
+
+        self.add(self.pill)
+
+    def _refresh_trash_icon(self):
+        is_full, item_count = get_trash_status()
+        ctx = self.trash_btn.get_style_context()
+        if is_full:
+            ctx.add_class("trash-full")
+            self.trash_btn.set_tooltip_text(f"Lixeira ({item_count} item(ns)) — Clique para abrir")
+        else:
+            ctx.remove_class("trash-full")
+            self.trash_btn.set_tooltip_text("Lixeira (Vazia) — Clique para abrir")
+
+        for child in self.trash_btn.get_children():
+            self.trash_btn.remove(child)
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        vbox.set_halign(Gtk.Align.CENTER)
+        pb = build_trash_pixbuf(self.icon_size, is_full)
+        vbox.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+
+        if is_full:
+            vbox.pack_start(self._build_indicator_dot("open"), False, False, 0)
+        else:
+            spacer = Gtk.Box()
+            spacer.set_size_request(14, 6)
+            vbox.pack_start(spacer, False, False, 0)
+
+        self.trash_btn.add(vbox)
+
+    def _match_pin_for_window(self, win: dict):
+        cls_norm = norm_text(win.get("wm_class", ""))
+        title_norm = norm_text(win.get("title", ""))
+        for pin in self.pins:
+            pin_id_base = norm_text(pin["id"].replace(".desktop", ""))
+            pin_name_norm = norm_text(pin["name"])
+            if pin_id_base and (pin_id_base in cls_norm or pin_id_base in title_norm):
+                return pin
+            if pin_name_norm and len(pin_name_norm) >= 3 and (pin_name_norm in cls_norm or pin_name_norm in title_norm):
+                return pin
+        return None
+
+    def _build_indicator_dot(self, state: str) -> Gtk.DrawingArea:
+        dot = Gtk.DrawingArea()
+        dot.set_size_request(14, 6)
+
+        def on_draw(_w, cr):
+            if state == "active":
+                cr.set_source_rgba(0.16, 0.77, 1.0, 1.0)
+                cr.rectangle(2, 1, 10, 3.5)
+            elif state == "minimized":
+                cr.set_source_rgba(0.55, 0.84, 1.0, 0.75)
+                cr.arc(7, 2.5, 2.2, 0, 2 * 3.14159265)
+            else:
+                cr.set_source_rgba(0.16, 0.77, 1.0, 0.85)
+                cr.arc(7, 2.5, 2.4, 0, 2 * 3.14159265)
+            cr.fill()
+            return False
+
+        dot.connect("draw", on_draw)
+        return dot
+
+    def rebuild_dock_items(self):
+        for child in self.items_box.get_children():
+            self.items_box.remove(child)
+
+        windows = self.wm.get_windows()
+        matched_win_xids = set()
+
+        for pin in self.pins:
+            pin_wins = []
+            for w in windows:
+                if self._match_pin_for_window(w) is pin:
+                    pin_wins.append(w)
+                    matched_win_xids.add(w["xid"])
+
+            btn = self._create_pin_button(pin, pin_wins)
+            self.items_box.pack_start(btn, False, False, 0)
+
+        unpinned_wins = [w for w in windows if w["xid"] not in matched_win_xids]
+        if unpinned_wins:
+            div = Gtk.Box()
+            div.get_style_context().add_class("dock-sep")
+            self.items_box.pack_start(div, False, False, 0)
+
+            for win in unpinned_wins:
+                btn = self._create_open_window_button(win)
+                self.items_box.pack_start(btn, False, False, 0)
+
+        self._refresh_trash_icon()
+        self.items_box.show_all()
+        self._reposition_and_expand()
+
+    def _create_pin_button(self, pin: dict, pin_wins: list) -> Gtk.Button:
+        btn = Gtk.Button()
+        ctx = btn.get_style_context()
+        ctx.add_class("dock-btn")
+
+        has_open = len(pin_wins) > 0
+        any_active = any(w["active"] for w in pin_wins)
+        all_minimized = has_open and all(w["minimized"] for w in pin_wins)
+
+        if has_open:
+            ctx.add_class("running")
+            if any_active:
+                ctx.add_class("active-win")
+            elif all_minimized:
+                ctx.add_class("minimized-win")
+            tip = f"{pin['name']} (Clique para minimizar/expandir)"
+        else:
+            ctx.add_class("pinned-only")
+            tip = pin["name"]
+
+        btn.set_tooltip_text(tip)
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        vbox.set_halign(Gtk.Align.CENTER)
+        pb = load_pixbuf_by_name(pin["icon"], self.icon_size)
+        vbox.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+
+        if has_open:
+            state = "active" if any_active else ("minimized" if all_minimized else "open")
+            vbox.pack_start(self._build_indicator_dot(state), False, False, 0)
+        else:
+            spacer = Gtk.Box()
+            spacer.set_size_request(14, 6)
+            vbox.pack_start(spacer, False, False, 0)
+
+        btn.add(vbox)
+        btn.connect("clicked", self.on_pin_clicked, pin, pin_wins)
+        btn.connect("button-press-event", self.on_pin_right_click, pin)
+        return btn
+
+    def _create_open_window_button(self, win: dict) -> Gtk.Button:
+        btn = Gtk.Button()
+        ctx = btn.get_style_context()
+        ctx.add_class("dock-btn")
+        ctx.add_class("running")
+        if win["active"]:
+            ctx.add_class("active-win")
+        elif win["minimized"]:
+            ctx.add_class("minimized-win")
+
+        status_txt = "Minimizada (clique para expandir)" if win["minimized"] else "Aberta (clique para minimizar)"
+        btn.set_tooltip_text(f"{win['title']} — {status_txt}")
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        vbox.set_halign(Gtk.Align.CENTER)
+        icon_guess = norm_text(win["wm_class"]).split()[-1] if win.get("wm_class") else "application-x-executable"
+        pb = load_pixbuf_by_name(icon_guess, self.icon_size)
+        vbox.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+
+        state = "active" if win["active"] else ("minimized" if win["minimized"] else "open")
+        vbox.pack_start(self._build_indicator_dot(state), False, False, 0)
+
+        btn.add(vbox)
+        btn.connect("clicked", self.on_open_window_clicked, win)
+        btn.connect("button-press-event", self.on_open_window_right_click, win)
+        return btn
+
+    def _reposition_and_expand(self):
+        """Expande a cápsula conforme o conteúdo e centraliza na parte inferior da tela."""
+        self.pill.show_all()
+        _, nat_w = self.pill.get_preferred_width()
+        _, nat_h = self.pill.get_preferred_height()
+
+        max_w = max(320, self.mon_w - 48)
+        target_w = min(max(nat_w + 16, 260), max_w)
+        target_h = max(nat_h + 6, self.icon_size + 24)
+
+        if nat_w > max_w:
+            self.scroller.set_size_request(max_w - 195, -1)
+        else:
+            self.scroller.set_size_request(-1, -1)
+
+        self.resize(target_w, target_h)
+        pos_x = self.mon_x + (self.mon_w - target_w) // 2
+        pos_y = self.mon_y + self.mon_h - target_h - 10
+        self.move(pos_x, pos_y)
+
+    def _poll_windows(self) -> bool:
+        self.rebuild_dock_items()
+        return True
+
+    def _launch_exec(self, raw_exec: str):
+        cleaned = re.sub(r"%[fFuUdDnNickvm]", "", raw_exec or "").strip()
+        if not cleaned:
+            return
+        try:
+            args = shlex.split(cleaned)
+            if args:
+                subprocess.Popen(args, start_new_session=True)
+        except Exception as err:
+            print(f"Erro ao executar '{cleaned}': {err}")
+
+    def on_logo_clicked(self, _btn):
+        if shutil.which("eonlux-start-menu"):
+            subprocess.Popen(["eonlux-start-menu"], start_new_session=True)
+
+    def on_trash_clicked(self, _btn):
+        if shutil.which("thunar"):
+            subprocess.Popen(["thunar", "trash://"], start_new_session=True)
+        elif shutil.which("gio"):
+            subprocess.Popen(["gio", "open", "trash://"], start_new_session=True)
+
+    def on_apps_clicked(self, _btn):
+        if shutil.which("eonlux-launchpad"):
+            subprocess.Popen(["eonlux-launchpad"], start_new_session=True)
+
+    def on_pin_clicked(self, _btn, pin: dict, pin_wins: list):
+        if not pin_wins:
+            self._launch_exec(pin["exec"])
+            GLib.timeout_add(600, lambda: (self.rebuild_dock_items(), False)[1])
+            return
+
+        target = next((w for w in pin_wins if w["active"]), None) or pin_wins[0]
+        if target["active"] and not target["minimized"]:
+            self.wm.minimize_window(target["xid"])
+        else:
+            self.wm.unminimize_and_focus(target["xid"])
+        GLib.timeout_add(250, lambda: (self.rebuild_dock_items(), False)[1])
+
+    def on_open_window_clicked(self, _btn, win: dict):
+        if win["active"] and not win["minimized"]:
+            self.wm.minimize_window(win["xid"])
+        else:
+            self.wm.unminimize_and_focus(win["xid"])
+        GLib.timeout_add(250, lambda: (self.rebuild_dock_items(), False)[1])
+
+    def on_pin_right_click(self, _btn, event, pin: dict):
+        if event.type == Gdk.EventType.BUTTON_PRESS and event.button == 3:
+            menu = Gtk.Menu()
+
+            item_add = Gtk.MenuItem(label="Incluir aplicativo na Dock...")
+            item_add.connect("activate", lambda _m: self.open_add_app_dialog())
+            menu.append(item_add)
+
+            item_remove = Gtk.MenuItem(label=f"Remover '{pin['name']}' da Dock")
+            item_remove.connect("activate", lambda _m, p=pin: self.remove_pin(p))
+            menu.append(item_remove)
+
+            menu.show_all()
+            menu.popup_at_pointer(event)
+            return True
+        return False
+
+    def on_open_window_right_click(self, _btn, event, win: dict):
+        if event.type == Gdk.EventType.BUTTON_PRESS and event.button == 3:
+            menu = Gtk.Menu()
+
+            item_pin = Gtk.MenuItem(label=f"Fixar '{win['title']}' na Dock")
+            item_pin.connect("activate", lambda _m, w=win: self.pin_window_app(w))
+            menu.append(item_pin)
+
+            item_toggle = Gtk.MenuItem(
+                label="Expandir janela" if win["minimized"] else "Minimizar janela"
+            )
+            item_toggle.connect(
+                "activate",
+                lambda _m, w=win: self.wm.unminimize_and_focus(w["xid"]) if w["minimized"] else self.wm.minimize_window(w["xid"]),
+            )
+            menu.append(item_toggle)
+
+            menu.show_all()
+            menu.popup_at_pointer(event)
+            return True
+        return False
+
+    def remove_pin(self, target_pin: dict):
+        self.pins = [p for p in self.pins if p is not target_pin]
+        save_pins(self.pins)
+        self.rebuild_dock_items()
+
+    def pin_window_app(self, win: dict):
+        existing_ids = {p["id"] for p in self.pins}
+        for app in discover_desktop_apps():
+            if norm_text(app["name"]) in norm_text(win["title"]) or norm_text(app["id"].replace(".desktop", "")) in norm_text(win["wm_class"]):
+                if app["id"] not in existing_ids:
+                    self.pins.append(app)
+                    save_pins(self.pins)
+                    self.rebuild_dock_items()
+                return
+
+        clean_cmd = norm_text(win["wm_class"]).split()[-1] if win.get("wm_class") else win["title"]
+        new_pin = {
+            "id": f"{clean_cmd or 'app'}.desktop",
+            "name": win["title"],
+            "icon": clean_cmd or "application-x-executable",
+            "exec": clean_cmd,
+        }
+        if new_pin["id"] not in existing_ids:
+            self.pins.append(new_pin)
+            save_pins(self.pins)
+            self.rebuild_dock_items()
+
+    def open_add_app_dialog(self):
+        dialog = Gtk.Dialog(title="Incluir Aplicativo na Dock", transient_for=self, flags=0)
+        dialog.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Incluir", Gtk.ResponseType.OK)
+        dialog.set_default_size(420, 360)
+
+        box = dialog.get_content_area()
+        box.set_border_width(12)
+        box.set_spacing(8)
+
+        lbl = Gtk.Label(label="Selecione um aplicativo para fixar na dock:")
+        lbl.set_xalign(0.0)
+        box.pack_start(lbl, False, False, 0)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_vexpand(True)
+        store = Gtk.ListStore(GdkPixbuf.Pixbuf, str, str, str)
+        pinned_ids = {p["id"] for p in self.pins}
+
+        for app in discover_desktop_apps():
+            if app["id"] in pinned_ids:
+                continue
+            pb = load_pixbuf_by_name(app["icon"], 28)
+            store.append([pb, app["name"], app["icon"], app["exec"]])
+
+        tree = Gtk.TreeView(model=store)
+        r_pix = Gtk.CellRendererPixbuf()
+        r_txt = Gtk.CellRendererText()
+        col_icon = Gtk.TreeViewColumn("Ícone", r_pix, pixbuf=0)
+        col_name = Gtk.TreeViewColumn("Aplicativo", r_txt, text=1)
+        tree.append_column(col_icon)
+        tree.append_column(col_name)
+        scrolled.add(tree)
+        box.pack_start(scrolled, True, True, 0)
+
+        dialog.show_all()
+        resp = dialog.run()
+        if resp == Gtk.ResponseType.OK:
+            model, iter_sel = tree.get_selection().get_selected()
+            if iter_sel is not None:
+                name = model.get_value(iter_sel, 1)
+                icon = model.get_value(iter_sel, 2)
+                exec_cmd = model.get_value(iter_sel, 3)
+                self.pins.append({
+                    "id": norm_text(name) + ".desktop",
+                    "name": name,
+                    "icon": icon,
+                    "exec": exec_cmd,
+                })
+                save_pins(self.pins)
+                self.rebuild_dock_items()
+        dialog.destroy()
+
+
+def main():
+    win = EonLuxDock()
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
