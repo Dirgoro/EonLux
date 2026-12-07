@@ -8,7 +8,7 @@ import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, Pango
+from gi.repository import Gtk, Gdk, GdkPixbuf, Pango
 
 DESIGNER_LP_CSS = """
 window.eonlux-launchpad-win {
@@ -148,7 +148,7 @@ TABS = ["Social", "Produtividade", "Multimídia", "Internet", "Utilitários", "O
 
 EXCLUSIVE_APPS = [
     ("Eonlux Care Center", "/usr/local/bin/eonlux-care-center", "utilities-system-monitor", "Utilitários"),
-    ("Eorlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high", "Utilitários"),
+    ("Eonlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high", "Utilitários"),
     ("Eonlux Store", "/usr/local/bin/eonlux-store", "system-software-install", "Utilitários"),
     ("Eonlux Shell", "/usr/local/bin/eonlux-shell", "utilities-terminal", "Utilitários"),
     ("Eonlux Shell Web", "/usr/local/bin/eonlux-shell-web", "applications-internet", "Internet"),
@@ -239,7 +239,6 @@ def make_icon(icon_name, size=48):
     theme = Gtk.IconTheme.get_default()
     try:
         if icon_name and os.path.isabs(icon_name) and os.path.isfile(icon_name):
-            from gi.repository import GdkPixbuf
             pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
             return Gtk.Image.new_from_pixbuf(pb)
         if icon_name and theme.has_icon(icon_name):
@@ -309,8 +308,8 @@ class DesignerLaunchpad(Gtk.Window):
         self.resize(mon_w, mon_h)
 
         shell_w = min(940, max(680, int(mon_w * 0.72)))
-        shell_h = min(560, max(440, int(mon_h * 0.70)))
-        top_pad = max(38, int((mon_h - 110 - shell_h) / 2))
+        shell_h = min(560, max(420, int(mon_h * 0.68)))
+        top_pad = max(32, int((mon_h - 110 - shell_h) / 2))
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.set_halign(Gtk.Align.CENTER)
@@ -323,7 +322,6 @@ class DesignerLaunchpad(Gtk.Window):
         self.panel.get_style_context().add_class("eonlux-lp-shell")
         outer.pack_start(self.panel, False, False, 0)
 
-        # Topo: grade 3x3 + "Aplicativos" à esquerda e "..." à direita
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.panel.pack_start(header, False, False, 0)
 
@@ -341,7 +339,6 @@ class DesignerLaunchpad(Gtk.Window):
         btn_more.connect("clicked", self.on_toggle_more)
         header.pack_end(btn_more, False, False, 0)
 
-        # Barra de abas horizontais
         tabs_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         tabs_bar.set_homogeneous(True)
         self.panel.pack_start(tabs_bar, False, False, 0)
@@ -356,7 +353,6 @@ class DesignerLaunchpad(Gtk.Window):
             tabs_bar.pack_start(btn, True, True, 0)
             self.tab_btns[tab_name] = btn
 
-        # Busca opcional oculta até clicar em "..." ou digitar
         self.search_entry = Gtk.Entry()
         self.search_entry.set_placeholder_text("Filtrar aplicativos...")
         self.search_entry.get_style_context().add_class("eonlux-lp-quick-search")
@@ -364,7 +360,6 @@ class DesignerLaunchpad(Gtk.Window):
         self.search_entry.set_no_show_all(True)
         self.panel.pack_start(self.search_entry, False, False, 0)
 
-        # Área rolável com seções agrupadas
         sc = Gtk.ScrolledWindow()
         sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.sections_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -472,6 +467,18 @@ class DesignerLaunchpad(Gtk.Window):
         if ev.keyval == Gdk.KEY_Escape:
             Gtk.main_quit()
             return True
+        if not self.search_entry.has_focus():
+            ch = Gdk.keyval_to_unicode(ev.keyval)
+            if ch >= 32 and not (ev.state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK)):
+                if not self.search_visible:
+                    self.search_visible = True
+                    self.show_all_sections = True
+                    self.search_entry.set_no_show_all(False)
+                    self.search_entry.show()
+                self.search_entry.grab_focus()
+                self.search_entry.insert_text(chr(ch), -1)
+                self.search_entry.set_position(-1)
+                return True
         return False
 
     def on_bg_click(self, _w, ev):
