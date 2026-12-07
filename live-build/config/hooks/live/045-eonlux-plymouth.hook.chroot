@@ -6,12 +6,13 @@ if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
     exit 0
 fi
 
+export DEBIAN_FRONTEND=noninteractive
+
 TARGET_THEME_NAME="eonlux-loading"
 THEME_DIR="/usr/share/plymouth/themes/$TARGET_THEME_NAME"
 PIXMAPS_DIR="/usr/share/pixmaps"
-SRC_USR_SHARE="/live-build/config/includes.chroot/usr/share"
-SRC_LOADING_DIR="$SRC_USR_SHARE/plymouth/themes/eonlux-loading"
-SRC_PIXMAPS_DIR="$SRC_USR_SHARE/pixmaps"
+SRC_LOADING_DIR="/usr/share/plymouth/themes/eonlux-loading"
+SRC_PIXMAPS_DIR="/usr/share/pixmaps"
 
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
@@ -19,9 +20,9 @@ mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 BG_SOURCE=""
 for candidate in \
     "$THEME_DIR/background.png" \
-    "$SRC_LOADING_DIR/background.png" \
     "$SRC_LOADING_DIR/Fundo Loading.png" \
-    "$THEME_DIR/Fundo Loading.png"
+    "$THEME_DIR/Fundo Loading.png" \
+    "/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
 do
     if [ -f "$candidate" ]; then
         BG_SOURCE="$candidate"
@@ -136,10 +137,7 @@ if (raw_bg) {
     bg_sprite.SetZ(-10);
 }
 
-// ALTERAÇÃO: Tamanho do logo aumentado em ~30%
-// Antes: 0.18 e 0.22 | Depois: 0.24 e 0.29
 logo_target = Math.Int(Math.Min(screen_w * 0.24, screen_h * 0.29));
-// Limites mínimo e máximo também aumentados (128->166, 200->260)
 if (logo_target < 166) logo_target = 166;
 if (logo_target > 260) logo_target = 260;
 
@@ -192,7 +190,7 @@ fun stage_label(p) {
     if (p < 0.22) return "Carregando kernel e modulos do sistema...";
     if (p < 0.45) return "Analisando hardware e dispositivos...";
     if (p < 0.68) return "Iniciando servicos essenciais...";
-    if (p < 0.90) return "Carregando papel de parede, barra superior e dockbar...";
+    if (p < 0.90) return "Carregando ambiente grafico e sessao...";
     return "Finalizando area de trabalho...";
 }
 
@@ -247,7 +245,7 @@ fun message_cb(msg) {
         if (msg == "Carregando kernel e modulos do sistema..." && target_val < 0.22) target_val = 0.22;
         else if (msg == "Analisando hardware e dispositivos..." && target_val < 0.45) target_val = 0.45;
         else if (msg == "Iniciando servicos essenciais..." && target_val < 0.68) target_val = 0.68;
-        else if (msg == "Carregando papel de parede, barra superior e dockbar..." && target_val < 0.90) target_val = 0.90;
+        else if (msg == "Carregando ambiente grafico e sessao..." && target_val < 0.90) target_val = 0.90;
         else if (msg == "Finalizando area de trabalho..." && target_val < 0.98) target_val = 0.98;
         render_ui();
     }
