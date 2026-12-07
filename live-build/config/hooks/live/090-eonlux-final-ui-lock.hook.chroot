@@ -422,7 +422,10 @@ cat <<EOF > /usr/local/bin/eonlux-apply-wallpaper
 set -euo pipefail
 
 WALLPAPER_FILE="${WALLPAPER_PATH}"
-if [ ! -f "\$WALLPAPER_FILE" ]; then
+EOF
+
+cat <<'EOF' >> /usr/local/bin/eonlux-apply-wallpaper
+if [ ! -f "$WALLPAPER_FILE" ]; then
     exit 0
 fi
 
@@ -434,16 +437,16 @@ if command -v xfconf-query >/dev/null 2>&1; then
         sleep 0.25
     done
 
-    props=\$(xfconf-query -c xfce4-desktop -l 2>/dev/null || true)
+    props=$(xfconf-query -c xfce4-desktop -l 2>/dev/null || true)
 
-    for prop in \$(printf '%s\n' "\$props" | grep -E 'last-image$' || true); do
-        xfconf-query -c xfce4-desktop -p "\$prop" -s "\$WALLPAPER_FILE" >/dev/null 2>&1 || \
-            xfconf-query -c xfce4-desktop -p "\$prop" -n -t string -s "\$WALLPAPER_FILE" >/dev/null 2>&1 || true
+    for prop in $(printf '%s\n' "$props" | grep -E 'last-image$' || true); do
+        xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER_FILE" >/dev/null 2>&1 || \
+            xfconf-query -c xfce4-desktop -p "$prop" -n -t string -s "$WALLPAPER_FILE" >/dev/null 2>&1 || true
     done
 
-    for prop in \$(printf '%s\n' "\$props" | grep -E 'image-style$' || true); do
-        xfconf-query -c xfce4-desktop -p "\$prop" -s 5 >/dev/null 2>&1 || \
-            xfconf-query -c xfce4-desktop -p "\$prop" -n -t int -s 5 >/dev/null 2>&1 || true
+    for prop in $(printf '%s\n' "$props" | grep -E 'image-style$' || true); do
+        xfconf-query -c xfce4-desktop -p "$prop" -s 5 >/dev/null 2>&1 || \
+            xfconf-query -c xfce4-desktop -p "$prop" -n -t int -s 5 >/dev/null 2>&1 || true
     done
 fi
 
