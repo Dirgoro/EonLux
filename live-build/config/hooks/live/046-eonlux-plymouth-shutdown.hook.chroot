@@ -6,22 +6,21 @@ if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
     exit 0
 fi
 
+export DEBIAN_FRONTEND=noninteractive
+
 SHUTDOWN_THEME_NAME="eonlux-shutdown"
 THEME_DIR="/usr/share/plymouth/themes/$SHUTDOWN_THEME_NAME"
 PIXMAPS_DIR="/usr/share/pixmaps"
-SRC_SHUTDOWN_DIR="/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux-shutdown"
-SRC_LOADING_DIR="/live-build/config/includes.chroot/usr/share/plymouth/themes/eonlux-loading"
+LOADING_DIR="/usr/share/plymouth/themes/eonlux-loading"
 mkdir -p "$THEME_DIR" "$PIXMAPS_DIR" /etc/plymouth
 
 BG_SOURCE=""
 for candidate in \
-    "$SRC_SHUTDOWN_DIR/Fundo Loading.png" \
-    "$SRC_SHUTDOWN_DIR/background.png" \
-    "$THEME_DIR/Fundo Loading.png" \
     "$THEME_DIR/background.png" \
-    "$SRC_LOADING_DIR/Fundo Loading.png" \
-    "$SRC_LOADING_DIR/background.png" \
-    "/usr/share/plymouth/themes/eonlux-loading/background.png"
+    "$THEME_DIR/Fundo Loading.png" \
+    "$LOADING_DIR/background.png" \
+    "$LOADING_DIR/Fundo Loading.png" \
+    "/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
 do
     if [ -f "$candidate" ]; then
         BG_SOURCE="$candidate"
@@ -43,8 +42,16 @@ if [ -f "$PIXMAPS_DIR/eonlux-logo.svg" ]; then
     fi
 fi
 
-if [ ! -f "$THEME_DIR/logo.png" ] && [ -f "$PIXMAPS_DIR/eonlux-logo.png" ]; then
-    cp -f "$PIXMAPS_DIR/eonlux-logo.png" "$THEME_DIR/logo.png"
+if [ ! -f "$THEME_DIR/logo.png" ]; then
+    for png_cand in \
+        "$PIXMAPS_DIR/eonlux-logo.png" \
+        "$LOADING_DIR/logo.png"
+    do
+        if [ -f "$png_cand" ]; then
+            cp -f "$png_cand" "$THEME_DIR/logo.png"
+            break
+        fi
+    done
 fi
 
 cat <<EOF > "$THEME_DIR/${SHUTDOWN_THEME_NAME}.plymouth"
@@ -236,4 +243,3 @@ EOF
 if [ -f /usr/share/plymouth/themes/eonlux-loading/eonlux-loading.plymouth ]; then
     plymouth-set-default-theme eonlux-loading || true
 fi
-update-initramfs -u || true
