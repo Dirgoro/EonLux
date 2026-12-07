@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux] Aplicando interface consolidada (relógio com ajuste de data, dock, launchpad e menu iniciar)..."
+echo "[EonLux] Aplicando interface consolidada (auto-hide inteligente, janelas dinâmicas, menu iniciar)..."
 
 mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/xdg/gtk-3.0 \
@@ -167,7 +167,7 @@ Categories=System;Utility;
 StartupNotify=false
 EOF
 
-# --- PAINEL XFCE (TOP BAR + DOCK) ---
+# --- PAINEL XFCE (TOP BAR AUTO-HIDE + DOCK AUTO-HIDE) ---
 PANEL_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 cat <<'EOF' > "$PANEL_SKEL"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -177,16 +177,19 @@ cat <<'EOF' > "$PANEL_SKEL"
     <value type="int" value="1"/>
     <value type="int" value="2"/>
     
-    <!-- BARRA SUPERIOR -->
+    <!-- BARRA SUPERIOR (AUTO-HIDE INTELIGENTE) -->
     <property name="panel-1" type="empty">
       <property name="position" type="string" value="p=6;x=0;y=0"/>
       <property name="length" type="uint" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
-      <property name="disable-struts" type="bool" value="true"/>
-      <property name="keep-above" type="bool" value="false"/>
+      <!-- disable-struts=false faz a janela ser empurrada quando a barra aparece -->
+      <property name="disable-struts" type="bool" value="false"/>
+      <!-- keep-above=true permite que a barra fique sobre a janela quando o mouse tocar o topo -->
+      <property name="keep-above" type="bool" value="true"/>
       <property name="size" type="uint" value="30"/>
       <property name="icon-size" type="uint" value="22"/>
-      <property name="autohide-behavior" type="uint" value="0"/>
+      <!-- autohide-behavior=2 (ocultar sempre) -->
+      <property name="autohide-behavior" type="uint" value="2"/>
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
         <value type="double" value="0.000000"/>
@@ -204,17 +207,20 @@ cat <<'EOF' > "$PANEL_SKEL"
       </property>
     </property>
 
-    <!-- DOCK INFERIOR -->
+    <!-- DOCK INFERIOR (AUTO-HIDE E COBRE JANELAS) -->
     <property name="panel-2" type="empty">
       <property name="position" type="string" value="p=10;x=0;y=14"/>
       <property name="length" type="uint" value="1"/>
       <property name="length-adjust" type="bool" value="true"/>
       <property name="position-locked" type="bool" value="false"/>
+      <!-- disable-struts=true mantém a janela do tamanho cheio (não é empurrada para cima) -->
       <property name="disable-struts" type="bool" value="true"/>
-      <property name="keep-above" type="bool" value="false"/>
+      <!-- keep-above=true garante que a dock apareça na frente da janela quando invocada -->
+      <property name="keep-above" type="bool" value="true"/>
       <property name="size" type="uint" value="84"/>
       <property name="icon-size" type="uint" value="52"/>
-      <property name="autohide-behavior" type="uint" value="0"/>
+      <!-- autohide-behavior=2 (ocultar sempre) -->
+      <property name="autohide-behavior" type="uint" value="2"/>
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
         <value type="double" value="0.039216"/>
@@ -240,7 +246,6 @@ cat <<'EOF' > "$PANEL_SKEL"
     <property name="plugin-5" type="string" value="launcher"><property name="items" type="array"><value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/></property></property>
     <property name="plugin-1" type="string" value="separator"><property name="expand" type="bool" value="true"/></property>
     
-    <!-- Relógio/Data Central: Configurado para abrir ajuste de data/hora -->
     <property name="plugin-4" type="string" value="clock">
       <property name="digital-format" type="string" value="%A, %d de %B"/>
       <property name="mode" type="uint" value="2"/>
@@ -250,7 +255,6 @@ cat <<'EOF' > "$PANEL_SKEL"
     <property name="plugin-6" type="string" value="separator"><property name="expand" type="bool" value="true"/></property>
     <property name="plugin-2" type="string" value="systray"><property name="square-icons" type="bool" value="true"/></property>
     
-    <!-- Relógio da Direita: Também configurado para abrir ajuste de data/hora -->
     <property name="plugin-3" type="string" value="clock">
       <property name="digital-format" type="string" value="  %H:%M  "/>
       <property name="command" type="string" value="xfce4-datetime-setup"/>
