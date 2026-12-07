@@ -4,15 +4,27 @@
   <property name="panels" type="array">
     <value type="int" value="1"/>
     <value type="int" value="2"/>
+    
+    <!-- ========================================== -->
+    <!-- BARRA SUPERIOR (AUTO-HIDE INTELIGENTE)     -->
+    <!-- ========================================== -->
     <property name="panel-1" type="empty">
       <property name="position" type="string" value="p=6;x=0;y=0"/>
       <property name="length" type="uint" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
-      <property name="disable-struts" type="bool" value="true"/>
-      <property name="keep-above" type="bool" value="false"/>
+      
+      <!-- disable-struts=false: Faz a janela ser empurrada para baixo quando a barra aparece -->
+      <property name="disable-struts" type="bool" value="false"/>
+      
+      <!-- keep-above=true: Permite que a barra fique sobre a janela quando o mouse tocar o topo -->
+      <property name="keep-above" type="bool" value="true"/>
+      
       <property name="size" type="uint" value="30"/>
       <property name="icon-size" type="uint" value="22"/>
-      <property name="autohide-behavior" type="uint" value="0"/>
+      
+      <!-- autohide-behavior=2: Ocultar sempre (aparece ao tocar a borda) -->
+      <property name="autohide-behavior" type="uint" value="2"/>
+      
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
         <value type="double" value="0.000000"/>
@@ -21,24 +33,36 @@
         <value type="double" value="0.000000"/>
       </property>
       <property name="plugin-ids" type="array">
-        <value type="int" value="5"/>
-        <value type="int" value="1"/>
-        <value type="int" value="4"/>
-        <value type="int" value="6"/>
-        <value type="int" value="2"/>
-        <value type="int" value="3"/>
+        <value type="int" value="5"/> <!-- Logo Menu -->
+        <value type="int" value="1"/> <!-- Separador -->
+        <value type="int" value="4"/> <!-- Relógio/Data -->
+        <value type="int" value="6"/> <!-- Separador -->
+        <value type="int" value="2"/> <!-- Bandeja do Sistema -->
+        <value type="int" value="3"/> <!-- Relógio/Hora -->
       </property>
     </property>
+
+    <!-- ========================================== -->
+    <!-- DOCK INFERIOR (AUTO-HIDE E FLUTUANTE)      -->
+    <!-- ========================================== -->
     <property name="panel-2" type="empty">
       <property name="position" type="string" value="p=10;x=0;y=14"/>
       <property name="length" type="uint" value="1"/>
       <property name="length-adjust" type="bool" value="true"/>
-      <property name="position-locked" type="bool" value="true"/>
+      <property name="position-locked" type="bool" value="false"/>
+      
+      <!-- disable-struts=true: Mantém a janela em tela cheia (não é empurrada para cima) -->
       <property name="disable-struts" type="bool" value="true"/>
-      <property name="keep-above" type="bool" value="false"/>
+      
+      <!-- keep-above=true: Garante que a dock apareça na frente da janela quando invocada -->
+      <property name="keep-above" type="bool" value="true"/>
+      
       <property name="size" type="uint" value="84"/>
       <property name="icon-size" type="uint" value="52"/>
-      <property name="autohide-behavior" type="uint" value="0"/>
+      
+      <!-- autohide-behavior=2: Ocultar sempre (aparece ao tocar a borda inferior) -->
+      <property name="autohide-behavior" type="uint" value="2"/>
+      
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="array">
         <value type="double" value="0.039216"/>
@@ -47,81 +71,92 @@
         <value type="double" value="0.720000"/>
       </property>
       <property name="plugin-ids" type="array">
-        <value type="int" value="10"/>
-        <value type="int" value="12"/>
-        <value type="int" value="13"/>
-        <value type="int" value="14"/>
-        <value type="int" value="15"/>
-        <value name="int" value="16"/>
-        <value type="int" value="18"/>
-        <value type="int" value="17"/>
+        <value type="int" value="10"/> <!-- Logo Menu -->
+        <value type="int" value="12"/> <!-- Firefox -->
+        <value type="int" value="13"/> <!-- Terminal -->
+        <value type="int" value="16"/> <!-- Thunar (Arquivos) -->
+        <value type="int" value="19"/> <!-- Configurações -->
+        <value type="int" value="18"/> <!-- Tasklist (Janelas abertas) -->
+        <value type="int" value="23"/> <!-- Lixeira do Sistema -->
+        <value type="int" value="17"/> <!-- Launchpad (9 pontos) -->
       </property>
     </property>
   </property>
+
   <property name="plugins" type="empty">
+    <!-- ========================================== -->
+    <!-- PLUGINS DA BARRA SUPERIOR                  -->
+    <!-- ========================================== -->
     <property name="plugin-5" type="string" value="launcher">
       <property name="items" type="array">
         <value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/>
       </property>
     </property>
+    
     <property name="plugin-1" type="string" value="separator">
       <property name="expand" type="bool" value="true"/>
-      <property name="style" type="uint" value="0"/>
     </property>
+    
+    <!-- Relógio/Data Central: Abre ajuste de data/hora ao clicar -->
     <property name="plugin-4" type="string" value="clock">
       <property name="digital-format" type="string" value="%A, %d de %B"/>
+      <property name="mode" type="uint" value="2"/>
+      <property name="command" type="string" value="xfce4-datetime-setup"/>
     </property>
+    
     <property name="plugin-6" type="string" value="separator">
       <property name="expand" type="bool" value="true"/>
-      <property name="style" type="uint" value="0"/>
     </property>
+    
     <property name="plugin-2" type="string" value="systray">
       <property name="square-icons" type="bool" value="true"/>
-      <property name="icon-size" type="uint" value="16"/>
     </property>
+    
+    <!-- Relógio da Direita: Abre ajuste de data/hora ao clicar -->
     <property name="plugin-3" type="string" value="clock">
       <property name="digital-format" type="string" value="  %H:%M  "/>
+      <property name="command" type="string" value="xfce4-datetime-setup"/>
     </property>
+
+    <!-- ========================================== -->
+    <!-- PLUGINS DA DOCK INFERIOR                   -->
+    <!-- ========================================== -->
     <property name="plugin-10" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/eonlux-dock-logo.desktop"/>
-      </property>
+      <property name="items" type="array"><value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/></property>
     </property>
+    
     <property name="plugin-12" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/thunar.desktop"/>
-      </property>
+      <property name="items" type="array"><value type="string" value="/usr/share/applications/firefox-esr.desktop"/></property>
     </property>
+    
     <property name="plugin-13" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/firefox-esr.desktop"/>
-      </property>
+      <property name="items" type="array"><value type="string" value="/usr/share/applications/xfce4-terminal.desktop"/></property>
     </property>
-    <property name="plugin-14" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/org.xfce.ristretto.desktop"/>
-      </property>
-    </property>
-    <property name="plugin-15" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/xfce4-screenshooter.desktop"/>
-      </property>
-    </property>
+    
     <property name="plugin-16" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/org.xfce.mousepad.desktop"/>
-      </property>
+      <property name="items" type="array"><value type="string" value="/usr/share/applications/thunar.desktop"/></property>
     </property>
+    
+    <property name="plugin-19" type="string" value="launcher">
+      <property name="items" type="array"><value type="string" value="/usr/share/applications/xfce-settings-manager.desktop"/></property>
+    </property>
+    
+    <!-- Lista de janelas abertas -->
     <property name="plugin-18" type="string" value="tasklist">
       <property name="show-only-minimized" type="bool" value="false"/>
       <property name="show-labels" type="bool" value="false"/>
       <property name="flat-buttons" type="bool" value="false"/>
       <property name="include-all-workspaces" type="bool" value="true"/>
     </property>
+
+    <!-- Lixeira do Sistema -->
+    <property name="plugin-23" type="string" value="trash">
+      <property name="show-cover" type="bool" value="false"/>
+    </property>
+    
+    <!-- Launchpad (9 pontos) -->
     <property name="plugin-17" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="/usr/share/applications/eonlux-launchpad.desktop"/>
-      </property>
+      <property name="items" type="array"><value type="string" value="/usr/share/applications/eonlux-launchpad.desktop"/></property>
     </property>
   </property>
 </channel>
