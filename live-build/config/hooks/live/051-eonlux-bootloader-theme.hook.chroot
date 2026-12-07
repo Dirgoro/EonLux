@@ -3,6 +3,8 @@ set -euo pipefail
 
 echo "[EonLux Legacy] Configurando tema e logo do bootloader (GRUB)..."
 
+export DEBIAN_FRONTEND=noninteractive
+
 THEME_DIR="/boot/grub/themes/eonlux-legacy"
 SVG_LOGO="/usr/share/pixmaps/eonlux-logo.svg"
 PNG_LOGO="$THEME_DIR/logo.png"
@@ -45,14 +47,29 @@ if [ ! -f "$PNG_LOGO" ]; then
     done
 fi
 
-# 2. Copia fundo personalizado se existir
+# 2. Prepara background.png real e compatível com GRUB2
+BG_OUT="$THEME_DIR/background.png"
 for candidate_bg in \
+    "$THEME_DIR/background.png" \
     "/usr/share/backgrounds/eonlux-grub-bg.png" \
     "/usr/share/backgrounds/eonlux-wallpaper.png" \
+    "/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg" \
     "/usr/share/backgrounds/eonlux-wallpaper.jpg"
 do
     if [ -f "$candidate_bg" ]; then
-        cp -f "$candidate_bg" "$THEME_DIR/background.png"
+        if command -v convert >/dev/null 2>&1; then
+            convert "$candidate_bg" -resize 1920x1080^ -gravity center -extent 1920x1080 "$BG_OUT"
+        elif python3 -c "import PIL" >/dev/null 2>&1; then
+            python3 - "$candidate_bg" "$BG_OUT" <<'PYEOF'
+import sys
+from PIL import Image, ImageOps
+im = Image.open(sys.argv[1]).convert("RGB")
+im = ImageOps.fit(im, (1920, 1080), method=Image.Resampling.LANCZOS)
+im.save(sys.argv[2], format="PNG")
+PYEOF
+        else
+            cp -f "$candidate_bg" "$BG_OUT"
+        fi
         break
     fi
 done
@@ -64,8 +81,8 @@ title-color: "#E6F4FF"
 title-font: "DejaVu Sans Bold 18"
 message-font: "DejaVu Sans 12"
 message-color: "#29C5FF"
+desktop-image: "background.png"
 desktop-color: "#020B18"
-terminal-box: "box_*.png"
 terminal-font: "DejaVu Sans Mono 12"
 
 + image {
