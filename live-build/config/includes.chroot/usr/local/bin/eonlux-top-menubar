@@ -8,7 +8,7 @@ import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, Pango
+from gi.repository import Gtk, Gdk, GdkPixbuf, Pango
 
 DESIGNER_MENU_CSS = """
 window.eonlux-start-menu {
@@ -92,7 +92,7 @@ button.eonlux-dm-footer-btn:hover {
 
 EXCLUSIVE_SYSTEM_APPS = [
     ("Eonlux Care Center", "/usr/local/bin/eonlux-care-center", "utilities-system-monitor"),
-    ("Eorlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high"),
+    ("Eonlux Safe Guard", "/usr/local/bin/eonlux-safe-guard", "security-high"),
     ("Eonlux Store", "/usr/local/bin/eonlux-store", "system-software-install"),
     ("Eonlux Shell", "/usr/local/bin/eonlux-shell", "utilities-terminal"),
     ("Eonlux Shell Web", "/usr/local/bin/eonlux-shell-web", "applications-internet"),
@@ -174,7 +174,6 @@ def make_icon(icon_name, size=22):
     theme = Gtk.IconTheme.get_default()
     try:
         if icon_name and os.path.isabs(icon_name) and os.path.isfile(icon_name):
-            from gi.repository import GdkPixbuf
             pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
             return Gtk.Image.new_from_pixbuf(pb)
         if icon_name and theme.has_icon(icon_name):
@@ -204,6 +203,13 @@ def open_folder(path):
         run_cmd(f"thunar {shlex.quote(path)}")
     else:
         run_cmd("thunar")
+
+
+def trigger_logout():
+    if os.path.isfile("/usr/local/bin/eonlux-logout") and os.access("/usr/local/bin/eonlux-logout", os.X_OK):
+        run_cmd("/usr/local/bin/eonlux-logout")
+    else:
+        run_cmd("xfce4-session-logout")
 
 
 class EonLuxDesignerStartMenu(Gtk.Window):
@@ -325,7 +331,7 @@ class EonLuxDesignerStartMenu(Gtk.Window):
         chev_pwr.get_style_context().add_class("eonlux-dm-chevron")
         pwr_row.pack_end(chev_pwr, False, False, 0)
         btn_power.add(pwr_row)
-        btn_power.connect("clicked", lambda *_: (run_cmd("xfce4-session-logout"), Gtk.main_quit()))
+        btn_power.connect("clicked", lambda *_: (trigger_logout(), Gtk.main_quit()))
         right_footer.pack_start(btn_power, True, True, 0)
         footer_cols.pack_start(right_footer, True, True, 0)
 
