@@ -7,7 +7,7 @@ message-color: "#DCEEFF"
 message-bg-color: "#061936"
 
 + image {
-    top = 11%
+    top = 10%
     left = 50% - 110
     width = 220
     height = 220
@@ -15,9 +15,9 @@ message-bg-color: "#061936"
 }
 
 + label {
-    top = 39% + 14
-    left = 31%
-    width = 38%
+    top = 39%
+    left = 30%
+    width = 40%
     align = "center"
     text = "EonLux Legacy"
     font = "DejaVu Sans Bold 17"
@@ -25,17 +25,17 @@ message-bg-color: "#061936"
 }
 
 + boot_menu {
-    left = 31%
-    top = 39% + 66
-    width = 38%
-    height = 27%
-    item_font = "DejaVu Sans 16"
-    selected_item_font = "DejaVu Sans Bold 16"
+    left = 28%
+    top = 45%
+    width = 44%
+    height = 32%
+    item_font = "DejaVu Sans 15"
+    selected_item_font = "DejaVu Sans Bold 15"
     item_color = "#DCEEFF"
     selected_item_color = "#040E1E"
     selected_item_pixmap_style = "selected_box_*.png"
-    item_height = 36
-    item_padding = 12
+    item_height = 34
+    item_padding = 10
     item_spacing = 4
     icon_width = 0
     icon_height = 0
@@ -43,7 +43,7 @@ message-bg-color: "#061936"
 }
 
 + label {
-    top = 87%
+    top = 88%
     left = 0%
     width = 100%
     align = "center"
