@@ -9,11 +9,11 @@ screen_h = Window.GetHeight();
 center_x = screen_w / 2;
 center_y = screen_h / 2;
 
-bye_img = Image.Text("Até logo, EonLux Legacy", 0.90, 0.96, 1.0, 1.0, "Inter Bold 22");
+bye_img = Image.Text("Ate logo, EonLux Legacy", 0.90, 0.96, 1.0, 1.0, "Inter Bold 22");
 bye_sprite = Sprite(bye_img);
 bye_sprite.SetPosition(center_x - bye_img.GetWidth() / 2, center_y - 44, 10);
 
-sub_img = Image.Text("Salvando sessão e encerrando com segurança...", 0.54, 0.71, 0.85, 1.0, "Inter 11");
+sub_img = Image.Text("Salvando sessao e encerrando com seguranca...", 0.54, 0.71, 0.85, 1.0, "Inter 11");
 sub_sprite = Sprite(sub_img);
 sub_sprite.SetPosition(center_x - sub_img.GetWidth() / 2, center_y - 6, 10);
 
@@ -38,7 +38,7 @@ atualizar_percentual(0);
 tick = 0;
 fun refresh_callback() {
     tick++;
-    if (tick % 3 == 0 && sim_pct < 100) {
+    if (tick % 12 == 0 && sim_pct < 99) {
         sim_pct++;
         atualizar_percentual(sim_pct);
     }
@@ -54,4 +54,9 @@ fun boot_progress_callback(duration, progress) {
     atualizar_percentual(sim_pct);
 }
 
+fun quit_callback() {
+    atualizar_percentual(100);
+}
+
 Plymouth.SetBootProgressFunction(boot_progress_callback);
+Plymouth.SetQuitFunction(quit_callback);
