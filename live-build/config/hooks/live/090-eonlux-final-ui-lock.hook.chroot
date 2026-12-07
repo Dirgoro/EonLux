@@ -1,5 +1,9 @@
 WALLPAPER_PATH="/usr/share/backgrounds/eonlux/eonlux-waves.png"
 
+if [ -f "$WALLPAPER_PATH" ]; then
+    chmod 644 "$WALLPAPER_PATH"
+fi
+
 DESKTOP_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
 cat <<EOF > "$DESKTOP_SKEL"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -36,26 +40,41 @@ cat <<EOF > /usr/local/bin/eonlux-apply-wallpaper
 #!/bin/bash
 set -euo pipefail
 
-if [ ! -f "${WALLPAPER_PATH}" ]; then
+WALLPAPER_FILE="${WALLPAPER_PATH}"
+if [ ! -f "\$WALLPAPER_FILE" ]; then
     exit 0
 fi
 
-for _ in $(seq 1 25); do
+# Aguarda o serviço xfconf responder na sessão do usuário
+if command -v xfconf-query >/dev/null 2>&1; then
+    for _ in $(seq 1 40); do
+        if xfconf-query -c xfce4-desktop -l >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.25
+    done
+
+    props=\$(xfconf-query -c xfce4-desktop -l 2>/dev/null || true)
+
+    for prop in \$(printf '%s\n' "\$props" | grep -E 'last-image$' || true); do
+        xfconf-query -c xfce4-desktop -p "\$prop" -s "\$WALLPAPER_FILE" >/dev/null 2>&1 || \
+            xfconf-query -c xfce4-desktop -p "\$prop" -n -t string -s "\$WALLPAPER_FILE" >/dev/null 2>&1 || true
+    done
+
+    for prop in \$(printf '%s\n' "\$props" | grep -E 'image-style$' || true); do
+        xfconf-query -c xfce4-desktop -p "\$prop" -s 5 >/dev/null 2>&1 || \
+            xfconf-query -c xfce4-desktop -p "\$prop" -n -t int -s 5 >/dev/null 2>&1 || true
+    done
+fi
+
+for _ in $(seq 1 30); do
     if pgrep -x xfdesktop >/dev/null 2>&1; then
         break
     fi
     sleep 0.2
 done
 
-if command -v xfconf-query >/dev/null 2>&1; then
-    for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E 'last-image$' || true); do
-        xfconf-query -c xfce4-desktop -p "$prop" -s "${WALLPAPER_PATH}" >/dev/null 2>&1 || true
-    done
-    for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E 'image-style$' || true); do
-        xfconf-query -c xfce4-desktop -p "$prop" -n -t int -s 5 >/dev/null 2>&1 || true
-    done
-fi
-
+sleep 0.5
 xfdesktop --reload >/dev/null 2>&1 || true
 EOF
 chmod +x /usr/local/bin/eonlux-apply-wallpaper
