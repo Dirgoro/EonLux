@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux] Aplicando interface consolidada (contraste de texto corrigido, dock, launchpad e menu iniciar)..."
+echo "[EonLux] Aplicando interface consolidada (relógio com ajuste de data, dock, launchpad e menu iniciar)..."
 
 mkdir -p /etc/skel/.config/gtk-3.0 \
          /etc/xdg/gtk-3.0 \
@@ -118,7 +118,6 @@ cat <<'EOF' > "$XSET_SKEL"
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
-    <!-- ALTERAÇÃO: Usando Greybird-dark como base para garantir contraste correto em todos os apps -->
     <property name="ThemeName" type="string" value="Greybird-dark"/>
   </property>
 </channel>
@@ -240,10 +239,22 @@ cat <<'EOF' > "$PANEL_SKEL"
     <!-- Top Bar Plugins -->
     <property name="plugin-5" type="string" value="launcher"><property name="items" type="array"><value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/></property></property>
     <property name="plugin-1" type="string" value="separator"><property name="expand" type="bool" value="true"/></property>
-    <property name="plugin-4" type="string" value="clock"><property name="digital-format" type="string" value="%A, %d de %B"/><property name="mode" type="uint" value="2"/></property>
+    
+    <!-- Relógio/Data Central: Configurado para abrir ajuste de data/hora -->
+    <property name="plugin-4" type="string" value="clock">
+      <property name="digital-format" type="string" value="%A, %d de %B"/>
+      <property name="mode" type="uint" value="2"/>
+      <property name="command" type="string" value="xfce4-datetime-setup"/>
+    </property>
+    
     <property name="plugin-6" type="string" value="separator"><property name="expand" type="bool" value="true"/></property>
     <property name="plugin-2" type="string" value="systray"><property name="square-icons" type="bool" value="true"/></property>
-    <property name="plugin-3" type="string" value="clock"><property name="digital-format" type="string" value="  %H:%M  "/></property>
+    
+    <!-- Relógio da Direita: Também configurado para abrir ajuste de data/hora -->
+    <property name="plugin-3" type="string" value="clock">
+      <property name="digital-format" type="string" value="  %H:%M  "/>
+      <property name="command" type="string" value="xfce4-datetime-setup"/>
+    </property>
 
     <!-- Dock Plugins -->
     <property name="plugin-10" type="string" value="launcher"><property name="items" type="array"><value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/></property></property>
@@ -270,14 +281,7 @@ EOF
 
 # --- GTK CSS GLOBAL (LIMPO E SEGURO) ---
 cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
-/* 
- * NOTA: Removemos as regras globais que forçavam fundo escuro e texto branco em todas as janelas.
- * Isso quebrava o contraste em aplicativos com fundos claros (como editores de texto, navegadores, etc).
- * O contraste agora é gerenciado pelo tema base "Greybird-dark".
- * O CSS abaixo é aplicado EXCLUSIVAMENTE à interface customizada do EonLux.
- */
-
-/* Barra Superior Transparente */
+/* Contraste gerenciado pelo tema Greybird-dark. CSS abaixo é exclusivo da interface EonLux. */
 window.xfce4-panel:not(.dock-panel), window#XfcePanelWindow:not(.dock-panel), .xfce4-panel:not(.dock-panel), .xfce4-panel:not(.dock-panel) * {
     background: none !important; background-color: transparent !important; background-image: none !important;
     border: none !important; border-width: 0 !important; box-shadow: none !important;
@@ -287,7 +291,6 @@ window.xfce4-panel:not(.dock-panel), window#XfcePanelWindow:not(.dock-panel), .x
 #launcher-5 image { min-width: 22px !important; min-height: 22px !important; -gtk-icon-size: 22px !important; }
 .xfce4-panel:not(.dock-panel) label { color: #FFFFFF !important; font-size: 13px !important; font-weight: 500 !important; text-shadow: 0 1px 3px rgba(0,0,0,0.55) !important; }
 
-/* Dockbar em Cápsula */
 window.xfce4-panel.dock-panel, .xfce4-panel.dock-panel, .xfce4-panel.dock-panel > box {
     background-color: rgba(11, 37, 74, 0.74) !important;
     background-image: linear-gradient(180deg, rgba(17, 52, 102, 0.78) 0%, rgba(8, 27, 56, 0.74) 100%) !important;
@@ -316,14 +319,7 @@ from gi.repository import Gtk, Gdk, Pango
 
 DESIGNER_MENU_CSS = """
 window.eonlux-start-menu { background-color: transparent; color: #F4FAFF; font-family: Inter, Noto Sans, sans-serif; }
-.eonlux-dm-card { 
-    background-color: rgba(10, 30, 60, 0.85); 
-    background-image: linear-gradient(180deg, rgba(15, 45, 85, 0.85) 0%, rgba(5, 20, 40, 0.90) 100%); 
-    border: 1px solid rgba(90, 175, 255, 0.30); 
-    border-radius: 16px; 
-    padding: 16px; 
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); 
-}
+.eonlux-dm-card { background-color: rgba(10, 30, 60, 0.85); background-image: linear-gradient(180deg, rgba(15, 45, 85, 0.85) 0%, rgba(5, 20, 40, 0.90) 100%); border: 1px solid rgba(90, 175, 255, 0.30); border-radius: 16px; padding: 16px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); }
 .eonlux-dm-left { padding-right: 16px; border-right: 1px solid rgba(130, 195, 255, 0.15); }
 .eonlux-dm-right { padding-left: 16px; }
 .eonlux-dm-cat { font-size: 11px; font-weight: 600; color: #8BB4D9; margin-top: 8px; margin-bottom: 4px; margin-left: 6px; text-transform: uppercase; letter-spacing: 1px; }
@@ -498,38 +494,14 @@ from gi.repository import Gtk, Gdk, Pango, GLib
 
 DESIGNER_LP_CSS = """
 window.eonlux-launchpad-win { background-color: rgba(4, 15, 30, 0.45); color: #F4FAFF; font-family: Inter, Noto Sans, sans-serif; }
-.eonlux-lp-shell { 
-    background-color: rgba(11, 37, 74, 0.75); 
-    background-image: linear-gradient(135deg, rgba(18, 55, 105, 0.8) 0%, rgba(6, 22, 46, 0.9) 100%);
-    border: 1px solid rgba(90, 175, 255, 0.25); 
-    border-radius: 24px; 
-    padding: 30px 40px; 
-    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
-}
+.eonlux-lp-shell { background-color: rgba(11, 37, 74, 0.75); background-image: linear-gradient(135deg, rgba(18, 55, 105, 0.8) 0%, rgba(6, 22, 46, 0.9) 100%); border: 1px solid rgba(90, 175, 255, 0.25); border-radius: 24px; padding: 30px 40px; box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6); }
 .eonlux-lp-title { font-size: 18px; font-weight: 600; color: #FFFFFF; margin-left: 10px; }
-button.eonlux-lp-tab, button.eonlux-lp-tab:focus { 
-    background-color: rgba(255, 255, 255, 0.08); 
-    border: 1px solid transparent; 
-    border-radius: 8px; 
-    padding: 8px 18px; 
-    color: #C2DCF5; 
-    font-size: 13px; 
-    font-weight: 500; 
-    box-shadow: none; outline: none;
-}
+button.eonlux-lp-tab, button.eonlux-lp-tab:focus { background-color: rgba(255, 255, 255, 0.08); border: 1px solid transparent; border-radius: 8px; padding: 8px 18px; color: #C2DCF5; font-size: 13px; font-weight: 500; box-shadow: none; outline: none; }
 button.eonlux-lp-tab:hover { background-color: rgba(255, 255, 255, 0.15); color: #FFFFFF; }
-button.eonlux-lp-tab.active-tab, button.eonlux-lp-tab.active-tab:hover {
-    background-color: #1A73E8; 
-    color: #FFFFFF; 
-    font-weight: 600;
-    border: 1px solid rgba(110, 180, 255, 0.4);
-}
+button.eonlux-lp-tab.active-tab, button.eonlux-lp-tab.active-tab:hover { background-color: #1A73E8; color: #FFFFFF; font-weight: 600; border: 1px solid rgba(110, 180, 255, 0.4); }
 .eonlux-lp-section-title { font-size: 15px; font-weight: 500; color: #FFFFFF; margin-top: 25px; margin-bottom: 15px; }
 flowbox, flowboxchild, flowboxchild:hover, flowboxchild:selected { background: none; border: none; outline: none; padding: 0; margin: 0; }
-button.eonlux-lp-app, button.eonlux-lp-app:hover, button.eonlux-lp-app:active { 
-    background: none; border: none; outline: none; padding: 10px; color: #F4FAFF;
-    border-radius: 12px;
-}
+button.eonlux-lp-app, button.eonlux-lp-app:hover, button.eonlux-lp-app:active { background: none; border: none; outline: none; padding: 10px; color: #F4FAFF; border-radius: 12px; }
 button.eonlux-lp-app:hover { background-color: rgba(41, 197, 255, 0.15); }
 .eonlux-lp-app-label { font-size: 12px; font-weight: 400; color: #E8F3FF; margin-top: 8px; }
 """
@@ -711,13 +683,7 @@ import time, gi
 gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk
 
-PINNED_CLASSES = {
-    "thunar", 
-    "firefox-esr", "firefox", 
-    "xfce4-terminal", 
-    "xfce4-settings-manager", 
-    "eonlux-launchpad", "eonlux-start-menu"
-}
+PINNED_CLASSES = {"thunar", "firefox-esr", "firefox", "xfce4-terminal", "xfce4-settings-manager", "eonlux-launchpad", "eonlux-start-menu"}
 
 def sync_dock_appearance():
     for w in Gtk.Window.list_toplevels():
@@ -805,7 +771,6 @@ OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
 
-# Aplica para todos os usuários existentes
 for user_home in /home/*; do
     if [ -d "$user_home" ]; then
         uname=$(basename "$user_home")
