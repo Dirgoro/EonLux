@@ -1,4 +1,4 @@
-# Firmwares e Microcodes
+# Firmwares e Microcodes (requer archive-areas: main contrib non-free non-free-firmware)
 firmware-linux
 firmware-linux-nonfree
 intel-microcode
@@ -6,12 +6,14 @@ amd64-microcode
 
 # Rede Sem Fio e Bluetooth
 wpasupplicant
+iw
 wireless-tools
+linux-headers-amd64
 broadcom-sta-dkms
 bluez
 blueman
 
-# Áudio Moderno (PipeWire)
+# Audio Moderno (PipeWire)
 pipewire
 wireplumber
 pipewire-pulse
@@ -19,13 +21,13 @@ pipewire-alsa
 firmware-sof-signed
 pavucontrol
 
-# Vídeo, Energia e Sensores
+# Video, Energia e Sensores
 xserver-xorg-video-all
 mesa-utils
 lm-sensors
 acpi
 upower
 
-# Engenharia de Memória
+# Engenharia de Memoria
 zram-tools
 earlyoom
