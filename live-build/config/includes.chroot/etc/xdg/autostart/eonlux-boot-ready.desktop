@@ -4,3 +4,12 @@ Name=EonLux Boot Ready
 Exec=/usr/local/bin/eonlux-boot-ready
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
+[Desktop Entry]
+Type=Application
+Name=EonLux Boot Ready
+Comment=Finaliza a inicializacao visual da sessao EonLux Legacy
+TryExec=/usr/local/bin/eonlux-boot-ready
+Exec=/usr/local/bin/eonlux-boot-ready
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
