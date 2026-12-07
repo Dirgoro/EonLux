@@ -1,6 +1,5 @@
 #!/bin/bash
 set -euo pipefail
 
-# Limpa os artefatos temporários de build mantendo cache
-# e configurações
+# Limpa os artefatos temporarios de build mantendo cache e configuracoes
 lb clean noauto "${@}"
