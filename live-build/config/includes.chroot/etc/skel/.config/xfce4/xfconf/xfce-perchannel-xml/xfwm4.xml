@@ -3,7 +3,7 @@
   <property name="general" type="empty">
     <property name="theme" type="string" value="EonLux-Dark"/>
     <property name="title_font" type="string" value="Inter Bold 10"/>
-    <property name="button_layout" type="string" value="|CHM"/>
+    <property name="button_layout" type="string" value="HMC|"/>
     <property name="use_compositing" type="bool" value="true"/>
     <property name="show_dock_shadow" type="bool" value="false"/>
     <property name="show_frame_shadow" type="bool" value="true"/>
