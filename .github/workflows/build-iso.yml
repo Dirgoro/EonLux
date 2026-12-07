@@ -73,7 +73,8 @@ jobs:
                 cpio \
                 xz-utils \
                 ca-certificates \
-                librsvg2-bin
+                librsvg2-bin \
+                imagemagick
 
               cd /workspace/live-build
 
@@ -84,22 +85,27 @@ jobs:
                 chmod -R +x config/includes.chroot/usr/local/bin
               fi
 
-              # Garante eonlux-logo.png no tema do GRUB e em pixmaps antes do lb build
               GRUB_PC_THEME_DIR="config/bootloaders/grub-pc/themes/eonlux-legacy"
               GRUB_EFI_THEME_DIR="config/bootloaders/grub-efi/themes/eonlux-legacy"
+              ISOLINUX_DIR="config/bootloaders/isolinux"
               PIXMAPS_DIR="config/includes.chroot/usr/share/pixmaps"
               SVG_SRC="$PIXMAPS_DIR/eonlux-logo.svg"
               PNG_PC_DST="$GRUB_PC_THEME_DIR/logo.png"
               PNG_EFI_DST="$GRUB_EFI_THEME_DIR/logo.png"
               PIXMAP_DST="$PIXMAPS_DIR/eonlux-logo.png"
+              SPLASH_DST="$ISOLINUX_DIR/eonlux-splash.png"
+              BG_PC_DST="$GRUB_PC_THEME_DIR/background.png"
+              BG_EFI_DST="$GRUB_EFI_THEME_DIR/background.png"
 
-              mkdir -p "$GRUB_PC_THEME_DIR" "$GRUB_EFI_THEME_DIR" "$PIXMAPS_DIR"
+              mkdir -p "$GRUB_PC_THEME_DIR" "$GRUB_EFI_THEME_DIR" "$ISOLINUX_DIR" "$PIXMAPS_DIR"
 
+              # Procura o logotipo PNG existente no workspace/live-build
               FOUND_LOGO=""
               for candidate in \
                 "$PIXMAP_DST" \
                 "$PNG_PC_DST" \
                 "$PNG_EFI_DST" \
+                "/workspace/live-build/config/includes.chroot/usr/share/pixmaps/eonlux-logo.png" \
                 "/workspace/eonlux-logo.png" \
                 "/workspace/live-build/eonlux-logo.png" \
                 "/workspace/assets/eonlux-logo.png" \
@@ -112,11 +118,11 @@ jobs:
               done
 
               if [ -z "$FOUND_LOGO" ]; then
-                FOUND_LOGO=$(find /workspace -maxdepth 5 -iname "eonlux-logo.png" 2>/dev/null | head -n 1 || true)
+                FOUND_LOGO=$(find /workspace -maxdepth 6 -type f \( -iname "*eonlux*logo*.png" -o -iname "logo.png" \) 2>/dev/null | head -n 1 || true)
               fi
 
               if [ -n "$FOUND_LOGO" ]; then
-                echo "Usando logotipo encontrado: $FOUND_LOGO"
+                echo "Usando logotipo PNG encontrado: $FOUND_LOGO"
                 [ "$FOUND_LOGO" != "$PIXMAP_DST" ] && cp -f "$FOUND_LOGO" "$PIXMAP_DST"
                 [ "$FOUND_LOGO" != "$PNG_PC_DST" ] && cp -f "$FOUND_LOGO" "$PNG_PC_DST"
                 [ "$FOUND_LOGO" != "$PNG_EFI_DST" ] && cp -f "$FOUND_LOGO" "$PNG_EFI_DST"
@@ -126,7 +132,22 @@ jobs:
                 cp -f "$PNG_PC_DST" "$PNG_EFI_DST"
                 cp -f "$PNG_PC_DST" "$PIXMAP_DST"
               else
-                echo "AVISO: eonlux-logo.png não encontrado no repositório."
+                echo "Gerando logotipo ciano sólido de fallback"
+                convert -size 128x128 "xc:#29C5FF" "/tmp/eonlux-logo.png"
+                cp -f "/tmp/eonlux-logo.png" "$PIXMAP_DST"
+                cp -f "/tmp/eonlux-logo.png" "$PNG_PC_DST"
+                cp -f "/tmp/eonlux-logo.png" "$PNG_EFI_DST"
+              fi
+
+              # Gera fundo escuro sólido caso não exista eonlux-splash.png ou background.png
+              if [ ! -f "$SPLASH_DST" ]; then
+                convert -size 800x600 "xc:#020B18" "$SPLASH_DST"
+              fi
+              if [ ! -f "$BG_PC_DST" ]; then
+                cp -f "$SPLASH_DST" "$BG_PC_DST"
+              fi
+              if [ ! -f "$BG_EFI_DST" ]; then
+                cp -f "$BG_PC_DST" "$BG_EFI_DST"
               fi
 
               # Replica arquivos existentes do tema grub-pc para grub-efi
