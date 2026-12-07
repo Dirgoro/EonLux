@@ -88,11 +88,7 @@ window#XfcePanelWindow:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel),
 .xfce4-panel:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel) *,
-.xfce4-panel:not(.dock-panel) *:backdrop,
-window.eonlux-topbar-menus,
-window.eonlux-topbar-menus:backdrop,
-window.eonlux-topbar-menus *,
-window.eonlux-topbar-menus *:backdrop {
+.xfce4-panel:not(.dock-panel) *:backdrop {
     background: none !important;
     background-color: transparent !important;
     background-image: none !important;
@@ -114,7 +110,7 @@ window.eonlux-topbar-menus *:backdrop {
     opacity: 0 !important;
 }
 
-/* Logo do menu iniciar no canto superior esquerdo ligeiramente menor que na imagem */
+/* Logo do menu iniciar no canto superior esquerdo */
 #launcher-5,
 #launcher-5 button,
 #launcher-5 .button {
@@ -141,27 +137,22 @@ window.eonlux-topbar-menus menubar > menuitem > label {
 
 /* Menus superiores limpos e sem linhas */
 window.eonlux-topbar-menus menubar,
-window.eonlux-topbar-menus menubar > menuitem,
-window.eonlux-topbar-menus menu,
-window.eonlux-topbar-menus menu > menuitem,
-window.eonlux-topbar-menus menu > separator {
+window.eonlux-topbar-menus menubar > menuitem {
     background: none !important;
-    background-color: rgba(6, 24, 48, 0.90) !important;
+    background-color: transparent !important;
     background-image: none !important;
     border: none !important;
-    border-width: 0 !important;
     box-shadow: none !important;
     outline: none !important;
 }
 
-window.eonlux-topbar-menus menubar,
-window.eonlux-topbar-menus menubar > menuitem {
-    background-color: transparent !important;
-}
-
 window.eonlux-topbar-menus menu {
+    background-color: rgba(6, 24, 48, 0.92) !important;
+    background-image: none !important;
+    border: 1px solid rgba(41, 197, 255, 0.25) !important;
     border-radius: 12px !important;
     padding: 6px !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45) !important;
 }
 
 window.eonlux-topbar-menus menu > menuitem {
