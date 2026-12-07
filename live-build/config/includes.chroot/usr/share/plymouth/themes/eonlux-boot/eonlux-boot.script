@@ -19,30 +19,40 @@ total_dots_w = (dot_count - 1) * dot_gap;
 start_x = (screen_w / 2) - (total_dots_w / 2);
 dots_y = screen_h * 0.47;
 
-fun make_dot_image(active_level) {
-    if (active_level == 2) {
-        img = Image(dot_radius * 2 + 4, dot_radius * 2 + 4);
-        img.Clear(0.16, 0.77, 1.0, 1.0);
-        return img;
-    } else if (active_level == 1) {
-        img = Image(dot_radius * 2 + 4, dot_radius * 2 + 4);
-        img.Clear(0.00, 0.40, 0.80, 0.95);
-        return img;
-    } else {
-        img = Image(dot_radius * 2 + 4, dot_radius * 2 + 4);
-        img.Clear(0.05, 0.16, 0.30, 0.55);
-        return img;
+fun make_circle_image(radius, r, g, b, a) {
+    size = radius * 2 + 2;
+    img = Image(size, size);
+    img.Clear(0, 0, 0, 0);
+    cx = size / 2.0 - 0.5;
+    cy = size / 2.0 - 0.5;
+    for (y = 0; y < size; y++) {
+        for (x = 0; x < size; x++) {
+            dx = x - cx;
+            dy = y - cy;
+            if ((dx * dx + dy * dy) <= (radius * radius)) {
+                img.SetPixel(x, y, r, g, b, a);
+            }
+        }
     }
+    return img;
 }
+
+img_dot_off = make_circle_image(dot_radius, 0.05, 0.16, 0.30, 0.55);
+img_dot_done = make_circle_image(dot_radius, 0.00, 0.40, 0.80, 0.95);
+img_dot_active = make_circle_image(dot_radius, 0.16, 0.77, 1.00, 1.00);
 
 dot_sprites = [];
 for (i = 0; i < dot_count; i++) {
     dot_sprites[i] = Sprite();
-    dot_sprites[i].SetImage(make_dot_image(0));
+    dot_sprites[i].SetImage(img_dot_off);
     dot_sprites[i].SetPosition(start_x + i * dot_gap - dot_radius, dots_y - dot_radius, 10);
 }
 
+last_status_key = "";
+
 fun set_status_text(msg) {
+    if (msg == last_status_key) return;
+    last_status_key = msg;
     txt = Image.Text(msg, 0.65, 0.82, 0.96, 1.0, "Inter 12");
     status_sprite.SetImage(txt);
     status_sprite.SetPosition(screen_w / 2 - txt.GetWidth() / 2, screen_h * 0.56, 10);
@@ -60,23 +70,35 @@ fun boot_progress_callback(duration, progress) {
 
     for (i = 0; i < dot_count; i++) {
         if (i < lit_dots - 1) {
-            dot_sprites[i].SetImage(make_dot_image(1));
+            dot_sprites[i].SetImage(img_dot_done);
         } else if (i == lit_dots - 1 && lit_dots > 0) {
-            dot_sprites[i].SetImage(make_dot_image(2));
+            dot_sprites[i].SetImage(img_dot_active);
         } else {
-            dot_sprites[i].SetImage(make_dot_image(0));
+            dot_sprites[i].SetImage(img_dot_off);
         }
     }
 
     if (pct < 25) {
-        set_status_text("Preparando núcleo e memória (" + pct + "%)...");
+        set_status_text("Preparando nucleo e memoria (" + pct + "%)...");
     } else if (pct < 60) {
-        set_status_text("Carregando serviços do sistema (" + pct + "%)...");
+        set_status_text("Carregando servicos do sistema (" + pct + "%)...");
     } else if (pct < 90) {
-        set_status_text("Iniciando ambiente gráfico (" + pct + "%)...");
+        set_status_text("Iniciando ambiente grafico (" + pct + "%)...");
     } else {
-        set_status_text("Concluindo inicialização (" + pct + "%)...");
+        set_status_text("Concluindo inicializacao (" + pct + "%)...");
     }
 }
 
+fun message_callback(text) {
+    if (text != "") {
+        set_status_text(text);
+    }
+}
+
+fun quit_callback() {
+    set_status_text("Area de trabalho pronta (100%)");
+}
+
 Plymouth.SetBootProgressFunction(boot_progress_callback);
+Plymouth.SetMessageFunction(message_callback);
+Plymouth.SetQuitFunction(quit_callback);
