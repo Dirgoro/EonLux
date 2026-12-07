@@ -18,6 +18,7 @@ from gi.repository import Gdk
 TOP_H = 30
 DOCK_H = 84
 DOCK_MARGIN = 18
+POLL_INTERVAL = 0.6
 
 
 def run_cmd(args):
@@ -136,7 +137,7 @@ def main():
             set_workarea(*geo)
             last_geo = geo
         clamp_windows(*geo)
-        time.sleep(0.15)
+        time.sleep(POLL_INTERVAL)
 
 
 if __name__ == "__main__":
