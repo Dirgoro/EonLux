@@ -1,4 +1,4 @@
-# Ambiente Gráfico XFCE Base
+# Ambiente Grafico XFCE Base
 xfce4
 xfce4-goodies
 xfce4-terminal
@@ -7,23 +7,22 @@ lightdm-gtk-greeter
 xorg
 xserver-xorg-input-libinput
 
-# Temas e Ícones (Essencial para o contraste correto das letras e visual)
+# Temas e Icones
 greybird-gtk-theme
 elementary-xfce-icon-theme
 
-# Dependências Python (Necessário para o Menu Iniciar, Launchpad e Dock)
+# Dependencias Python (Menu Iniciar, Launchpad, Logout e utilitarios GTK3)
 python3
 python3-gi
 python3-gi-cairo
 python3-cairo
 python3-pil
 
-# Localização PT-BR
+# Localizacao PT-BR
 locales
-task-brazilian-portuguese
-task-brazilian-portuguese-desktop
+firefox-esr-l10n-pt-br
 
-# Gerenciamento de Arquivos, Compactação e Nuvem
+# Gerenciamento de Arquivos, Compactacao e Nuvem
 thunar
 thunar-volman
 thunar-archive-plugin
@@ -43,7 +42,6 @@ x11-utils
 
 # Aplicativos Essenciais e Fontes
 firefox-esr
-firefox-esr-l10n-pt-br
 ristretto
 mousepad
 xfce4-screenshooter
