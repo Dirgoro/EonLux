@@ -16,20 +16,19 @@ fi
 
 for dir in binary/isolinux binary/boot/isolinux; do
     if [ -d "$dir" ]; then
-        [ -f "$SRC_MENU" ] && cp "$SRC_MENU" "${dir}/menu.cfg"
-        [ -f "$SRC_ISO_CFG" ] && cp "$SRC_ISO_CFG" "${dir}/isolinux.cfg"
-        [ -n "$SPLASH_SRC" ] && cp "$SPLASH_SRC" "${dir}/splash.png"
-        rm -f "${dir}/live.cfg" "${dir}/menu-live.cfg" "${dir}/stdmenu.cfg" 2>/dev/null || true
+        [ -f "$SRC_MENU" ] && cp -f "$SRC_MENU" "${dir}/menu.cfg"
+        [ -f "$SRC_ISO_CFG" ] && cp -f "$SRC_ISO_CFG" "${dir}/isolinux.cfg"
+        [ -n "$SPLASH_SRC" ] && cp -f "$SPLASH_SRC" "${dir}/splash.png"
     fi
 done
 
 if [ -d "$SRC_THEME" ]; then
     mkdir -p binary/boot/grub/themes/eonlux
-    cp -r "$SRC_THEME"/* binary/boot/grub/themes/eonlux/
+    cp -rf "$SRC_THEME"/. binary/boot/grub/themes/eonlux/
 
     if [ -f chroot/boot/grub/fonts/unicode.pf2 ]; then
         mkdir -p binary/boot/grub/fonts
-        cp chroot/boot/grub/fonts/unicode.pf2 binary/boot/grub/fonts/unicode.pf2
+        cp -f chroot/boot/grub/fonts/unicode.pf2 binary/boot/grub/fonts/unicode.pf2
     fi
 fi
 
