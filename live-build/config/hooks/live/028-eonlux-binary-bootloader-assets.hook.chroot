@@ -3,6 +3,13 @@ set -euo pipefail
 
 echo "[EonLux] Gerando visual do bootloader e aplicando tema sem alterar as entradas..."
 
+export DEBIAN_FRONTEND=noninteractive
+if ! python3 -c "import cairo" >/dev/null 2>&1; then
+    echo "[EonLux] Instalando python3-cairo..."
+    apt-get update -qq
+    apt-get install -y --no-install-recommends python3-cairo >/dev/null 2>&1
+fi
+
 mkdir -p /usr/share/images/desktop-base \
          /boot/grub/themes/eonlux \
          /usr/share/grub/themes/eonlux
@@ -109,10 +116,8 @@ cr.stroke()
 surface.write_to_png("/usr/share/images/desktop-base/eonlux-bootloader.png")
 EOF
 
-cp -f /usr/share/images/desktop-base/eonlux-bootloader.png /boot/grub/themes/eonlux/background.png
-cp -f /usr/share/images/desktop-base/eonlux-bootloader.png /usr/share/grub/themes/eonlux/background.png
-
 for tdir in /boot/grub/themes/eonlux /usr/share/grub/themes/eonlux; do
+    cp -f /usr/share/images/desktop-base/eonlux-bootloader.png "$tdir/background.png"
     cat <<'EOF' > "$tdir/theme.txt"
 title-text: "EonLux Legacy"
 title-color: "#E6F4FF"
