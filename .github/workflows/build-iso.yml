@@ -70,6 +70,8 @@ jobs:
                 isolinux \
                 mtools \
                 dosfstools \
+                cpio \
+                xz-utils \
                 ca-certificates \
                 librsvg2-bin
 
@@ -115,15 +117,9 @@ jobs:
 
               if [ -n "$FOUND_LOGO" ]; then
                 echo "Usando logotipo encontrado: $FOUND_LOGO"
-                if [ "$FOUND_LOGO" != "$PIXMAP_DST" ]; then
-                  cp -f "$FOUND_LOGO" "$PIXMAP_DST"
-                fi
-                if [ "$FOUND_LOGO" != "$PNG_PC_DST" ]; then
-                  cp -f "$FOUND_LOGO" "$PNG_PC_DST"
-                fi
-                if [ "$FOUND_LOGO" != "$PNG_EFI_DST" ]; then
-                  cp -f "$FOUND_LOGO" "$PNG_EFI_DST"
-                fi
+                [ "$FOUND_LOGO" != "$PIXMAP_DST" ] && cp -f "$FOUND_LOGO" "$PIXMAP_DST"
+                [ "$FOUND_LOGO" != "$PNG_PC_DST" ] && cp -f "$FOUND_LOGO" "$PNG_PC_DST"
+                [ "$FOUND_LOGO" != "$PNG_EFI_DST" ] && cp -f "$FOUND_LOGO" "$PNG_EFI_DST"
               elif [ -f "$SVG_SRC" ]; then
                 echo "Convertendo SVG para PNG: $SVG_SRC"
                 rsvg-convert -w 256 -h 256 "$SVG_SRC" -o "$PNG_PC_DST"
@@ -133,7 +129,7 @@ jobs:
                 echo "AVISO: eonlux-logo.png não encontrado no repositório."
               fi
 
-              # Replica arquivos existentes do tema grub-pc para grub-efi sem copiar sobre o mesmo arquivo
+              # Replica arquivos existentes do tema grub-pc para grub-efi
               if [ -d "$GRUB_PC_THEME_DIR" ]; then
                 for asset in "$GRUB_PC_THEME_DIR"/*; do
                   [ -f "$asset" ] || continue
@@ -164,7 +160,16 @@ jobs:
               ls -lh "$ISO_FINAL" "${ISO_FINAL}.sha256"
             '
 
-      - name: 5. Disponibilizar ISO e SHA256 para Download (Artifacts)
+      - name: 5. Salvar log de build em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-failed-${{ inputs.release_version || 'v0.1-alpha' }}
+          path: live-build/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: 6. Disponibilizar ISO e SHA256 para Download (Artifacts)
         uses: actions/upload-artifact@v4
         with:
           name: eonlux-legacy-iso-${{ inputs.release_version || 'v0.1-alpha' }}
