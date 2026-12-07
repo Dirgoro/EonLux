@@ -1,5 +1,5 @@
-# Configuração de ZRAM para o EonLux Legacy
-# Aloca 75% da RAM física com compressão rápida lz4
+# Configuracao de ZRAM para o EonLux Legacy
+# Aloca 75% da RAM fisica com compressao rapida lz4
 
 ALGO=lz4
 PERCENT=75
