@@ -7,6 +7,17 @@ lightdm-gtk-greeter
 xorg
 xserver-xorg-input-libinput
 
+# Temas e Ícones (Essencial para o contraste correto das letras e visual)
+greybird-gtk-theme
+elementary-xfce-icon-theme
+
+# Dependências Python (Necessário para o Menu Iniciar, Launchpad e Dock)
+python3
+python3-gi
+python3-gi-cairo
+python3-cairo
+python3-pil
+
 # Localização PT-BR
 locales
 task-brazilian-portuguese
