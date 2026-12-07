@@ -7,7 +7,7 @@ EonLux Start Menu - Menu Iniciar em duas colunas para EonLux Legacy (GTK3 / Pyth
 - Coluna esquerda: aplicativos de uso cotidiano em ordem alfabética (A-Z) + utilitários do sistema
 - Coluna direita: pastas e locais do sistema (Imagens, Downloads, Documentos, Músicas, Vídeos,
   Área de Trabalho, Computador, Rede, Configurações)
-- Caixa de menu de contexto para aplicativos e ações do sistema (Área de Trabalho, Terminal, etc.)
+- Caixa de menu de contexto para aplicativos e ações do sistema com o mesmo estilo do Menu Iniciar
 """
 
 import configparser
@@ -33,7 +33,6 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
 SOCKET_PATH = f"/tmp/eonlux-start-menu-{os.getuid()}.sock"
 PINS_FILE = os.path.expanduser("~/.config/eonlux/dock-pins.json")
 
-# Palavras-chave de aplicativos de uso cotidiano priorizados na coluna esquerda
 DAILY_APP_KEYWORDS = (
     "firefox", "thunderbird", "telegram", "discord",
     "libreoffice", "writer", "calc", "impress",
@@ -145,6 +144,51 @@ label.footer-action-label {
     font-family: "Inter", "Noto Sans", sans-serif;
     font-size: 12px;
     font-weight: 500;
+}
+
+menu,
+.menu,
+contextmenu {
+    background-color: rgba(7, 29, 62, 0.94);
+    background-image: none;
+    color: #F2F7FF;
+    border: 1.5px solid rgba(41, 197, 255, 0.58);
+    border-radius: 14px;
+    padding: 6px;
+    box-shadow: 0 12px 28px rgba(0, 8, 22, 0.72), 0 0 14px rgba(41, 197, 255, 0.18);
+}
+
+menu menuitem,
+.menu menuitem {
+    background-color: transparent;
+    color: #F2F7FF;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover {
+    background-color: rgba(41, 197, 255, 0.18);
+    border-color: rgba(41, 197, 255, 0.42);
+    color: #FFFFFF;
+}
+
+menu menuitem:active,
+.menu menuitem:active {
+    background-color: rgba(10, 120, 242, 0.45);
+    border-color: #29C5FF;
+    color: #FFFFFF;
+}
+
+menu separator,
+.menu separator {
+    background-color: rgba(120, 190, 255, 0.22);
+    min-height: 1px;
+    margin: 4px 6px;
 }
 """
 
@@ -358,7 +402,6 @@ class EonLuxStartMenu(Gtk.Window):
 
         cols_hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
 
-        # Coluna Esquerda: aplicativos cotidianos em ordem alfabética (ou todos ao clicar em "Todos os aplicativos")
         self.left_scroll = Gtk.ScrolledWindow()
         self.left_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.left_scroll.set_size_request(168, 395)
@@ -371,7 +414,6 @@ class EonLuxStartMenu(Gtk.Window):
         divider.get_style_context().add_class("col-divider")
         cols_hbox.pack_start(divider, False, False, 0)
 
-        # Coluna Direita: locais e pastas do sistema
         self.right_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.right_box.set_size_request(152, -1)
         self._populate_right_column()
@@ -383,7 +425,6 @@ class EonLuxStartMenu(Gtk.Window):
         footer_sep.get_style_context().add_class("footer-divider")
         self.card.pack_start(footer_sep, False, False, 0)
 
-        # Rodapé inferior: "Todos os aplicativos" (alterna dentro do Menu Iniciar) e "Desligar >"
         footer_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 
         self.all_apps_btn = Gtk.Button()
@@ -462,8 +503,8 @@ class EonLuxStartMenu(Gtk.Window):
         self.right_box.show_all()
 
     def _build_system_context_menu(self, app: dict = None) -> Gtk.Menu:
-        """Cria a caixa de menu de contexto com ações de aplicativo e do sistema."""
         menu = Gtk.Menu()
+        menu.get_style_context().add_class("menu")
 
         if app is not None:
             item_run = Gtk.MenuItem(label=f"Abrir {app['name']}")
