@@ -1,8 +1,163 @@
-WALLPAPER_PATH="/usr/share/backgrounds/eonlux/eonlux-waves.png"
+#!/bin/bash
+set -euo pipefail
 
+echo "[EonLux] Aplicando visual consolidado do EonLux Legacy (barra superior, papel de parede, dock e aplicativos)..."
+
+mkdir -p /etc/skel/.config/gtk-3.0 \
+         /etc/xdg/gtk-3.0 \
+         /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
+         /usr/share/themes/EonLux-Dark/xfwm4 \
+         /usr/share/backgrounds/eonlux \
+         /usr/share/pixmaps \
+         /usr/local/bin \
+         /usr/share/applications \
+         /etc/xdg/autostart \
+         /etc/systemd/system/lightdm.service.d \
+         /etc/systemd/system/plymouth-quit-wait.service.d \
+         /etc/systemd/system/getty@tty1.service.d
+
+cat <<'EOF' > /etc/systemd/system/lightdm.service.d/keep-plymouth.conf
+[Unit]
+Conflicts=getty@tty1.service
+After=plymouth-start.service systemd-user-sessions.service getty@tty1.service
+EOF
+
+cat <<'EOF' > /etc/systemd/system/plymouth-quit-wait.service.d/override.conf
+[Service]
+ExecStart=
+ExecStart=/bin/true
+EOF
+
+cat <<'EOF' > /etc/systemd/system/getty@tty1.service.d/noclear.conf
+[Service]
+TTYVTDisallocate=no
+EOF
+
+systemctl enable lightdm.service >/dev/null 2>&1 || true
+
+if [ ! -f /usr/share/pixmaps/eonlux-logo.svg ]; then
+cat <<'EOF' > /usr/share/pixmaps/eonlux-logo.svg
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="eg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38D6FF"/>
+      <stop offset="100%" stop-color="#0066E6"/>
+    </linearGradient>
+  </defs>
+  <polygon points="14,12 52,12 45,21 21,21 18,28 42,28 36,36 16,36 13,43 46,43 40,52 4,52" fill="url(#eg)"/>
+</svg>
+EOF
+fi
+
+WALLPAPER_PATH="/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg"
 if [ -f "$WALLPAPER_PATH" ]; then
     chmod 644 "$WALLPAPER_PATH"
 fi
+
+# Tema XFWM4: Minimizar (H), Maximizar (M), Fechar (C)
+cat <<'EOF' > /usr/share/themes/EonLux-Dark/xfwm4/themerc
+active_text_color=#E6F4FF
+inactive_text_color=#8BB4D9
+active_hilight_1=#29C5FF
+active_hilight_2=#0066CC
+active_shadow_1=#020B18
+active_shadow_2=#020B18
+inactive_hilight_1=#061830
+inactive_hilight_2=#020B18
+inactive_shadow_1=#020B18
+inactive_shadow_2=#020B18
+title_vertical_offset_active=1
+title_vertical_offset_inactive=1
+title_shadow_active=false
+title_shadow_inactive=false
+full_width_title=true
+button_offset=6
+button_spacing=6
+button_layout=HMC|
+maximized_border_width=0
+border_width=2
+frame_border_top=2
+frame_border_bottom=2
+frame_border_left=2
+frame_border_right=2
+EOF
+
+if command -v rsvg-convert >/dev/null 2>&1; then
+    python3 - <<'PY'
+import os
+import shutil
+import subprocess
+
+out_dir = "/usr/share/themes/EonLux-Dark/xfwm4"
+svg_ns = "http://" + "www.w3.org/2000/svg"
+
+btns = [
+    ("minimize", "#29C5FF", '<line x1="8" y1="13" x2="16" y2="13" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/>'),
+    ("maximize", "#0066CC", '<rect x="8" y="8" width="8" height="8" rx="1.5" fill="none" stroke="#E6F4FF" stroke-width="2"/>'),
+    ("close", "#FF5C6C", '<line x1="8.5" y1="8.5" x2="15.5" y2="15.5" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/><line x1="15.5" y1="8.5" x2="8.5" y2="15.5" stroke="#020B18" stroke-width="2.2" stroke-linecap="round"/>'),
+]
+
+for name, color, symbol_svg in btns:
+    svg_path = f"/tmp/{name}.svg"
+    png_path = os.path.join(out_dir, f"{name}.png")
+    with open(svg_path, "w", encoding="utf-8") as f:
+        f.write(
+            f'<svg xmlns="{svg_ns}" width="24" height="24" viewBox="0 0 24 24">'
+            f'<circle cx="12" cy="12" r="9.5" fill="{color}"/>'
+            f'{symbol_svg}'
+            f'</svg>\n'
+        )
+    subprocess.run(["rsvg-convert", "-w", "24", "-h", "24", svg_path, "-o", png_path], check=True)
+    for st in ("active", "inactive", "prelight", "pressed"):
+        shutil.copyfile(png_path, os.path.join(out_dir, f"{name}-{st}.png"))
+    os.remove(svg_path)
+
+pieces = [
+    "top-left", "top-right", "top-mid", "left-mid", "right-mid",
+    "bottom-left", "bottom-right", "bottom-mid",
+    "title-1-left", "title-1-right", "title-2-left", "title-2-right",
+    "title-3-left", "title-3-right", "title-4-left", "title-4-right",
+    "title-5-left", "title-5-right",
+]
+
+for piece in pieces:
+    svg_path = f"/tmp/{piece}.svg"
+    with open(svg_path, "w", encoding="utf-8") as f:
+        f.write(
+            f'<svg xmlns="{svg_ns}" width="16" height="28" viewBox="0 0 16 28">'
+            f'<rect x="0" y="0" width="16" height="28" fill="#061830"/>'
+            f'<rect x="0" y="26" width="16" height="2" fill="#29C5FF" fill-opacity="0.35"/>'
+            f'</svg>\n'
+        )
+    for state in ("active", "inactive"):
+        out_png = os.path.join(out_dir, f"{piece}-{state}.png")
+        subprocess.run(["rsvg-convert", "-w", "16", "-h", "28", svg_path, "-o", out_png], check=True)
+    os.remove(svg_path)
+PY
+fi
+
+XFW_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+cat <<'EOF' > "$XFW_SKEL"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="theme" type="string" value="EonLux-Dark"/>
+    <property name="button_layout" type="string" value="HMC|"/>
+    <property name="use_compositing" type="bool" value="true"/>
+    <property name="title_alignment" type="string" value="center"/>
+  </property>
+</channel>
+EOF
+
+XSET_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
+cat <<'EOF' > "$XSET_SKEL"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="EonLux-Dark"/>
+  </property>
+</channel>
+EOF
 
 DESKTOP_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
 cat <<EOF > "$DESKTOP_SKEL"
@@ -36,6 +191,232 @@ cat <<EOF > "$DESKTOP_SKEL"
 </channel>
 EOF
 
+cat <<'EOF' > /usr/share/applications/eonlux-logo-search.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=EonLux
+Comment=Abrir Menu Iniciar do EonLux
+Exec=/usr/local/bin/eonlux-start-menu
+Icon=/usr/share/pixmaps/eonlux-logo.svg
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-dock-logo.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=EonLux
+Comment=Abrir Menu EonLux
+Exec=/usr/local/bin/eonlux-start-menu
+Icon=/usr/share/pixmaps/eonlux-logo.svg
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-launchpad.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Aplicativos
+Comment=Abrir Launchpad do EonLux
+Exec=/usr/local/bin/eonlux-launchpad
+Icon=view-app-grid
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
+EOF
+
+# Painel sem o plugin 'trash' e com logo visível na barra superior
+PANEL_SKEL="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+cat <<'EOF' > "$PANEL_SKEL"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <value type="int" value="2"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=6;x=0;y=0"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="disable-struts" type="bool" value="true"/>
+      <property name="keep-above" type="bool" value="false"/>
+      <property name="size" type="uint" value="30"/>
+      <property name="icon-size" type="uint" value="22"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.000000"/>
+        <value type="double" value="0.000000"/>
+        <value type="double" value="0.000000"/>
+        <value type="double" value="0.000000"/>
+      </property>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="5"/>
+        <value type="int" value="1"/>
+        <value type="int" value="4"/>
+        <value type="int" value="6"/>
+        <value type="int" value="2"/>
+        <value type="int" value="3"/>
+      </property>
+    </property>
+    <property name="panel-2" type="empty">
+      <property name="position" type="string" value="p=10;x=0;y=14"/>
+      <property name="length" type="uint" value="1"/>
+      <property name="length-adjust" type="bool" value="true"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="disable-struts" type="bool" value="true"/>
+      <property name="keep-above" type="bool" value="false"/>
+      <property name="size" type="uint" value="84"/>
+      <property name="icon-size" type="uint" value="52"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.039216"/>
+        <value type="double" value="0.145098"/>
+        <value type="double" value="0.294118"/>
+        <value type="double" value="0.720000"/>
+      </property>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="10"/>
+        <value type="int" value="12"/>
+        <value type="int" value="13"/>
+        <value type="int" value="14"/>
+        <value type="int" value="15"/>
+        <value type="int" value="16"/>
+        <value type="int" value="18"/>
+        <value type="int" value="17"/>
+      </property>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+    <property name="plugin-5" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-logo-search.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-1" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
+    <property name="plugin-4" type="string" value="clock">
+      <property name="digital-format" type="string" value="%A, %d de %B"/>
+    </property>
+    <property name="plugin-6" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
+    <property name="plugin-2" type="string" value="systray">
+      <property name="square-icons" type="bool" value="true"/>
+      <property name="icon-size" type="uint" value="16"/>
+    </property>
+    <property name="plugin-3" type="string" value="clock">
+      <property name="digital-format" type="string" value="  %H:%M  "/>
+    </property>
+    <property name="plugin-10" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-dock-logo.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-12" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/thunar.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-13" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/firefox-esr.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-14" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/org.xfce.ristretto.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-15" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/xfce4-screenshooter.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-16" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/org.xfce.mousepad.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-18" type="string" value="tasklist">
+      <property name="show-only-minimized" type="bool" value="false"/>
+      <property name="show-labels" type="bool" value="false"/>
+      <property name="flat-buttons" type="bool" value="false"/>
+      <property name="include-all-workspaces" type="bool" value="true"/>
+    </property>
+    <property name="plugin-17" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-launchpad.desktop"/>
+      </property>
+    </property>
+  </property>
+</channel>
+EOF
+
+cat <<'EOF' > /etc/skel/.config/gtk-3.0/gtk.css
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) {
+    background-color: #041124;
+    color: #F2F9FF;
+    border-color: rgba(41, 197, 255, 0.28);
+}
+
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) label {
+    color: #F2F9FF;
+}
+
+window.xfce4-panel:not(.dock-panel),
+window.xfce4-panel:not(.dock-panel):backdrop,
+.xfce4-panel:not(.dock-panel),
+.xfce4-panel:not(.dock-panel) * {
+    background: none !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+#launcher-5,
+#launcher-5 button,
+#launcher-5 .button {
+    min-width: 28px !important;
+    min-height: 28px !important;
+    padding: 1px 6px !important;
+    margin-left: 6px !important;
+}
+
+#launcher-5 image,
+#launcher-5 GtkImage {
+    min-width: 22px !important;
+    min-height: 22px !important;
+    -gtk-icon-size: 22px !important;
+}
+
+.xfce4-panel:not(.dock-panel) label {
+    color: #FFFFFF !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+}
+
+window.xfce4-panel.dock-panel,
+.xfce4-panel.dock-panel {
+    background-color: rgba(11, 37, 74, 0.78) !important;
+    border: 1px solid rgba(110, 175, 245, 0.34) !important;
+    border-radius: 999px !important;
+    padding: 10px 22px !important;
+}
+EOF
+
+cp -f /etc/skel/.config/gtk-3.0/gtk.css /etc/xdg/gtk-3.0/gtk.css
+
 cat <<EOF > /usr/local/bin/eonlux-apply-wallpaper
 #!/bin/bash
 set -euo pipefail
@@ -45,7 +426,6 @@ if [ ! -f "\$WALLPAPER_FILE" ]; then
     exit 0
 fi
 
-# Aguarda o serviço xfconf responder na sessão do usuário
 if command -v xfconf-query >/dev/null 2>&1; then
     for _ in $(seq 1 40); do
         if xfconf-query -c xfce4-desktop -l >/dev/null 2>&1; then
@@ -91,7 +471,11 @@ EOF
 for user_home in /home/*; do
     if [ -d "$user_home" ]; then
         uname=$(basename "$user_home")
-        mkdir -p "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml"
+        mkdir -p "$user_home/.config/gtk-3.0" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml"
+        cp -f /etc/skel/.config/gtk-3.0/gtk.css "$user_home/.config/gtk-3.0/gtk.css"
+        cp -f "$PANEL_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+        cp -f "$XFW_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+        cp -f "$XSET_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
         cp -f "$DESKTOP_SKEL" "$user_home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
         chown -R "$uname:$uname" "$user_home/.config" 2>/dev/null || true
     fi
