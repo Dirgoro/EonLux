@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+
+if [ -x /usr/local/bin/eonlux-apply-xfwm4-theme ]; then
+  python3 /usr/local/bin/eonlux-apply-xfwm4-theme --chroot
+fi
+
+if [ -d /home/user ] && [ -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml ]; then
+  mkdir -p /home/user/.config/xfce4/xfconf/xfce-perchannel-xml
+  cp -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml /home/user/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
+  chown -R 1000:1000 /home/user/.config 2>/dev/null || true
+fi
