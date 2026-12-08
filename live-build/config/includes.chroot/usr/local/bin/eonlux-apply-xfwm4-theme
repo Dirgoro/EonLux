@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """
 EonLux XFWM4 Window Buttons Generator & Configurator
-Gera o tema XFWM4 'eonlux-legacy' com os botões na esquerda na sequência:
-Fechar (C) -> Maximizar (M) -> Minimizar (H)  =>  button_layout = "CMH|"
+Gera o tema XFWM4 'eonlux-legacy' opaco com botões na esquerda na ordem CMH:
+- Fechar (C): quadrado com borda ciano e destaque interno
+- Maximizar (M): seta apontada para cima com cores do sistema e borda ciano
+- Minimizar (H): seta apontada para baixo com cores do sistema e borda ciano
 """
 
+import math
 import os
 import shutil
 import subprocess
@@ -21,83 +24,114 @@ SYSTEM_XFWM4_XML = "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
 SKEL_XFWM4_XML = "/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
 USER_XFWM4_XML = os.path.expanduser("~/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml")
 
-# Esquerda para direita: Fechar (C), Maximizar (M), Minimizar (H)
+# Ordem solicitada da esquerda para a direita: Fechar (C), Maximizar (M), Minimizar (H)
 BUTTON_LAYOUT = "CMH|"
 
 
-def _style_for_state(state: str):
+def _palette_for_state(state: str):
     if state == "active":
         return {
-            "bg": (0.04, 0.25, 0.56, 1.0),
+            "bg": (0.04, 0.24, 0.54, 1.0),
             "border": (0.16, 0.77, 1.00, 1.0),
-            "fg": (0.92, 0.98, 1.00, 1.0),
+            "symbol": (0.92, 0.98, 1.00, 1.0),
             "bw": 1.6,
         }
     if state == "prelight":
         return {
-            "bg": (0.08, 0.42, 0.82, 1.0),
-            "border": (0.45, 0.89, 1.00, 1.0),
-            "fg": (1.00, 1.00, 1.00, 1.0),
+            "bg": (0.08, 0.40, 0.78, 1.0),
+            "border": (0.42, 0.88, 1.00, 1.0),
+            "symbol": (1.00, 1.00, 1.00, 1.0),
             "bw": 1.8,
         }
     if state == "pressed":
         return {
-            "bg": (0.03, 0.55, 0.98, 1.0),
-            "border": (0.70, 0.95, 1.00, 1.0),
-            "fg": (1.00, 1.00, 1.00, 1.0),
+            "bg": (0.04, 0.52, 0.94, 1.0),
+            "border": (0.72, 0.95, 1.00, 1.0),
+            "symbol": (1.00, 1.00, 1.00, 1.0),
             "bw": 1.8,
         }
     return {
-        "bg": (0.03, 0.14, 0.32, 0.92),
-        "border": (0.16, 0.77, 1.00, 0.55),
-        "fg": (0.65, 0.85, 0.98, 0.85),
+        "bg": (0.03, 0.14, 0.31, 1.0),
+        "border": (0.16, 0.77, 1.00, 0.65),
+        "symbol": (0.62, 0.84, 0.98, 0.90),
         "bw": 1.4,
     }
 
 
-def _draw_button_icon(cr, kind: str, w: float, h: float, state: str):
-    st = _style_for_state(state)
+def _draw_button(cr, kind: str, w: float, h: float, state: str):
+    pal = _palette_for_state(state)
     cx = w * 0.5
     cy = h * 0.5
-    size = min(w, h) * 0.62
-    left = cx - size * 0.5
-    right = cx + size * 0.5
-    top = cy - size * 0.5
-    bottom = cy + size * 0.5
+    box_size = min(w, h) * 0.66
+    left = cx - box_size * 0.5
+    right = cx + box_size * 0.5
+    top = cy - box_size * 0.5
+    bottom = cy + box_size * 0.5
 
     cr.set_line_join(cairo.LINE_JOIN_ROUND)
     cr.set_line_cap(cairo.LINE_CAP_ROUND)
 
-    # Base do botão em azul profundo com borda fina ciano
-    cr.rectangle(left, top, size, size)
-    cr.set_source_rgba(*st["bg"])
+    # Fundo sólido da barra de título por trás do botão para eliminar transparência
+    cr.set_source_rgba(0.02, 0.08, 0.18, 1.0)
+    cr.rectangle(0, 0, w, h)
+    cr.fill()
+
+    # Caixa base opaca em azul do sistema com contorno ciano
+    cr.rectangle(left, top, box_size, box_size)
+    cr.set_source_rgba(*pal["bg"])
     cr.fill_preserve()
-    cr.set_source_rgba(*st["border"])
-    cr.set_line_width(st["bw"])
+    cr.set_source_rgba(*pal["border"])
+    cr.set_line_width(pal["bw"])
     cr.stroke()
 
-    # Símbolo interno claro
-    cr.set_source_rgba(*st["fg"])
-    cr.set_line_width(1.6)
-    pad = size * 0.28
+    cr.set_source_rgba(*pal["symbol"])
+    cr.set_line_width(1.65)
 
     if kind == "close":
-        # Fechar: X
-        cr.move_to(left + pad, top + pad)
-        cr.line_to(right - pad, bottom - pad)
-        cr.move_to(right - pad, top + pad)
-        cr.line_to(left + pad, bottom - pad)
+        # Quadrado interno com destaque em ciano
+        inset = box_size * 0.26
+        inner_size = box_size - 2 * inset
+        cr.rectangle(left + inset, top + inset, inner_size, inner_size)
+        cr.set_source_rgba(*pal["border"])
+        cr.set_line_width(1.4)
+        cr.stroke()
+
+        # X centralizado dentro do quadrado
+        x_pad = box_size * 0.34
+        cr.set_source_rgba(*pal["symbol"])
+        cr.set_line_width(1.5)
+        cr.move_to(left + x_pad, top + x_pad)
+        cr.line_to(right - x_pad, bottom - x_pad)
+        cr.move_to(right - x_pad, top + x_pad)
+        cr.line_to(left + x_pad, bottom - x_pad)
         cr.stroke()
 
     elif kind == "maximize":
-        # Maximizar: quadrado interno
-        cr.rectangle(left + pad, top + pad, size - 2 * pad, size - 2 * pad)
+        # Seta apontada para cima (↑)
+        arrow_top = top + box_size * 0.24
+        arrow_bot = bottom - box_size * 0.24
+        head_spread = box_size * 0.22
+        head_y = arrow_top + box_size * 0.20
+
+        cr.move_to(cx, arrow_bot)
+        cr.line_to(cx, arrow_top)
+        cr.move_to(cx - head_spread, head_y)
+        cr.line_to(cx, arrow_top)
+        cr.line_to(cx + head_spread, head_y)
         cr.stroke()
 
     elif kind == "hide":
-        # Minimizar: linha horizontal inferior
-        cr.move_to(left + pad, cy + pad * 0.35)
-        cr.line_to(right - pad, cy + pad * 0.35)
+        # Seta apontada para baixo (↓)
+        arrow_top = top + box_size * 0.24
+        arrow_bot = bottom - box_size * 0.24
+        head_spread = box_size * 0.22
+        head_y = arrow_bot - box_size * 0.20
+
+        cr.move_to(cx, arrow_top)
+        cr.line_to(cx, arrow_bot)
+        cr.move_to(cx - head_spread, head_y)
+        cr.line_to(cx, arrow_bot)
+        cr.line_to(cx + head_spread, head_y)
         cr.stroke()
 
 
@@ -138,13 +172,17 @@ def generate_xfwm4_theme(theme_dir: str = THEME_XFWM4_DIR):
             surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, btn_w, btn_h)
             cr = cairo.Context(surf)
             if kind in ("close", "maximize", "hide"):
-                _draw_button_icon(cr, kind, float(btn_w), float(btn_h), state)
+                _draw_button(cr, kind, float(btn_w), float(btn_h), state)
+            else:
+                cr.set_source_rgba(0.02, 0.08, 0.18, 1.0)
+                cr.rectangle(0, 0, btn_w, btn_h)
+                cr.fill()
             surf.write_to_png(os.path.join(theme_dir, f"{kind}-{state}.png"))
 
     act_bg = (0.02, 0.08, 0.18, 1.0)
-    inact_bg = (0.01, 0.05, 0.12, 0.96)
-    act_line = (0.16, 0.77, 1.00, 0.75)
-    inact_line = (0.16, 0.77, 1.00, 0.28)
+    inact_bg = (0.01, 0.05, 0.12, 1.0)
+    act_line = (0.16, 0.77, 1.00, 0.80)
+    inact_line = (0.16, 0.77, 1.00, 0.32)
 
     for i in range(1, 7):
         _write_bar_piece(os.path.join(theme_dir, f"title-{i}-active.png"), 16, title_h, act_bg, act_line)
