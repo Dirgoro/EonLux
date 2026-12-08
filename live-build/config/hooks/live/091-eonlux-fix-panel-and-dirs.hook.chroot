@@ -1,0 +1,59 @@
+#!/bin/bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+echo "[EonLux] Corrigindo configuração do xfce4-panel (plugin trash) e pastas do usuário..."
+
+# 1. Remove entradas quebradas de plugin 'trash' nos XMLs do xfce4-panel
+for xml_dir in \
+  "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" \
+  "/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml" \
+  "/home/user/.config/xfce4/xfconf/xfce-perchannel-xml"
+do
+  panel_xml="$xml_dir/xfce4-panel.xml"
+  if [ -f "$panel_xml" ]; then
+    python3 - "$panel_xml" <<'PYEOF'
+import sys
+import xml.etree.ElementTree as ET
+
+path = sys.argv[1]
+try:
+    tree = ET.parse(path)
+    root = tree.getroot()
+    changed = False
+
+    for parent in root.iter():
+        to_remove = []
+        for child in list(parent):
+            name = child.attrib.get("name", "")
+            val = child.attrib.get("value", "")
+            if "trash" in name.lower() or "trash" in val.lower():
+                to_remove.append(child)
+        for item in to_remove:
+            parent.remove(item)
+            changed = True
+
+    if changed:
+        ET.indent(tree, space="  ")
+        tree.write(path, encoding="utf-8", xml_declaration=True)
+except Exception:
+    pass
+PYEOF
+  fi
+done
+
+# 2. Traduz/atualiza diretórios do usuário para pt_BR (Área de trabalho, Documentos, etc.)
+export LC_ALL=pt_BR.UTF-8
+export LANG=pt_BR.UTF-8
+
+if command -v xdg-user-dirs-update >/dev/null 2>&1; then
+  mkdir -p /etc/skel/.config
+  LC_ALL=pt_BR.UTF-8 LANG=pt_BR.UTF-8 xdg-user-dirs-update --force --config-dir /etc/skel/.config 2>/dev/null || true
+
+  if [ -d /home/user ]; then
+    mkdir -p /home/user/.config
+    LC_ALL=pt_BR.UTF-8 LANG=pt_BR.UTF-8 xdg-user-dirs-update --force --config-dir /home/user/.config 2>/dev/null || true
+    chown -R 1000:1000 /home/user/.config 2>/dev/null || true
+  fi
+fi
