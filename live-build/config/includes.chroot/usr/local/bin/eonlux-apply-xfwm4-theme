@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """
 EonLux XFWM4 Window Buttons Generator & Configurator
-Gera o tema XFWM4 'eonlux-legacy' completo com botões na esquerda:
-- Fechar (close): quadrado em azul do sistema com borda fina ciano (#29C5FF)
-- Maximizar (maximize): retângulo apontado para cima em azul do sistema com borda fina ciano (#29C5FF)
-- Minimizar (hide): retângulo apontado para baixo em azul do sistema com borda fina ciano (#29C5FF)
+Gera o tema XFWM4 'eonlux-legacy' com os botões na esquerda na sequência:
+Fechar (C) -> Maximizar (M) -> Minimizar (H)  =>  button_layout = "CMH|"
 """
 
 import os
@@ -17,199 +15,163 @@ import cairo
 
 
 THEME_NAME = "eonlux-legacy"
-THEME_DIR = os.path.join("/usr/share/themes", THEME_NAME, "xfwm4")
+THEME_XFWM4_DIR = os.path.join("/usr/share/themes", THEME_NAME, "xfwm4")
+
 SYSTEM_XFWM4_XML = "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
 SKEL_XFWM4_XML = "/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
 USER_XFWM4_XML = os.path.expanduser("~/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml")
 
-BUTTON_LAYOUT = "|CHM"
+# Esquerda para direita: Fechar (C), Maximizar (M), Minimizar (H)
+BUTTON_LAYOUT = "CMH|"
 
 
-def _draw_button_shape(cr, kind: str, w: float, h: float, state: str):
-    pad_x = w * 0.18
-    pad_y = h * 0.18
-    left = pad_x
-    right = w - pad_x
-    top = pad_y
-    bottom = h - pad_y
-    mid_x = w * 0.50
-
+def _style_for_state(state: str):
     if state == "active":
-        fill_rgba = (0.04, 0.24, 0.52, 0.98)
-        border_rgba = (0.16, 0.77, 1.00, 0.98)
-        glyph_rgba = (0.82, 0.97, 1.00, 1.00)
-        border_w = 1.5
-    elif state == "prelight":
-        fill_rgba = (0.07, 0.38, 0.75, 1.00)
-        border_rgba = (0.38, 0.87, 1.00, 1.00)
-        glyph_rgba = (0.96, 0.99, 1.00, 1.00)
-        border_w = 1.7
-    elif state == "pressed":
-        fill_rgba = (0.03, 0.50, 0.94, 1.00)
-        border_rgba = (0.60, 0.93, 1.00, 1.00)
-        glyph_rgba = (1.00, 1.00, 1.00, 1.00)
-        border_w = 1.7
-    else:
-        fill_rgba = (0.03, 0.15, 0.34, 0.85)
-        border_rgba = (0.16, 0.77, 1.00, 0.65)
-        glyph_rgba = (0.60, 0.86, 1.00, 0.80)
-        border_w = 1.3
+        return {
+            "bg": (0.04, 0.25, 0.56, 1.0),
+            "border": (0.16, 0.77, 1.00, 1.0),
+            "fg": (0.92, 0.98, 1.00, 1.0),
+            "bw": 1.6,
+        }
+    if state == "prelight":
+        return {
+            "bg": (0.08, 0.42, 0.82, 1.0),
+            "border": (0.45, 0.89, 1.00, 1.0),
+            "fg": (1.00, 1.00, 1.00, 1.0),
+            "bw": 1.8,
+        }
+    if state == "pressed":
+        return {
+            "bg": (0.03, 0.55, 0.98, 1.0),
+            "border": (0.70, 0.95, 1.00, 1.0),
+            "fg": (1.00, 1.00, 1.00, 1.0),
+            "bw": 1.8,
+        }
+    return {
+        "bg": (0.03, 0.14, 0.32, 0.92),
+        "border": (0.16, 0.77, 1.00, 0.55),
+        "fg": (0.65, 0.85, 0.98, 0.85),
+        "bw": 1.4,
+    }
+
+
+def _draw_button_icon(cr, kind: str, w: float, h: float, state: str):
+    st = _style_for_state(state)
+    cx = w * 0.5
+    cy = h * 0.5
+    size = min(w, h) * 0.62
+    left = cx - size * 0.5
+    right = cx + size * 0.5
+    top = cy - size * 0.5
+    bottom = cy + size * 0.5
 
     cr.set_line_join(cairo.LINE_JOIN_ROUND)
     cr.set_line_cap(cairo.LINE_CAP_ROUND)
 
-    if kind == "close":
-        side = min(right - left, bottom - top)
-        x0 = mid_x - side * 0.5
-        y0 = top + ((bottom - top) - side) * 0.5
-        cr.rectangle(x0, y0, side, side)
-        cr.set_source_rgba(*fill_rgba)
-        cr.fill_preserve()
-        cr.set_source_rgba(*border_rgba)
-        cr.set_line_width(border_w)
-        cr.stroke()
+    # Base do botão em azul profundo com borda fina ciano
+    cr.rectangle(left, top, size, size)
+    cr.set_source_rgba(*st["bg"])
+    cr.fill_preserve()
+    cr.set_source_rgba(*st["border"])
+    cr.set_line_width(st["bw"])
+    cr.stroke()
 
-        g_pad = side * 0.28
-        cr.set_source_rgba(*glyph_rgba)
-        cr.set_line_width(1.4)
-        cr.move_to(x0 + g_pad, y0 + g_pad)
-        cr.line_to(x0 + side - g_pad, y0 + side - g_pad)
-        cr.move_to(x0 + side - g_pad, y0 + g_pad)
-        cr.line_to(x0 + g_pad, y0 + side - g_pad)
+    # Símbolo interno claro
+    cr.set_source_rgba(*st["fg"])
+    cr.set_line_width(1.6)
+    pad = size * 0.28
+
+    if kind == "close":
+        # Fechar: X
+        cr.move_to(left + pad, top + pad)
+        cr.line_to(right - pad, bottom - pad)
+        cr.move_to(right - pad, top + pad)
+        cr.line_to(left + pad, bottom - pad)
         cr.stroke()
 
     elif kind == "maximize":
-        rect_w = (right - left) * 0.74
-        x0 = mid_x - rect_w * 0.5
-        x1 = mid_x + rect_w * 0.5
-        tip_y = top
-        shoulder_y = top + (bottom - top) * 0.34
-        y_bot = bottom
-
-        cr.move_to(mid_x, tip_y)
-        cr.line_to(x1, shoulder_y)
-        cr.line_to(x1, y_bot)
-        cr.line_to(x0, y_bot)
-        cr.line_to(x0, shoulder_y)
-        cr.close_path()
-
-        cr.set_source_rgba(*fill_rgba)
-        cr.fill_preserve()
-        cr.set_source_rgba(*border_rgba)
-        cr.set_line_width(border_w)
-        cr.stroke()
-
-        cr.set_source_rgba(*glyph_rgba)
-        cr.set_line_width(1.35)
-        arrow_top = shoulder_y + (y_bot - shoulder_y) * 0.18
-        arrow_bot = y_bot - (y_bot - shoulder_y) * 0.20
-        cr.move_to(mid_x, arrow_bot)
-        cr.line_to(mid_x, arrow_top)
-        cr.move_to(mid_x - rect_w * 0.20, arrow_top + 3.0)
-        cr.line_to(mid_x, arrow_top)
-        cr.line_to(mid_x + rect_w * 0.20, arrow_top + 3.0)
+        # Maximizar: quadrado interno
+        cr.rectangle(left + pad, top + pad, size - 2 * pad, size - 2 * pad)
         cr.stroke()
 
     elif kind == "hide":
-        rect_w = (right - left) * 0.74
-        x0 = mid_x - rect_w * 0.5
-        x1 = mid_x + rect_w * 0.5
-        y_top = top
-        shoulder_y = bottom - (bottom - top) * 0.34
-        tip_y = bottom
-
-        cr.move_to(x0, y_top)
-        cr.line_to(x1, y_top)
-        cr.line_to(x1, shoulder_y)
-        cr.line_to(mid_x, tip_y)
-        cr.line_to(x0, shoulder_y)
-        cr.close_path()
-
-        cr.set_source_rgba(*fill_rgba)
-        cr.fill_preserve()
-        cr.set_source_rgba(*border_rgba)
-        cr.set_line_width(border_w)
-        cr.stroke()
-
-        cr.set_source_rgba(*glyph_rgba)
-        cr.set_line_width(1.35)
-        arrow_top = y_top + (shoulder_y - y_top) * 0.20
-        arrow_bot = shoulder_y - (shoulder_y - y_top) * 0.18
-        cr.move_to(mid_x, arrow_top)
-        cr.line_to(mid_x, arrow_bot)
-        cr.move_to(mid_x - rect_w * 0.20, arrow_bot - 3.0)
-        cr.line_to(mid_x, arrow_bot)
-        cr.line_to(mid_x + rect_w * 0.20, arrow_bot - 3.0)
+        # Minimizar: linha horizontal inferior
+        cr.move_to(left + pad, cy + pad * 0.35)
+        cr.line_to(right - pad, cy + pad * 0.35)
         cr.stroke()
 
 
-def _write_solid_piece(path: str, pw: int, ph: int, rgba: tuple, bottom_line_rgba=None, side_line_rgba=None):
+def _write_bar_piece(path: str, pw: int, ph: int, rgba: tuple, bottom_rgba=None, left_rgba=None):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, pw, ph)
     cr = cairo.Context(surf)
     cr.set_source_rgba(*rgba)
     cr.rectangle(0, 0, pw, ph)
     cr.fill()
-    if bottom_line_rgba:
-        cr.set_source_rgba(*bottom_line_rgba)
+
+    if bottom_rgba:
+        cr.set_source_rgba(*bottom_rgba)
         cr.set_line_width(1.0)
         cr.move_to(0, ph - 0.5)
         cr.line_to(pw, ph - 0.5)
         cr.stroke()
-    if side_line_rgba:
-        cr.set_source_rgba(*side_line_rgba)
+
+    if left_rgba:
+        cr.set_source_rgba(*left_rgba)
         cr.set_line_width(1.0)
         cr.move_to(0.5, 0)
         cr.line_to(0.5, ph)
         cr.stroke()
+
     surf.write_to_png(path)
 
 
-def generate_xfwm4_theme(theme_dir: str = THEME_DIR):
+def generate_xfwm4_theme(theme_dir: str = THEME_XFWM4_DIR):
     os.makedirs(theme_dir, exist_ok=True)
-    w, h = 26, 26
+    btn_w, btn_h = 28, 28
+    title_h = 32
 
     states = ["active", "inactive", "prelight", "pressed"]
     kinds = ["close", "maximize", "hide", "menu", "shade", "stick"]
 
     for kind in kinds:
         for state in states:
-            surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+            surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, btn_w, btn_h)
             cr = cairo.Context(surf)
             if kind in ("close", "maximize", "hide"):
-                _draw_button_shape(cr, kind, float(w), float(h), state)
+                _draw_button_icon(cr, kind, float(btn_w), float(btn_h), state)
             surf.write_to_png(os.path.join(theme_dir, f"{kind}-{state}.png"))
 
-    act_bg = (0.02, 0.08, 0.18, 0.98)
-    inact_bg = (0.01, 0.05, 0.12, 0.92)
+    act_bg = (0.02, 0.08, 0.18, 1.0)
+    inact_bg = (0.01, 0.05, 0.12, 0.96)
     act_line = (0.16, 0.77, 1.00, 0.75)
-    inact_line = (0.16, 0.77, 1.00, 0.30)
+    inact_line = (0.16, 0.77, 1.00, 0.28)
 
     for i in range(1, 7):
-        _write_solid_piece(os.path.join(theme_dir, f"title-{i}-active.png"), 16, 30, act_bg, act_line)
-        _write_solid_piece(os.path.join(theme_dir, f"title-{i}-inactive.png"), 16, 30, inact_bg, inact_line)
+        _write_bar_piece(os.path.join(theme_dir, f"title-{i}-active.png"), 16, title_h, act_bg, act_line)
+        _write_bar_piece(os.path.join(theme_dir, f"title-{i}-inactive.png"), 16, title_h, inact_bg, inact_line)
 
-    _write_solid_piece(os.path.join(theme_dir, "top-left-active.png"), 12, 30, act_bg, act_line, act_line)
-    _write_solid_piece(os.path.join(theme_dir, "top-left-inactive.png"), 12, 30, inact_bg, inact_line, inact_line)
-    _write_solid_piece(os.path.join(theme_dir, "top-right-active.png"), 12, 30, act_bg, act_line)
-    _write_solid_piece(os.path.join(theme_dir, "top-right-inactive.png"), 12, 30, inact_bg, inact_line)
+    _write_bar_piece(os.path.join(theme_dir, "top-left-active.png"), 12, title_h, act_bg, act_line, act_line)
+    _write_bar_piece(os.path.join(theme_dir, "top-left-inactive.png"), 12, title_h, inact_bg, inact_line, inact_line)
+    _write_bar_piece(os.path.join(theme_dir, "top-right-active.png"), 12, title_h, act_bg, act_line)
+    _write_bar_piece(os.path.join(theme_dir, "top-right-inactive.png"), 12, title_h, inact_bg, inact_line)
 
-    _write_solid_piece(os.path.join(theme_dir, "left-active.png"), 4, 24, act_bg, None, act_line)
-    _write_solid_piece(os.path.join(theme_dir, "left-inactive.png"), 4, 24, inact_bg, None, inact_line)
-    _write_solid_piece(os.path.join(theme_dir, "right-active.png"), 4, 24, act_bg)
-    _write_solid_piece(os.path.join(theme_dir, "right-inactive.png"), 4, 24, inact_bg)
-    _write_solid_piece(os.path.join(theme_dir, "bottom-active.png"), 16, 4, act_bg, act_line)
-    _write_solid_piece(os.path.join(theme_dir, "bottom-inactive.png"), 16, 4, inact_bg, inact_line)
-    _write_solid_piece(os.path.join(theme_dir, "bottom-left-active.png"), 12, 4, act_bg, act_line, act_line)
-    _write_solid_piece(os.path.join(theme_dir, "bottom-left-inactive.png"), 12, 4, inact_bg, inact_line, inact_line)
-    _write_solid_piece(os.path.join(theme_dir, "bottom-right-active.png"), 12, 4, act_bg, act_line)
-    _write_solid_piece(os.path.join(theme_dir, "bottom-right-inactive.png"), 12, 4, inact_bg, inact_line)
+    _write_bar_piece(os.path.join(theme_dir, "left-active.png"), 4, 24, act_bg, None, act_line)
+    _write_bar_piece(os.path.join(theme_dir, "left-inactive.png"), 4, 24, inact_bg, None, inact_line)
+    _write_bar_piece(os.path.join(theme_dir, "right-active.png"), 4, 24, act_bg)
+    _write_bar_piece(os.path.join(theme_dir, "right-inactive.png"), 4, 24, inact_bg)
+    _write_bar_piece(os.path.join(theme_dir, "bottom-active.png"), 16, 4, act_bg, act_line)
+    _write_bar_piece(os.path.join(theme_dir, "bottom-inactive.png"), 16, 4, inact_bg, inact_line)
+    _write_bar_piece(os.path.join(theme_dir, "bottom-left-active.png"), 12, 4, act_bg, act_line, act_line)
+    _write_bar_piece(os.path.join(theme_dir, "bottom-left-inactive.png"), 12, 4, inact_bg, inact_line, inact_line)
+    _write_bar_piece(os.path.join(theme_dir, "bottom-right-active.png"), 12, 4, act_bg, act_line)
+    _write_bar_piece(os.path.join(theme_dir, "bottom-right-inactive.png"), 12, 4, inact_bg, inact_line)
 
     themerc_path = os.path.join(theme_dir, "themerc")
     with open(themerc_path, "w", encoding="utf-8") as fh:
         fh.write(
             "active_text_color=#EAF6FF\n"
             "inactive_text_color=#8BBAD9\n"
-            "title_horizontal_offset=10\n"
+            "title_horizontal_offset=12\n"
             "title_vertical_offset_active=0\n"
             "title_vertical_offset_inactive=0\n"
             "button_offset=6\n"
@@ -250,11 +212,18 @@ def apply_live_xfwm4():
         stderr=subprocess.DEVNULL,
         check=False,
     )
+    if shutil.which("xfwm4"):
+        subprocess.Popen(
+            ["xfwm4", "--replace"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
 
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "--apply"
-    generate_xfwm4_theme(THEME_DIR)
+    generate_xfwm4_theme(THEME_XFWM4_DIR)
     write_xfwm4_xml(SYSTEM_XFWM4_XML)
     write_xfwm4_xml(SKEL_XFWM4_XML)
     if os.environ.get("HOME"):
