@@ -3,12 +3,12 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-# 1. Pré-gera o cache de bibliotecas compartilhadas durante o build para evitar ~27s no boot
+# 1. Pré-gera o cache de bibliotecas compartilhadas durante o build para evitar atraso no boot
 if command -v ldconfig >/dev/null 2>&1; then
   ldconfig -X 2>/dev/null || ldconfig 2>/dev/null || true
 fi
 
-# 2. Reduz timeouts padrão do systemd de 90s para 15s (evita travamentos longos no boot/shutdown)
+# 2. Reduz timeouts padrão do systemd para evitar esperas longas no boot e desligamento
 mkdir -p /etc/systemd/system.conf.d /etc/systemd/user.conf.d
 
 cat >/etc/systemd/system.conf.d/99-eonlux-fast-timeout.conf <<'EOF'
@@ -24,7 +24,7 @@ DefaultTimeoutStartSec=15s
 DefaultTimeoutStopSec=15s
 EOF
 
-# 3. Desabilita e mascara serviços/timers que atrasam o boot em VM ou ambiente live
+# 3. Desabilita e mascara serviços/timers que atrasam o boot em VM ou sessão live
 DISABLE_UNITS=(
   "NetworkManager-wait-online.service"
   "systemd-networkd-wait-online.service"
