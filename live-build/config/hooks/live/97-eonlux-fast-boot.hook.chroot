@@ -1,0 +1,57 @@
+#!/bin/bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+# 1. Reduz timeouts padrão do systemd de 90s para 15s (evita travamentos longos no boot/shutdown)
+mkdir -p /etc/systemd/system.conf.d /etc/systemd/user.conf.d
+
+cat >/etc/systemd/system.conf.d/99-eonlux-fast-timeout.conf <<'EOF'
+[Manager]
+DefaultTimeoutStartSec=15s
+DefaultTimeoutStopSec=15s
+DefaultDeviceTimeoutSec=15s
+EOF
+
+cat >/etc/systemd/user.conf.d/99-eonlux-fast-timeout.conf <<'EOF'
+[Manager]
+DefaultTimeoutStartSec=15s
+DefaultTimeoutStopSec=15s
+EOF
+
+# 2. Desabilita serviços e timers que costumam atrasar o boot em máquinas virtuais ou sem rede
+DISABLE_UNITS=(
+  "NetworkManager-wait-online.service"
+  "systemd-networkd-wait-online.service"
+  "ModemManager.service"
+  "apt-daily.service"
+  "apt-daily.timer"
+  "apt-daily-upgrade.service"
+  "apt-daily-upgrade.timer"
+  "man-db.timer"
+  "fwupd-refresh.timer"
+  "plocate-updatedb.timer"
+)
+
+for unit in "${DISABLE_UNITS[@]}"; do
+  systemctl disable "$unit" 2>/dev/null || true
+  systemctl mask "$unit" 2>/dev/null || true
+done
+
+# 3. Pré-gera caches de ícones e fontes no chroot para acelerar o primeiro login no XFCE
+if command -v fc-cache >/dev/null 2>&1; then
+  fc-cache -f >/dev/null 2>&1 || true
+fi
+
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  for icon_dir in /usr/share/icons/*; do
+    if [ -d "$icon_dir" ] && [ -f "$icon_dir/index.theme" ]; then
+      gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
+    fi
+  done
+fi
+
+# 4. Garante permissão de execução nos scripts do EonLux
+if [ -d /usr/local/bin ]; then
+  chmod +x /usr/local/bin/eonlux-* 2>/dev/null || true
+fi
