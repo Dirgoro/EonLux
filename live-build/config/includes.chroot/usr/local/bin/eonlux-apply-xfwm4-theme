@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""
+EonLux XFWM4 Window Buttons Generator & Configurator
+Gera o tema XFWM4 'eonlux-legacy' com botões na esquerda:
+- Fechar (close): quadrado em azul do sistema com borda fina ciano (#29C5FF)
+- Maximizar (maximize): retângulo apontado para cima em azul do sistema com borda fina ciano (#29C5FF)
+- Minimizar (hide): retângulo apontado para baixo em azul do sistema com borda fina ciano (#29C5FF)
+"""
+
+import math
+import os
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+import cairo
+
+
+THEME_NAME = "eonlux-legacy"
+THEME_DIR = os.path.join("/usr/share/themes", THEME_NAME, "xfwm4")
+SYSTEM_XFWM4_XML = "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+SKEL_XFWM4_XML = "/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+USER_XFWM4_XML = os.path.expanduser("~/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml")
+
+# Layout à esquerda: Fechar (C), Maximizar (M), Minimizar (H)
+BUTTON_LAYOUT = "|CHM"
+
+
+def _draw_button_shape(cr, kind: str, w: float, h: float, state: str):
+    """
+    Desenha a forma geométrica do botão:
+    - close: quadrado
+    - maximize: retângulo apontado para cima
+    - hide: retângulo apontado para baixo
+    """
+    pad_x = w * 0.20
+    pad_y = h * 0.20
+    left = pad_x
+    right = w - pad_x
+    top = pad_y
+    bottom = h - pad_y
+    mid_x = w * 0.50
+    mid_y = h * 0.50
+
+    if state == "active":
+        fill_rgba = (0.04, 0.22, 0.48, 0.96)
+        border_rgba = (0.16, 0.77, 1.00, 0.95)
+        glyph_rgba = (0.78, 0.96, 1.00, 1.00)
+        border_w = 1.4
+    elif state == "prelight":
+        fill_rgba = (0.06, 0.34, 0.68, 0.98)
+        border_rgba = (0.35, 0.85, 1.00, 1.00)
+        glyph_rgba = (0.95, 0.99, 1.00, 1.00)
+        border_w = 1.6
+    elif state == "pressed":
+        fill_rgba = (0.02, 0.45, 0.88, 1.00)
+        border_rgba = (0.55, 0.92, 1.00, 1.00)
+        glyph_rgba = (1.00, 1.00, 1.00, 1.00)
+        border_w = 1.6
+    else:
+        # inactive
+        fill_rgba = (0.03, 0.14, 0.32, 0.78)
+        border_rgba = (0.16, 0.77, 1.00, 0.55)
+        glyph_rgba = (0.55, 0.84, 1.00, 0.75)
+        border_w = 1.2
+
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+
+    if kind == "close":
+        # Quadrado em azul do sistema com borda fina ciano
+        side = min(right - left, bottom - top)
+        x0 = mid_x - side * 0.5
+        y0 = mid_y - side * 0.5
+        cr.rectangle(x0, y0, side, side)
+        cr.set_source_rgba(*fill_rgba)
+        cr.fill_preserve()
+        cr.set_source_rgba(*border_rgba)
+        cr.set_line_width(border_w)
+        cr.stroke()
+
+        # Marca interna discreta "x"
+        g_pad = side * 0.28
+        cr.set_source_rgba(*glyph_rgba)
+        cr.set_line_width(1.35)
+        cr.move_to(x0 + g_pad, y0 + g_pad)
+        cr.line_to(x0 + side - g_pad, y0 + side - g_pad)
+        cr.move_to(x0 + side - g_pad, y0 + g_pad)
+        cr.line_to(x0 + g_pad, y0 + side - g_pad)
+        cr.stroke()
+
+    elif kind == "maximize":
+        # Retângulo apontado para cima (topo em ponta/seta para cima)
+        rect_w = (right - left) * 0.76
+        x0 = mid_x - rect_w * 0.5
+        x1 = mid_x + rect_w * 0.5
+        tip_y = top
+        shoulder_y = top + (bottom - top) * 0.34
+        y_bot = bottom
+
+        cr.move_to(mid_x, tip_y)
+        cr.line_to(x1, shoulder_y)
+        cr.line_to(x1, y_bot)
+        cr.line_to(x0, y_bot)
+        cr.line_to(x0, shoulder_y)
+        cr.close_path()
+
+        cr.set_source_rgba(*fill_rgba)
+        cr.fill_preserve()
+        cr.set_source_rgba(*border_rgba)
+        cr.set_line_width(border_w)
+        cr.stroke()
+
+        # Seta interna apontando para cima
+        cr.set_source_rgba(*glyph_rgba)
+        cr.set_line_width(1.3)
+        arrow_top = shoulder_y + (y_bot - shoulder_y) * 0.16
+        arrow_bot = y_bot - (y_bot - shoulder_y) * 0.20
+        cr.move_to(mid_x, arrow_bot)
+        cr.line_to(mid_x, arrow_top)
+        cr.move_to(mid_x - rect_w * 0.20, arrow_top + 3.0)
+        cr.line_to(mid_x, arrow_top)
+        cr.line_to(mid_x + rect_w * 0.20, arrow_top + 3.0)
+        cr.stroke()
+
+    elif kind == "hide":
+        # Retângulo apontado para baixo (base em ponta/seta para baixo)
+        rect_w = (right - left) * 0.76
+        x0 = mid_x - rect_w * 0.5
+        x1 = mid_x + rect_w * 0.5
+        y_top = top
+        shoulder_y = bottom - (bottom - top) * 0.34
+        tip_y = bottom
+
+        cr.move_to(x0, y_top)
+        cr.line_to(x1, y_top)
+        cr.line_to(x1, shoulder_y)
+        cr.line_to(mid_x, tip_y)
+        cr.line_to(x0, shoulder_y)
+        cr.close_path()
+
+        cr.set_source_rgba(*fill_rgba)
+        cr.fill_preserve()
+        cr.set_source_rgba(*border_rgba)
+        cr.set_line_width(border_w)
+        cr.stroke()
+
+        # Seta interna apontando para baixo
+        cr.set_source_rgba(*glyph_rgba)
+        cr.set_line_width(1.3)
+        arrow_top = y_top + (shoulder_y - y_top) * 0.20
+        arrow_bot = shoulder_y - (shoulder_y - y_top) * 0.16
+        cr.move_to(mid_x, arrow_top)
+        cr.line_to(mid_x, arrow_bot)
+        cr.move_to(mid_x - rect_w * 0.20, arrow_bot - 3.0)
+        cr.line_to(mid_x, arrow_bot)
+        cr.line_to(mid_x + rect_w * 0.20, arrow_bot - 3.0)
+        cr.stroke()
+
+
+def generate_xfwm4_theme(theme_dir: str = THEME_DIR):
+    os.makedirs(theme_dir, exist_ok=True)
+    w, h = 24, 24
+
+    states = ["active", "inactive", "prelight", "pressed"]
+    kinds = ["close", "maximize", "hide"]
+
+    for kind in kinds:
+        for state in states:
+            surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+            cr = cairo.Context(surf)
+            _draw_button_shape(cr, kind, float(w), float(h), state)
+            surf.write_to_png(os.path.join(theme_dir, f"{kind}-{state}.png"))
+
+    # Peças básicas da barra de título e bordas do XFWM4
+    for part in ("top-left", "top-right", "title-1-active", "title-1-inactive", "left-active", "left-inactive", "right-active", "right-inactive", "bottom-active", "bottom-inactive"):
+        pw, ph = (12, 28) if part.startswith(("top-", "title-")) else (6, 24)
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, pw, ph)
+        cr = cairo.Context(surf)
+        is_act = "active" in part or part in ("top-left", "top-right")
+        if is_act:
+            cr.set_source_rgba(0.03, 0.11, 0.24, 0.96)
+            line_rgba = (0.16, 0.77, 1.00, 0.75)
+        else:
+            cr.set_source_rgba(0.02, 0.08, 0.18, 0.88)
+            line_rgba = (0.16, 0.77, 1.00, 0.35)
+        cr.rectangle(0, 0, pw, ph)
+        cr.fill()
+        cr.set_source_rgba(*line_rgba)
+        cr.set_line_width(1.0)
+        if part.startswith(("top-", "title-")):
+            cr.move_to(0, ph - 0.5)
+            cr.line_to(pw, ph - 0.5)
+            cr.stroke()
+        surf.write_to_png(os.path.join(theme_dir, f"{part}.png"))
+
+    themerc_path = os.path.join(theme_dir, "themerc")
+    with open(themerc_path, "w", encoding="utf-8") as fh:
+        fh.write(
+            "active_text_color=#F2F7FF\n"
+            "inactive_text_color=#9EC8EE\n"
+            "title_horizontal_offset=8\n"
+            "title_vertical_offset_active=0\n"
+            "title_vertical_offset_inactive=0\n"
+            "button_offset=6\n"
+            "button_spacing=4\n"
+            "full_width_title=true\n"
+            "maximized_border_width=0\n"
+            "title_shadow_active=false\n"
+            "title_shadow_inactive=false\n"
+        )
+
+
+def write_xfwm4_xml(xml_path: str):
+    os.makedirs(os.path.dirname(xml_path), exist_ok=True)
+    root = ET.Element("channel", {"name": "xfwm4", "version": "1.0"})
+    general = ET.SubElement(root, "property", {"name": "general", "type": "empty"})
+    ET.SubElement(general, "property", {"name": "theme", "type": "string", "value": THEME_NAME})
+    ET.SubElement(general, "property", {"name": "button_layout", "type": "string", "value": BUTTON_LAYOUT})
+    ET.SubElement(general, "property", {"name": "title_alignment", "type": "string", "value": "center"})
+    ET.SubElement(general, "property", {"name": "use_compositing", "type": "bool", "value": "true"})
+
+    tree = ET.ElementTree(root)
+    ET.indent(tree, space="  ")
+    tree.write(xml_path, encoding="utf-8", xml_declaration=True)
+
+
+def apply_live_xfwm4():
+    if not shutil.which("xfconf-query") or not os.environ.get("DISPLAY"):
+        return
+    subprocess.run(
+        ["xfconf-query", "-c", "xfwm4", "-p", "/general/theme", "-s", THEME_NAME],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    subprocess.run(
+        ["xfconf-query", "-c", "xfwm4", "-p", "/general/button_layout", "-s", BUTTON_LAYOUT],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else "--apply"
+    generate_xfwm4_theme(THEME_DIR)
+    write_xfwm4_xml(SYSTEM_XFWM4_XML)
+    write_xfwm4_xml(SKEL_XFWM4_XML)
+    if os.environ.get("HOME"):
+        write_xfwm4_xml(USER_XFWM4_XML)
+    if mode != "--chroot":
+        apply_live_xfwm4()
+
+
+if __name__ == "__main__":
+    main()
