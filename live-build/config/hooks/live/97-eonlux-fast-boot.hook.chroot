@@ -3,7 +3,12 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-# 1. Reduz timeouts padrão do systemd de 90s para 15s (evita travamentos longos no boot/shutdown)
+# 1. Pré-gera o cache de bibliotecas compartilhadas durante o build para evitar ~27s no boot
+if command -v ldconfig >/dev/null 2>&1; then
+  ldconfig -X 2>/dev/null || ldconfig 2>/dev/null || true
+fi
+
+# 2. Reduz timeouts padrão do systemd de 90s para 15s (evita travamentos longos no boot/shutdown)
 mkdir -p /etc/systemd/system.conf.d /etc/systemd/user.conf.d
 
 cat >/etc/systemd/system.conf.d/99-eonlux-fast-timeout.conf <<'EOF'
@@ -19,11 +24,13 @@ DefaultTimeoutStartSec=15s
 DefaultTimeoutStopSec=15s
 EOF
 
-# 2. Desabilita serviços e timers que costumam atrasar o boot em máquinas virtuais ou sem rede
+# 3. Desabilita e mascara serviços/timers que atrasam o boot em VM ou ambiente live
 DISABLE_UNITS=(
   "NetworkManager-wait-online.service"
   "systemd-networkd-wait-online.service"
   "ModemManager.service"
+  "blueman-mechanism.service"
+  "bluetooth.service"
   "apt-daily.service"
   "apt-daily.timer"
   "apt-daily-upgrade.service"
@@ -38,7 +45,7 @@ for unit in "${DISABLE_UNITS[@]}"; do
   systemctl mask "$unit" 2>/dev/null || true
 done
 
-# 3. Pré-gera caches de ícones e fontes no chroot para acelerar o primeiro login no XFCE
+# 4. Pré-gera caches de ícones e fontes no chroot para acelerar o primeiro login no XFCE
 if command -v fc-cache >/dev/null 2>&1; then
   fc-cache -f >/dev/null 2>&1 || true
 fi
@@ -51,7 +58,7 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   done
 fi
 
-# 4. Garante permissão de execução nos scripts do EonLux
+# 5. Garante permissão de execução nos scripts do EonLux
 if [ -d /usr/local/bin ]; then
   chmod +x /usr/local/bin/eonlux-* 2>/dev/null || true
 fi
