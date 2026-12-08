@@ -1,53 +1,64 @@
+# EonLux Legacy - GRUB2 Theme
 title-text: ""
 desktop-image: "background.png"
-desktop-color: "#040E1E"
-terminal-font: "DejaVu Sans Mono 14"
-message-font: "DejaVu Sans 14"
-message-color: "#DCEEFF"
-message-bg-color: "#061936"
+desktop-color: "#020B18"
+terminal-font: "Unifont Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
 
+# Emblema centralizado acima da caixa do menu
 + image {
-    top = 10%
-    left = 50% - 110
-    width = 220
-    height = 220
+    left = 50%-64
+    top = 12%
+    width = 128
+    height = 128
     file = "logo.png"
 }
 
-+ label {
-    top = 39%
-    left = 30%
-    width = 40%
-    align = "center"
-    text = "EonLux Legacy"
-    font = "DejaVu Sans Bold 17"
-    color = "#E8F4FF"
-}
-
+# Caixa central do menu com título e entradas
 + boot_menu {
-    left = 28%
-    top = 45%
-    width = 44%
-    height = 32%
-    item_font = "DejaVu Sans 15"
+    left = 27%
+    top = 34%
+    width = 46%
+    height = 41%
+    item_font = "DejaVu Sans Bold 15"
     selected_item_font = "DejaVu Sans Bold 15"
-    item_color = "#DCEEFF"
-    selected_item_color = "#040E1E"
-    selected_item_pixmap_style = "selected_box_*.png"
-    item_height = 34
-    item_padding = 10
+    item_color = "#DCEBFF"
+    selected_item_color = "#020B18"
+    item_background_color = "#041329"
+    selected_item_background_color = "#FFFFFF"
+    item_height = 28
+    item_padding = 6
     item_spacing = 4
     icon_width = 0
     icon_height = 0
-    menu_pixmap_style = "menu_box_*.png"
+    menu_pixmap_style = "box_*.png"
+    scrollbar = false
 }
 
+# Título dentro do topo da caixa do menu
 + label {
-    top = 88%
-    left = 0%
-    width = 100%
+    left = 27%
+    top = 35%
+    width = 46%
+    height = 30
+    text = "EonluxOS 1.0 Core"
+    color = "#EBF5FF"
+    font = "DejaVu Sans Bold 16"
     align = "center"
-    text = "EonLux Legacy"
-    font = "DejaVu Sans 15"
-    color = "#C7E2FF"
+}
+
+# Texto inferior centralizado
++ label {
+    left = 0%
+    top = 91%
+    width = 100%
+    height = 28
+    text = "EonluxOS 1.0 Core"
+    color = "#EBF5FF"
+    font = "DejaVu Sans Regular 15"
+    align = "center"
 }
