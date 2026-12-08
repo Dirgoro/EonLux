@@ -1,15 +1,14 @@
 [Desktop Entry]
+Version=1.0
 Type=Application
 Name=EonLux Boot Ready
+Name[pt_BR]=EonLux Boot Ready
+Comment=Finaliza os ajustes visuais e sinaliza a conclusão do boot da sessão EonLux Legacy
+Comment[pt_BR]=Finaliza os ajustes visuais e sinaliza a conclusão do boot da sessão EonLux Legacy
 Exec=/usr/local/bin/eonlux-boot-ready
-OnlyShowIn=XFCE;
-X-GNOME-Autostart-enabled=true
-[Desktop Entry]
-Type=Application
-Name=EonLux Boot Ready
-Comment=Finaliza a inicializacao visual da sessao EonLux Legacy
-TryExec=/usr/local/bin/eonlux-boot-ready
-Exec=/usr/local/bin/eonlux-boot-ready
+Icon=system-run
+Terminal=false
+Categories=System;
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 NoDisplay=true
