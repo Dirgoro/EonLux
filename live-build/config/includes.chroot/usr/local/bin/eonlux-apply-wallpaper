@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""
+EonLux Wallpaper Generator & Applier
+Gera o wallpaper oficial do EonLux Legacy (caso não exista) e o aplica no XFCE (xfdesktop)
+em /etc/xdg, ~/.config e via xfconf-query para todos os monitores e espaços de trabalho.
+"""
+
+import math
+import os
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+import cairo
+import gi
+
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk
+
+
+WALLPAPER_DIR = "/usr/share/backgrounds/eonlux"
+WALLPAPER_PATH = os.path.join(WALLPAPER_DIR, "eonlux-wallpaper.png")
+XFCE_BG_MIRROR = "/usr/share/backgrounds/xfce/eonlux-wallpaper.png"
+SYSTEM_XFDESKTOP_XML = "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+USER_XFDESKTOP_XML = os.path.expanduser("~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml")
+
+
+def get_target_resolution() -> tuple:
+    try:
+        if os.environ.get("DISPLAY"):
+            display = Gdk.Display.get_default()
+            if display:
+                monitor = display.get_primary_monitor() or display.get_monitor(0)
+                if monitor:
+                    geom = monitor.get_geometry()
+                    if geom.width >= 1024 and geom.height >= 600:
+                        return (max(1920, geom.width), max(1080, geom.height))
+    except Exception:
+        pass
+    return (1920, 1080)
+
+
+def generate_eonlux_wallpaper(output_path: str = WALLPAPER_PATH, width: int = 1920, height: int = 1080):
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+    cr = cairo.Context(surf)
+
+    bg_grad = cairo.LinearGradient(0, 0, width, height)
+    bg_grad.add_color_stop_rgba(0.0, 0.01, 0.04, 0.10, 1.0)
+    bg_grad.add_color_stop_rgba(0.55, 0.03, 0.14, 0.30, 1.0)
+    bg_grad.add_color_stop_rgba(1.0, 0.02, 0.25, 0.46, 1.0)
+    cr.set_source(bg_grad)
+    cr.rectangle(0, 0, width, height)
+    cr.fill()
+
+    glow = cairo.RadialGradient(width * 0.52, height * 0.36, 20, width * 0.52, height * 0.36, width * 0.55)
+    glow.add_color_stop_rgba(0.16, 0.48, 0.88, 1.0, 0.20)
+    glow.add_color_stop_rgba(1.0, 0.02, 0.08, 0.20, 0.0)
+    cr.set_source(glow)
+    cr.rectangle(0, 0, width, height)
+    cr.fill()
+
+    cr.set_line_width(2.0)
+    for idx in range(5):
+        y_base = height * (0.62 + idx * 0.055)
+        alpha = max(0.06, 0.24 - idx * 0.04)
+        cr.set_source_rgba(0.16, 0.77, 1.0, alpha)
+        cr.move_to(0, y_base)
+        steps = 80
+        for s in range(steps + 1):
+            x = (width * s) / steps
+            wave = math.sin((s / steps) * math.pi * 2.0 + idx * 0.7) * (14.0 - idx * 2.0)
+            cr.line_to(x, y_base + wave)
+        cr.stroke()
+
+    cx, cy = width * 0.5, height * 0.40
+    radius = min(width, height) * 0.095
+
+    orb_grad = cairo.RadialGradient(cx - radius * 0.3, cy - radius * 0.3, radius * 0.1, cx, cy, radius)
+    orb_grad.add_color_stop_rgba(0.0, 0.45, 0.90, 1.0, 0.95)
+    orb_grad.add_color_stop_rgba(0.65, 0.04, 0.46, 0.90, 0.92)
+    orb_grad.add_color_stop_rgba(1.0, 0.02, 0.15, 0.36, 0.95)
+    cr.set_source(orb_grad)
+    cr.arc(cx, cy, radius, 0, 2 * math.pi)
+    cr.fill()
+
+    cr.save()
+    cr.translate(cx, cy)
+    cr.rotate(-0.28)
+    cr.scale(1.45, 0.42)
+    cr.set_line_width(max(3.0, radius * 0.08))
+    cr.set_source_rgba(0.55, 0.92, 1.0, 0.85)
+    cr.arc(0, 0, radius * 1.05, 0, 2 * math.pi)
+    cr.stroke()
+    cr.restore()
+
+    cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    cr.set_font_size(max(24.0, height * 0.032))
+    title = "EONLUX LEGACY"
+    ext = cr.text_extents(title)
+    cr.set_source_rgba(0.92, 0.97, 1.0, 0.90)
+    cr.move_to(cx - ext.width / 2.0, cy + radius + max(42.0, height * 0.045))
+    cr.show_text(title)
+
+    cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+    cr.set_font_size(max(13.0, height * 0.016))
+    subtitle = "Debian 13 (Trixie) • Desempenho, Estabilidade e Liberdade"
+    sub_ext = cr.text_extents(subtitle)
+    cr.set_source_rgba(0.62, 0.85, 1.0, 0.78)
+    cr.move_to(cx - sub_ext.width / 2.0, cy + radius + max(72.0, height * 0.072))
+    cr.show_text(subtitle)
+
+    surf.write_to_png(output_path)
+
+    os.makedirs(os.path.dirname(XFCE_BG_MIRROR), exist_ok=True)
+    shutil.copyfile(output_path, XFCE_BG_MIRROR)
+
+
+def write_xfce4_desktop_xml(xml_path: str, image_path: str):
+    os.makedirs(os.path.dirname(xml_path), exist_ok=True)
+
+    root = ET.Element("channel", {"name": "xfce4-desktop", "version": "1.0"})
+    backdrop = ET.SubElement(root, "property", {"name": "backdrop", "type": "empty"})
+    screen0 = ET.SubElement(backdrop, "property", {"name": "screen0", "type": "empty"})
+
+    for monitor_name in ("monitor0", "monitor1", "monitorVBOX0", "monitorVirtual1"):
+        mon = ET.SubElement(screen0, "property", {"name": monitor_name, "type": "empty"})
+        for ws_name in ("workspace0", "workspace1", "workspace2", "workspace3"):
+            ws = ET.SubElement(mon, "property", {"name": ws_name, "type": "empty"})
+            ET.SubElement(ws, "property", {"name": "color-style", "type": "int", "value": "0"})
+            ET.SubElement(ws, "property", {"name": "image-style", "type": "int", "value": "5"})
+            ET.SubElement(ws, "property", {"name": "last-image", "type": "string", "value": image_path})
+
+    tree = ET.ElementTree(root)
+    ET.indent(tree, space="  ")
+    tree.write(xml_path, encoding="utf-8", xml_declaration=True)
+
+
+def apply_live_xfconf(image_path: str = WALLPAPER_PATH):
+    if not shutil.which("xfconf-query") or not os.environ.get("DISPLAY"):
+        return
+    try:
+        props = subprocess.check_output(
+            ["xfconf-query", "-c", "xfce4-desktop", "-l"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).splitlines()
+        for prop in props:
+            p = prop.strip()
+            if p.endswith("/last-image"):
+                subprocess.run(
+                    ["xfconf-query", "-c", "xfce4-desktop", "-p", p, "-s", image_path],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+            elif p.endswith("/image-style"):
+                subprocess.run(
+                    ["xfconf-query", "-c", "xfce4-desktop", "-p", p, "-s", "5"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+    except Exception:
+        pass
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else "--apply"
+    width, height = get_target_resolution()
+    if mode == "--generate-only" or not os.path.isfile(WALLPAPER_PATH):
+        generate_eonlux_wallpaper(WALLPAPER_PATH, width=width, height=height)
+
+    write_xfce4_desktop_xml(SYSTEM_XFDESKTOP_XML, WALLPAPER_PATH)
+    if os.environ.get("HOME"):
+        write_xfce4_desktop_xml(USER_XFDESKTOP_XML, WALLPAPER_PATH)
+
+    if mode not in ("--chroot", "--generate-only"):
+        apply_live_xfconf(WALLPAPER_PATH)
+
+
+if __name__ == "__main__":
+    main()
