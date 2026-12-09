@@ -1,0 +1,134 @@
+Window.SetBackgroundTopColor(0.01, 0.04, 0.10);
+Window.SetBackgroundBottomColor(0.02, 0.11, 0.24);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+# Logo opcional do sistema se existir no diretório do tema ou do sistema
+logo_img = Image("logo.png");
+if (!logo_img) logo_img = Image("/usr/share/pixmaps/eonlux-logo.png");
+if (!logo_img) logo_img = Image("/usr/share/eonlux/logo.png");
+
+if (logo_img) {
+  logo_w = logo_img.GetWidth();
+  logo_h = logo_img.GetHeight();
+  if (logo_w > 180 || logo_h > 180) {
+    scale = Math.Min(180 / logo_w, 180 / logo_h);
+    logo_img = logo_img.Scale(logo_w * scale, logo_h * scale);
+  }
+  logo_sprite = Sprite(logo_img);
+  logo_sprite.SetX(screen_w / 2 - logo_img.GetWidth() / 2);
+  logo_sprite.SetY(screen_h * 0.36 - logo_img.GetHeight() / 2);
+  logo_sprite.SetZ(10);
+}
+
+# Dimensões e posição da barra de progresso
+bar_w = Math.Min(460, screen_w * 0.65);
+bar_h = 10;
+bar_x = screen_w / 2 - bar_w / 2;
+bar_y = screen_h * 0.58;
+
+# Moldura externa sutil em ciano
+border_pad = 2;
+border_img = Image(bar_w + border_pad * 2, bar_h + border_pad * 2);
+border_img = border_img.Scale(bar_w + border_pad * 2, bar_h + border_pad * 2);
+for (x = 0; x < bar_w + border_pad * 2; x++) {
+  for (y = 0; y < bar_h + border_pad * 2; y++) {
+    border_img.SetPixel(x, y, 0.16, 0.77, 1.00, 0.45);
+  }
+}
+border_sprite = Sprite(border_img);
+border_sprite.SetPosition(bar_x - border_pad, bar_y - border_pad, 15);
+
+# Fundo da barra (azul escuro)
+track_img = Image(1, 1);
+track_img.SetPixel(0, 0, 0.02, 0.08, 0.18, 0.95);
+track_sprite = Sprite(track_img.Scale(bar_w, bar_h));
+track_sprite.SetPosition(bar_x, bar_y, 20);
+
+# Preenchimento ativo em ciano (#29C5FF)
+fill_base = Image(1, 1);
+fill_base.SetPixel(0, 0, 0.16, 0.77, 1.00, 1.0);
+fill_sprite = Sprite(fill_base.Scale(1, bar_h));
+fill_sprite.SetPosition(bar_x, bar_y, 25);
+
+# Brilho animado deslizando sobre a barra
+shine_w = 48;
+shine_img = Image(1, 1);
+shine_img.SetPixel(0, 0, 0.65, 0.94, 1.00, 0.55);
+shine_sprite = Sprite(shine_img.Scale(shine_w, bar_h));
+shine_sprite.SetPosition(bar_x, bar_y, 30);
+
+# Texto de status e percentual
+msg_sprite = Sprite();
+msg_sprite.SetZ(35);
+
+pct_sprite = Sprite();
+pct_sprite.SetZ(35);
+
+target_progress = 0.0;
+current_progress = 0.0;
+shine_offset = 0.0;
+current_msg = "";
+
+fun update_texts() {
+  pct_num = Math.Int(current_progress * 100);
+  if (pct_num < 0) pct_num = 0;
+  if (pct_num > 100) pct_num = 100;
+
+  pct_txt = Image.Text(pct_num + "%", 0.78, 0.93, 1.00, 1.0, "Sans 11");
+  pct_sprite.SetImage(pct_txt);
+  pct_sprite.SetPosition(screen_w / 2 - pct_txt.GetWidth() / 2, bar_y + bar_h + 12, 35);
+
+  if (current_msg != "") {
+    msg_txt = Image.Text(current_msg, 0.85, 0.94, 1.00, 0.95, "Sans 11");
+    msg_sprite.SetImage(msg_txt);
+    msg_sprite.SetPosition(screen_w / 2 - msg_txt.GetWidth() / 2, bar_y - 28, 35);
+  }
+}
+
+fun boot_progress_callback(duration, progress) {
+  if (progress >= 0.0 && progress <= 1.0) {
+    target_progress = progress;
+  }
+}
+
+fun display_message_callback(text) {
+  current_msg = text;
+  update_texts();
+}
+
+fun refresh_callback() {
+  # Avança suavemente em direção ao percentual real do boot
+  if (current_progress < target_progress) {
+    diff = target_progress - current_progress;
+    step = diff * 0.14;
+    if (step < 0.003) step = 0.003;
+    current_progress = Math.Min(target_progress, current_progress + step);
+  } else if (current_progress < 0.96) {
+    # Pequeno avanço animado contínuo durante etapas longas sem evento de progresso
+    current_progress = Math.Min(0.96, current_progress + 0.0008);
+  }
+
+  fill_w = Math.Int(bar_w * current_progress);
+  if (fill_w < 1) fill_w = 1;
+  if (fill_w > bar_w) fill_w = bar_w;
+  fill_sprite.SetImage(fill_base.Scale(fill_w, bar_h));
+
+  # Anima o brilho ao longo da parte preenchida
+  active_span = Math.Max(shine_w, fill_w);
+  shine_offset = (shine_offset + 5.0) % active_span;
+  sx = bar_x + shine_offset - shine_w;
+  if (sx < bar_x) sx = bar_x;
+  if (sx + shine_w > bar_x + fill_w) {
+    sx = Math.Max(bar_x, bar_x + fill_w - shine_w);
+  }
+  shine_sprite.SetPosition(sx, bar_y, 30);
+
+  update_texts();
+}
+
+Plymouth.SetBootProgressFunction(boot_progress_callback);
+Plymouth.SetDisplayNormalFunction(fun() { display_message_callback(""); });
+Plymouth.SetMessageFunction(display_message_callback);
+Plymouth.SetRefreshFunction(refresh_callback);
