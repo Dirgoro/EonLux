@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[EonLux] Gerando background do tema GRUB na imagem binária da ISO..."
+
+GRUB_THEME_DIR="binary/boot/grub/themes/eonlux-legacy"
+mkdir -p "$GRUB_THEME_DIR"
+
+python3 - <<'PYEOF'
+import os
+import cairo
+
+out_dir = "binary/boot/grub/themes/eonlux-legacy"
+os.makedirs(out_dir, exist_ok=True)
+
+W, H = 1920, 1080
+surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+cr = cairo.Context(surf)
+
+# Fundo azul escuro orbital (#020B18 -> #06162E)
+grad = cairo.LinearGradient(0, 0, W, H)
+grad.add_color_stop_rgb(0.0, 0.008, 0.043, 0.094)
+grad.add_color_stop_rgb(1.0, 0.024, 0.086, 0.180)
+cr.set_source(grad)
+cr.rectangle(0, 0, W, H)
+cr.fill()
+
+# Linhas decorativas ciano sutis
+cr.set_line_width(2.0)
+cr.set_source_rgba(0.161, 0.773, 1.000, 0.22)
+cr.move_to(0, H * 0.16)
+cr.line_to(W * 0.22, H * 0.16)
+cr.line_to(W * 0.28, H * 0.22)
+cr.stroke()
+
+cr.move_to(W, H * 0.84)
+cr.line_to(W * 0.78, H * 0.84)
+cr.line_to(W * 0.72, H * 0.78)
+cr.stroke()
+
+surf.write_to_png(os.path.join(out_dir, "eonlux-boot-bg.png"))
+PYEOF
