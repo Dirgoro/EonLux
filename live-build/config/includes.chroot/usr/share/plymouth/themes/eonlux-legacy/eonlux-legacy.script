@@ -1,68 +1,73 @@
-Window.SetBackgroundTopColor(0.01, 0.04, 0.10);
-Window.SetBackgroundBottomColor(0.02, 0.11, 0.24);
+Window.SetBackgroundTopColor(0.95, 0.97, 0.98);
+Window.SetBackgroundBottomColor(0.90, 0.93, 0.95);
 
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
+scale_x = screen_w / 1920.0;
+scale_y = screen_h / 1080.0;
 
-# Logo opcional do sistema se existir no diretório do tema ou do sistema
+# Fundo vetorial de circuitos
+bg_raw = Image("bg-circuit.png");
+if (bg_raw) {
+  bg_sprite = Sprite(bg_raw.Scale(screen_w, screen_h));
+  bg_sprite.SetPosition(0, 0, 1);
+}
+
+# Pontos luminosos em ciano (#29C5FF) posicionados sobre os nós dos circuitos
+glow_raw = Image("node-glow.png");
+node_coords_x = [390, 238, 260, 1440, 1570, 1605, 1695, 1755, 1380];
+node_coords_y = [655, 695, 910, 195, 145, 245, 345, 720, 475];
+node_phases   = [0.0, 1.1, 2.2, 0.5, 1.7, 2.8, 0.9, 2.0, 3.1];
+node_sprites  = [];
+node_count    = 9;
+
+if (glow_raw) {
+  for (i = 0; i < node_count; i++) {
+    s = Sprite(glow_raw);
+    s.SetZ(8);
+    node_sprites[i] = s;
+  }
+}
+
+# Logo oficial centralizado no espaço limpo
 logo_img = Image("logo.png");
-if (!logo_img) logo_img = Image("/usr/share/pixmaps/eonlux-logo.png");
-if (!logo_img) logo_img = Image("/usr/share/eonlux/logo.png");
-
 if (logo_img) {
   logo_w = logo_img.GetWidth();
   logo_h = logo_img.GetHeight();
-  if (logo_w > 180 || logo_h > 180) {
-    scale = Math.Min(180 / logo_w, 180 / logo_h);
-    logo_img = logo_img.Scale(logo_w * scale, logo_h * scale);
+  if (logo_w > 170 || logo_h > 170) {
+    lscale = Math.Min(170 / logo_w, 170 / logo_h);
+    logo_img = logo_img.Scale(logo_w * lscale, logo_h * lscale);
   }
   logo_sprite = Sprite(logo_img);
   logo_sprite.SetX(screen_w / 2 - logo_img.GetWidth() / 2);
-  logo_sprite.SetY(screen_h * 0.36 - logo_img.GetHeight() / 2);
-  logo_sprite.SetZ(10);
+  logo_sprite.SetY(screen_h * 0.39 - logo_img.GetHeight() / 2);
+  logo_sprite.SetZ(15);
 }
 
-# Dimensões e posição da barra de progresso
-bar_w = Math.Min(460, screen_w * 0.65);
+# Barra de progresso em azul-marinho escuro (#071D3E) com preenchimento ciano (#29C5FF)
+bar_w = Math.Min(460, screen_w * 0.56);
 bar_h = 10;
 bar_x = screen_w / 2 - bar_w / 2;
-bar_y = screen_h * 0.58;
+bar_y = screen_h * 0.60;
 
-# Moldura externa sutil em ciano
-border_pad = 2;
-border_img = Image(bar_w + border_pad * 2, bar_h + border_pad * 2);
-border_img = border_img.Scale(bar_w + border_pad * 2, bar_h + border_pad * 2);
-for (x = 0; x < bar_w + border_pad * 2; x++) {
-  for (y = 0; y < bar_h + border_pad * 2; y++) {
-    border_img.SetPixel(x, y, 0.16, 0.77, 1.00, 0.45);
-  }
-}
-border_sprite = Sprite(border_img);
-border_sprite.SetPosition(bar_x - border_pad, bar_y - border_pad, 15);
-
-# Fundo da barra (azul escuro)
 track_img = Image(1, 1);
-track_img.SetPixel(0, 0, 0.02, 0.08, 0.18, 0.95);
+track_img.SetPixel(0, 0, 0.03, 0.11, 0.24, 0.88);
 track_sprite = Sprite(track_img.Scale(bar_w, bar_h));
 track_sprite.SetPosition(bar_x, bar_y, 20);
 
-# Preenchimento ativo em ciano (#29C5FF)
 fill_base = Image(1, 1);
 fill_base.SetPixel(0, 0, 0.16, 0.77, 1.00, 1.0);
 fill_sprite = Sprite(fill_base.Scale(1, bar_h));
 fill_sprite.SetPosition(bar_x, bar_y, 25);
 
-# Brilho animado deslizando sobre a barra
 shine_w = 48;
 shine_img = Image(1, 1);
-shine_img.SetPixel(0, 0, 0.65, 0.94, 1.00, 0.55);
+shine_img.SetPixel(0, 0, 0.72, 0.96, 1.00, 0.65);
 shine_sprite = Sprite(shine_img.Scale(shine_w, bar_h));
 shine_sprite.SetPosition(bar_x, bar_y, 30);
 
-# Texto de status e percentual
 msg_sprite = Sprite();
 msg_sprite.SetZ(35);
-
 pct_sprite = Sprite();
 pct_sprite.SetZ(35);
 
@@ -70,18 +75,19 @@ target_progress = 0.0;
 current_progress = 0.0;
 shine_offset = 0.0;
 current_msg = "";
+anim_t = 0.0;
 
 fun update_texts() {
   pct_num = Math.Int(current_progress * 100);
   if (pct_num < 0) pct_num = 0;
   if (pct_num > 100) pct_num = 100;
 
-  pct_txt = Image.Text(pct_num + "%", 0.78, 0.93, 1.00, 1.0, "Sans 11");
+  pct_txt = Image.Text(pct_num + "%", 0.03, 0.11, 0.24, 1.0, "Sans Bold 11");
   pct_sprite.SetImage(pct_txt);
   pct_sprite.SetPosition(screen_w / 2 - pct_txt.GetWidth() / 2, bar_y + bar_h + 12, 35);
 
   if (current_msg != "") {
-    msg_txt = Image.Text(current_msg, 0.85, 0.94, 1.00, 0.95, "Sans 11");
+    msg_txt = Image.Text(current_msg, 0.03, 0.11, 0.24, 0.95, "Sans 11");
     msg_sprite.SetImage(msg_txt);
     msg_sprite.SetPosition(screen_w / 2 - msg_txt.GetWidth() / 2, bar_y - 28, 35);
   }
@@ -99,14 +105,29 @@ fun display_message_callback(text) {
 }
 
 fun refresh_callback() {
-  # Avança suavemente em direção ao percentual real do boot
+  anim_t += 0.09;
+
+  # Pulsa suavemente os nós ciano nos circuitos
+  if (glow_raw) {
+    for (i = 0; i < node_count; i++) {
+      wave = 0.5 + 0.5 * Math.Sin(anim_t + node_phases[i]);
+      sz = Math.Int(34 + wave * 28);
+      scaled_glow = glow_raw.Scale(sz, sz);
+      nx = node_coords_x[i] * scale_x - sz / 2;
+      ny = node_coords_y[i] * scale_y - sz / 2;
+      node_sprites[i].SetImage(scaled_glow);
+      node_sprites[i].SetPosition(nx, ny, 8);
+      node_sprites[i].SetOpacity(0.45 + 0.55 * wave);
+    }
+  }
+
+  # Avanço suave da barra de progresso
   if (current_progress < target_progress) {
     diff = target_progress - current_progress;
     step = diff * 0.14;
     if (step < 0.003) step = 0.003;
     current_progress = Math.Min(target_progress, current_progress + step);
   } else if (current_progress < 0.96) {
-    # Pequeno avanço animado contínuo durante etapas longas sem evento de progresso
     current_progress = Math.Min(0.96, current_progress + 0.0008);
   }
 
@@ -115,7 +136,6 @@ fun refresh_callback() {
   if (fill_w > bar_w) fill_w = bar_w;
   fill_sprite.SetImage(fill_base.Scale(fill_w, bar_h));
 
-  # Anima o brilho ao longo da parte preenchida
   active_span = Math.Max(shine_w, fill_w);
   shine_offset = (shine_offset + 5.0) % active_span;
   sx = bar_x + shine_offset - shine_w;
