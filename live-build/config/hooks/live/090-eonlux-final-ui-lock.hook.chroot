@@ -3,7 +3,7 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-echo "[EonLux] Aplicando ajustes finais de idioma, tema GTK3 e papel de parede (hook 090)..."
+echo "[EonLux] Aplicando ajustes finais de idioma, temas, papel de parede e permissões (hook 090)..."
 
 # 1. Locale pt_BR.UTF-8 completo
 if [ -f /etc/locale.gen ]; then
@@ -17,21 +17,34 @@ LC_ALL=pt_BR.UTF-8
 LC_TIME=pt_BR.UTF-8
 EOF
 
-# 2. Configura tema escuro no xsettings do XFCE e propaga gtk.css
+# 2. Configura tema escuro padrão no xsettings e botões Minimizar, Maximizar, Fechar à esquerda
 mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml \
          /etc/skel/.config/gtk-3.0 \
-         /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+         /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
+         /etc/skel/.config/eonlux
 
 cat >/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
     <property name="ThemeName" type="string" value="Adwaita-dark"/>
-    <property name="IconThemeName" type="string" value="Adwaita"/>
+    <property name="IconThemeName" type="string" value="elementary-xfce-dark"/>
   </property>
   <property name="Gtk" type="empty">
     <property name="CursorThemeName" type="string" value="Adwaita"/>
     <property name="FontName" type="string" value="Sans 10"/>
+    <property name="DecorationLayout" type="string" value="minimize,maximize,close:"/>
+  </property>
+</channel>
+EOF
+
+cat >/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="theme" type="string" value="EonLux-Window"/>
+    <property name="button_layout" type="string" value="HMC|"/>
+    <property name="titleless_maximize" type="bool" value="false"/>
   </property>
 </channel>
 EOF
@@ -40,13 +53,7 @@ if [ -f /etc/xdg/gtk-3.0/gtk.css ]; then
   cp -f /etc/xdg/gtk-3.0/gtk.css /etc/skel/.config/gtk-3.0/gtk.css
 fi
 cp -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
-
-if [ -d /home/user ]; then
-  mkdir -p /home/user/.config/gtk-3.0 /home/user/.config/xfce4/xfconf/xfce-perchannel-xml
-  [ -f /etc/xdg/gtk-3.0/gtk.css ] && cp -f /etc/xdg/gtk-3.0/gtk.css /home/user/.config/gtk-3.0/gtk.css
-  cp -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml /home/user/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
-  chown -R 1000:1000 /home/user/.config 2>/dev/null || true
-fi
+cp -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
 
 # 3. Gera e aplica o wallpaper oficial do EonLux via script Python
 if [ -f /usr/local/bin/eonlux-apply-wallpaper ]; then
@@ -55,14 +62,33 @@ if [ -f /usr/local/bin/eonlux-apply-wallpaper ]; then
 fi
 
 if [ -d /home/user ] && [ -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml ]; then
+  mkdir -p /home/user/.config/xfce4/xfconf/xfce-perchannel-xml
   cp -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml /home/user/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
-  chown -R 1000:1000 /home/user/.config 2>/dev/null || true
 fi
 
-# 4. Permissões finais de scripts e autostart
+# 4. Permissões finais dos executáveis e arquivos de autostart
 if [ -d /usr/local/bin ]; then
   chmod +x /usr/local/bin/eonlux-* 2>/dev/null || true
 fi
+
 if [ -d /etc/xdg/autostart ]; then
-  chmod +x /etc/xdg/autostart/eonlux-*.desktop 2>/dev/null || true
+  chmod 644 /etc/xdg/autostart/eonlux-*.desktop 2>/dev/null || true
+fi
+
+# 5. Inicializa o tema visual padrão (EonLux Padrão Azul) e os botões triangulares do XFWM4
+if [ -x /usr/local/bin/eonlux-theme-manager ]; then
+  HOME=/etc/skel python3 /usr/local/bin/eonlux-theme-manager eonlux-default || true
+  if [ -d /home/user ]; then
+    HOME=/home/user python3 /usr/local/bin/eonlux-theme-manager eonlux-default || true
+  fi
+elif [ -x /usr/local/bin/eonlux-apply-xfwm4-theme ]; then
+  HOME=/etc/skel python3 /usr/local/bin/eonlux-apply-xfwm4-theme || true
+  if [ -d /home/user ]; then
+    HOME=/home/user python3 /usr/local/bin/eonlux-apply-xfwm4-theme || true
+  fi
+fi
+
+# 6. Garante propriedade correta dos arquivos em /home/user caso já exista no chroot
+if [ -d /home/user ]; then
+  chown -R 1000:1000 /home/user/.config /home/user/.local 2>/dev/null || true
 fi
