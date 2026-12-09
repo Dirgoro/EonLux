@@ -3,7 +3,7 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-echo "[EonLux] Gerando fundo vetorial de circuitos e configurando Plymouth (hook 094)..."
+echo "[EonLux] Gerando fundo vetorial de circuitos e configurando Plymouth no initramfs (hook 094)..."
 
 THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
 mkdir -p "$THEME_DIR"
@@ -35,7 +35,6 @@ def draw_background(path: str):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     cr = cairo.Context(surf)
 
-    # Gradiente base claro (branco gelo -> cinza azulado muito suave)
     grad = cairo.LinearGradient(0, 0, W, H)
     grad.add_color_stop_rgb(0.0, 0.965, 0.976, 0.984)
     grad.add_color_stop_rgb(0.5, 0.933, 0.953, 0.965)
@@ -44,7 +43,6 @@ def draw_background(path: str):
     cr.rectangle(0, 0, W, H)
     cr.fill()
 
-    # Facetas geométricas diagonais sutis nos cantos
     facets = [
         ([(0, H * 0.48), (W * 0.31, H), (0, H)], (0.84, 0.88, 0.91, 0.45)),
         ([(0, H * 0.72), (W * 0.22, H), (0, H)], (0.80, 0.85, 0.89, 0.40)),
@@ -59,7 +57,6 @@ def draw_background(path: str):
         cr.close_path()
         cr.fill()
 
-    # Grade técnica sutil nas áreas de circuito (canto inferior esquerdo e superior direito)
     cr.set_source_rgba(0.68, 0.74, 0.79, 0.22)
     cr.set_line_width(1.0)
     step = 48
@@ -78,9 +75,7 @@ def draw_background(path: str):
         cr.line_to(W, y)
     cr.stroke()
 
-    # Trilhas de circuito (PCB) em cinza-ardósia com ângulos de 45° e 90°
     traces = [
-        # Inferior esquerdo
         ([(0, 810), (190, 810), (255, 745), (335, 745)], 2.2, (0.34, 0.39, 0.44, 0.85)),
         ([(0, 835), (210, 835), (275, 770), (390, 655)], 2.4, (0.28, 0.33, 0.38, 0.90)),
         ([(0, 860), (235, 860), (320, 775), (520, 775), (565, 730), (710, 730)], 1.8, (0.42, 0.47, 0.52, 0.75)),
@@ -90,7 +85,6 @@ def draw_background(path: str):
         ([(260, 1080), (260, 910), (390, 780)], 2.3, (0.30, 0.35, 0.40, 0.88)),
         ([(340, 845), (580, 845), (630, 895), (860, 895)], 1.7, (0.42, 0.47, 0.52, 0.75)),
         ([(365, 820), (540, 820), (585, 865), (780, 865)], 1.5, (0.48, 0.53, 0.58, 0.68)),
-        # Superior direito
         ([(W, 250), (1740, 250), (1675, 315), (1560, 315)], 2.2, (0.34, 0.39, 0.44, 0.85)),
         ([(W, 225), (1715, 225), (1630, 310), (1440, 195)], 2.4, (0.28, 0.33, 0.38, 0.90)),
         ([(W, 280), (1765, 280), (1680, 365), (1490, 365), (1380, 475)], 1.8, (0.42, 0.47, 0.52, 0.75)),
@@ -111,12 +105,10 @@ def draw_background(path: str):
             cr.line_to(*p)
         cr.stroke()
 
-        # Pequeno terminal circular nas pontas
         ex, ey = pts[-1]
         cr.arc(ex, ey, 3.2, 0, math.tau)
         cr.fill()
 
-    # Anéis concêntricos técnicos ao redor dos 2 nós principais
     hubs = [(390, 655), (1440, 195)]
     for hx, hy in hubs:
         for r, alpha in [(18, 0.35), (28, 0.24), (38, 0.16)]:
@@ -150,6 +142,26 @@ draw_background(os.path.join(out_dir, "bg-circuit.png"))
 draw_node_glow(os.path.join(out_dir, "node-glow.png"))
 PYEOF
 
+# Garante inicialização imediata do framebuffer/DRM no initramfs (VM e hardware real)
+mkdir -p /etc/initramfs-tools/conf.d
+cat >/etc/initramfs-tools/conf.d/eonlux-plymouth.conf <<'EOF'
+FRAMEBUFFER=y
+EOF
+
+mkdir -p /etc/initramfs-tools
+touch /etc/initramfs-tools/modules
+for mod in drm drm_kms_helper vmwgfx bochs simpledrm i915 radeon amdgpu nouveau; do
+  grep -qxF "$mod" /etc/initramfs-tools/modules || echo "$mod" >> /etc/initramfs-tools/modules
+done
+
+mkdir -p /etc/plymouth
+cat >/etc/plymouth/plymouthd.conf <<'EOF'
+[Daemon]
+Theme=eonlux-legacy
+ShowDelay=0
+DeviceTimeout=5
+EOF
+
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
   plymouth-set-default-theme -R eonlux-legacy 2>/dev/null || plymouth-set-default-theme eonlux-legacy 2>/dev/null || true
 elif command -v update-alternatives >/dev/null 2>&1; then
@@ -158,5 +170,5 @@ elif command -v update-alternatives >/dev/null 2>&1; then
 fi
 
 if command -v update-initramfs >/dev/null 2>&1; then
-  update-initramfs -u 2>/dev/null || true
+  update-initramfs -u -k all 2>/dev/null || update-initramfs -u 2>/dev/null || true
 fi
