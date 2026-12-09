@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=EonLux Legacy
+Description=Tela de boot do EonLux Legacy com barra de progresso animada em azul e ciano
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/eonlux-legacy
+ScriptFile=/usr/share/plymouth/themes/eonlux-legacy/eonlux-legacy.script
