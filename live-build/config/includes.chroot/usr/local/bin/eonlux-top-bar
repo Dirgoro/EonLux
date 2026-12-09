@@ -2,10 +2,9 @@
 """
 EonLux Top Bar (GTK3 + Cairo)
 Barra superior totalmente transparente, sem bordas nem divisórias, contendo apenas:
-- Esquerda: logotipo oficial do sistema que abre uma janela de pesquisa logo abaixo
+- Esquerda: logotipo oficial do sistema que abre a pesquisa logo abaixo
 - Centro: data no formato brasileiro (ex.: quarta-feira, 09, dezembro)
-- Direita: relógio 24h com sincronização de tempo pela internet ativa
-Adapta a cor do texto (clara em fundo escuro / escura em fundo claro).
+- Direita: relógio 24h
 """
 
 import datetime
@@ -14,6 +13,7 @@ import locale
 import os
 import shutil
 import subprocess
+import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -22,30 +22,17 @@ from gi.repository import Gdk, GLib, Gtk
 
 
 LAUNCHPAD_BIN = "/usr/local/bin/eonlux-launchpad"
+BAR_HEIGHT = 30
 
 MESES_PT = {
-    1: "janeiro",
-    2: "fevereiro",
-    3: "março",
-    4: "abril",
-    5: "maio",
-    6: "junho",
-    7: "julho",
-    8: "agosto",
-    9: "setembro",
-    10: "outubro",
-    11: "novembro",
-    12: "dezembro",
+    1: "janeiro", 2: "fevereiro", 3: "março", 4: "abril",
+    5: "maio", 6: "junho", 7: "julho", 8: "agosto",
+    9: "setembro", 10: "outubro", 11: "novembro", 12: "dezembro",
 }
 
 DIAS_PT = {
-    0: "segunda-feira",
-    1: "terça-feira",
-    2: "quarta-feira",
-    3: "quinta-feira",
-    4: "sexta-feira",
-    5: "sábado",
-    6: "domingo",
+    0: "segunda-feira", 1: "terça-feira", 2: "quarta-feira",
+    3: "quinta-feira", 4: "sexta-feira", 5: "sábado", 6: "domingo",
 }
 
 LOGO_CANDIDATES = [
@@ -84,48 +71,33 @@ def resolve_logo_path():
 
 
 def detect_dark_background() -> bool:
-    """Estima se o fundo no topo é escuro (True) ou claro (False) a partir do wallpaper."""
-    wallpaper_candidates = [
+    for wp in (
         "/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg",
         "/usr/share/backgrounds/eonlux/eonlux-wallpaper.png",
-    ]
-    wp = next((p for p in wallpaper_candidates if os.path.isfile(p)), None)
-    if not wp:
-        return True
-    try:
-        pixbuf = Gdk.Pixbuf.new_from_file(wp)
-        w = pixbuf.get_width()
-        h = pixbuf.get_height()
-        if w <= 0 or h <= 0:
-            return True
-        sample_h = max(1, min(h, int(h * 0.12)))
-        crop = pixbuf.new_subpixbuf(0, 0, w, sample_h).scale_simple(16, 4, Gdk.InterpType.BILINEAR)
-        pixels = crop.get_pixels()
-        n_channels = crop.get_n_channels()
-        rowstride = crop.get_rowstride()
-        total_lum = 0.0
-        count = 0
-        for y in range(4):
-            row_start = y * rowstride
-            for x in range(16):
-                idx = row_start + x * n_channels
-                r = pixels[idx]
-                g = pixels[idx + 1]
-                b = pixels[idx + 2]
-                lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-                total_lum += lum
-                count += 1
-        avg_lum = total_lum / max(1, count)
-        return avg_lum < 140.0
-    except Exception:
-        return True
+    ):
+        if os.path.isfile(wp):
+            try:
+                pixbuf = Gdk.Pixbuf.new_from_file(wp)
+                w, h = pixbuf.get_width(), pixbuf.get_height()
+                if w > 0 and h > 0:
+                    sample_h = max(1, min(h, int(h * 0.12)))
+                    crop = pixbuf.new_subpixbuf(0, 0, w, sample_h).scale_simple(16, 4, Gdk.InterpType.BILINEAR)
+                    pixels = crop.get_pixels()
+                    n_ch = crop.get_n_channels()
+                    stride = crop.get_rowstride()
+                    total = 0.0
+                    for y in range(4):
+                        for x in range(16):
+                            idx = y * stride + x * n_ch
+                            total += 0.2126 * pixels[idx] + 0.7152 * pixels[idx + 1] + 0.0722 * pixels[idx + 2]
+                    return (total / 64.0) < 140.0
+            except Exception:
+                pass
+    return True
 
 
 def format_br_date(now: datetime.datetime) -> str:
-    dia_semana = DIAS_PT.get(now.weekday(), "")
-    dia_num = f"{now.day:02d}"
-    mes_nome = MESES_PT.get(now.month, "")
-    return f"{dia_semana}, {dia_num}, {mes_nome}"
+    return f"{DIAS_PT.get(now.weekday(), '')}, {now.day:02d}, {MESES_PT.get(now.month, '')}"
 
 
 class QuickSearchPopup(Gtk.Window):
@@ -159,9 +131,7 @@ class QuickSearchPopup(Gtk.Window):
         provider = Gtk.CssProvider()
         provider.load_from_data(css)
         Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(),
-            provider,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
         self.get_style_context().add_class("eonlux-quick-search")
 
@@ -219,11 +189,16 @@ class EonluxTopBar(Gtk.Window):
         self.set_app_paintable(True)
         self.set_accept_focus(False)
         self.set_focus_on_map(False)
+        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.stick()
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
-        if visual and screen.is_composited():
+        if visual:
             self.set_visual(visual)
+
+        self.connect("draw", self._on_draw_transparent)
+        self.connect("realize", self._on_realize_strut)
 
         self.is_dark = detect_dark_background()
         self.popup_win = None
@@ -231,7 +206,7 @@ class EonluxTopBar(Gtk.Window):
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(),
             self.css_provider,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+            Gtk.STYLE_PROVIDER_PRIORITY_USER,
         )
         self._apply_theme_css()
         self._build_ui()
@@ -241,13 +216,48 @@ class EonluxTopBar(Gtk.Window):
         GLib.timeout_add_seconds(1, self._refresh_clock)
         GLib.timeout_add_seconds(15, self._refresh_contrast)
 
+    def _on_draw_transparent(self, _widget, cr):
+        cr.save()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.0)
+        cr.paint()
+        cr.restore()
+        return False
+
+    def _on_realize_strut(self, _widget):
+        gdk_win = self.get_window()
+        if not gdk_win:
+            return
+        display = Gdk.Display.get_default()
+        monitor = display.get_primary_monitor() if display else None
+        width = monitor.get_geometry().width if monitor else 1920
+        try:
+            Gdk.property_change(
+                gdk_win,
+                Gdk.Atom.intern("_NET_WM_STRUT", False),
+                Gdk.Atom.intern("CARDINAL", False),
+                32,
+                Gdk.PropMode.REPLACE,
+                [0, 0, BAR_HEIGHT, 0],
+            )
+            Gdk.property_change(
+                gdk_win,
+                Gdk.Atom.intern("_NET_WM_STRUT_PARTIAL", False),
+                Gdk.Atom.intern("CARDINAL", False),
+                32,
+                Gdk.PropMode.REPLACE,
+                [0, 0, BAR_HEIGHT, 0, 0, 0, 0, 0, 0, width - 1, 0, 0],
+            )
+        except Exception:
+            pass
+
     def _apply_theme_css(self):
         if self.is_dark:
             fg = "rgba(244, 249, 255, 0.96)"
-            hover_bg = "rgba(255, 255, 255, 0.08)"
+            hover_bg = "rgba(255, 255, 255, 0.10)"
         else:
             fg = "rgba(10, 20, 36, 0.96)"
-            hover_bg = "rgba(0, 0, 0, 0.08)"
+            hover_bg = "rgba(0, 0, 0, 0.10)"
 
         css = f"""
         window.eonlux-topbar,
@@ -333,9 +343,8 @@ class EonluxTopBar(Gtk.Window):
         monitor = display.get_primary_monitor() if display else None
         if monitor:
             geom = monitor.get_geometry()
-            height = 30
-            self.set_default_size(geom.width, height)
-            self.resize(geom.width, height)
+            self.set_default_size(geom.width, BAR_HEIGHT)
+            self.resize(geom.width, BAR_HEIGHT)
             self.move(geom.x, geom.y)
 
     def _refresh_clock(self) -> bool:
