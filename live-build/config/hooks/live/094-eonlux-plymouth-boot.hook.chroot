@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+echo "[EonLux] Configurando tema Plymouth com barra de progresso animada (hook 094)..."
+
+THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
+mkdir -p "$THEME_DIR"
+
+# Copia o logo do sistema para dentro do tema se existir
+for logo_src in \
+  "/usr/share/pixmaps/eonlux-logo.png" \
+  "/usr/share/eonlux/logo.png" \
+  "/usr/share/icons/hicolor/256x256/apps/eonlux-logo.png"
+do
+  if [ -f "$logo_src" ]; then
+    cp -f "$logo_src" "$THEME_DIR/logo.png"
+    break
+  fi
+done
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+  plymouth-set-default-theme -R eonlux-legacy 2>/dev/null || plymouth-set-default-theme eonlux-legacy 2>/dev/null || true
+elif command -v update-alternatives >/dev/null 2>&1; then
+  update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth "$THEME_DIR/eonlux-legacy.plymouth" 100 2>/dev/null || true
+  update-alternatives --set default.plymouth "$THEME_DIR/eonlux-legacy.plymouth" 2>/dev/null || true
+fi
+
+if command -v update-initramfs >/dev/null 2>&1; then
+  update-initramfs -u 2>/dev/null || true
+fi
