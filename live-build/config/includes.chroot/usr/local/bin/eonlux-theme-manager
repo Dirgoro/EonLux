@@ -1,0 +1,49 @@
+css = f"""/* EonLux Theme Manager - Gerado automaticamente */
+@define-color theme_bg_color {cfg['bg']};
+@define-color theme_base_color {cfg['surface']};
+@define-color theme_fg_color {cfg['fg']};
+@define-color theme_selected_bg_color {cfg['accent']};
+@define-color theme_selected_fg_color #FFFFFF;
+@define-color borders {cfg['border']};
+
+window, dialog, .background {{
+    background-color: {cfg['bg']};
+    color: {cfg['fg']};
+}}
+
+view, textview, iconview, treeview.view, .view {{
+    background-color: {cfg['surface']};
+    color: {cfg['fg']};
+}}
+
+headerbar, .titlebar {{
+    background-color: {cfg['title_active']};
+    color: {cfg['fg']};
+    border-bottom: 1px solid {cfg['border']};
+}}
+
+headerbar:backdrop, .titlebar:backdrop {{
+    background-color: {cfg['title_inactive']};
+}}
+
+/* Triângulos personalizados para Minimizar (baixo) e Maximizar (cima) em janelas CSD/GTK3 */
+headerbar button.titlebutton.minimize image,
+.titlebar button.titlebutton.minimize image {{
+    -gtk-icon-source: -gtk-icontheme("pan-down-symbolic");
+}}
+
+headerbar button.titlebutton.maximize image,
+.titlebar button.titlebutton.maximize image {{
+    -gtk-icon-source: -gtk-icontheme("pan-up-symbolic");
+}}
+
+headerbar button.titlebutton:hover,
+.titlebar button.titlebutton:hover {{
+    color: {cfg['accent']};
+}}
+
+button:checked, button:active, switch:checked slider, checkbutton check:checked {{
+    background-color: {cfg['accent']};
+    border-color: {cfg['accent']};
+}}
+"""
