@@ -23,13 +23,14 @@ firmware-sof-signed
 pavucontrol
 
 # Video, Aceleracao Grafica, Energia e Sensores
-xserver-xorg-video-all
 libgl1-mesa-dri
 mesa-vulkan-drivers
 mesa-utils
 pciutils
 usbutils
 lm-sensors
+smartmontools
+nvme-cli
 acpi
 upower
 
