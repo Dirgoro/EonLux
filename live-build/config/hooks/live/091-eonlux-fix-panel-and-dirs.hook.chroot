@@ -3,9 +3,8 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-echo "[EonLux] Corrigindo configuração do xfce4-panel (plugin trash) e pastas do usuário..."
+echo "[EonLux] Ajustando xfce4-panel (removendo plugin trash e painel inferior nativo) e pastas do usuário..."
 
-# 1. Remove entradas quebradas de plugin 'trash' nos XMLs do xfce4-panel
 for xml_dir in \
   "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" \
   "/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml" \
@@ -23,6 +22,7 @@ try:
     root = tree.getroot()
     changed = False
 
+    # 1. Remove referências quebradas ao plugin 'trash'
     for parent in root.iter():
         to_remove = []
         for child in list(parent):
@@ -34,6 +34,20 @@ try:
             parent.remove(item)
             changed = True
 
+    # 2. Mantém apenas o painel superior (panel-1) e remove painéis inferiores nativos (panel-2, etc.)
+    panels_prop = root.find("./property[@name='panels']")
+    if panels_prop is not None:
+        panels_to_remove = []
+        for child in list(panels_prop):
+            pname = child.attrib.get("name", "")
+            if pname.startswith("panel-") and pname != "panel-1":
+                panels_to_remove.append(child)
+            elif child.tag == "value" and child.attrib.get("value") not in (None, "1"):
+                panels_to_remove.append(child)
+        for item in panels_to_remove:
+            panels_prop.remove(item)
+            changed = True
+
     if changed:
         ET.indent(tree, space="  ")
         tree.write(path, encoding="utf-8", xml_declaration=True)
@@ -43,7 +57,7 @@ PYEOF
   fi
 done
 
-# 2. Traduz/atualiza diretórios do usuário para pt_BR (Área de trabalho, Documentos, etc.)
+# Atualiza diretórios padrão do usuário em pt_BR
 export LC_ALL=pt_BR.UTF-8
 export LANG=pt_BR.UTF-8
 
