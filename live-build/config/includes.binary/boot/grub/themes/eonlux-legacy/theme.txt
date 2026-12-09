@@ -9,19 +9,30 @@ terminal-top: "0"
 terminal-width: "100%"
 terminal-height: "100%"
 
+# Logotipo orbital centralizado acima do retângulo
++ image {
+    left = 50%-80
+    top = 10%
+    width = 160
+    height = 160
+    file = "logo.png"
+}
+
+# Nome do sistema entre o logotipo e o retângulo
 + label {
     left = 24%
-    top = 24%
+    top = 26%
     width = 52%
     align = "center"
     text = "EONLUX LEGACY"
-    font = "Sans Bold 22"
+    font = "Sans Bold 20"
     color = "#FFFFFF"
 }
 
+# Retângulo com as opções do sistema
 + boot_menu {
     left = 24%
-    top = 31%
+    top = 32%
     width = 52%
     height = 46%
     item_font = "Sans Regular 14"
@@ -40,7 +51,7 @@ terminal-height: "100%"
 
 + label {
     left = 24%
-    top = 80%
+    top = 81%
     width = 52%
     align = "center"
     text = "Use as setas para navegar e pressione Enter para iniciar"
@@ -51,7 +62,7 @@ terminal-height: "100%"
 + progress_bar {
     id = "__timeout__"
     left = 24%
-    top = 84%
+    top = 85%
     width = 52%
     height = 10
     fg_color = "#29C5FF"
