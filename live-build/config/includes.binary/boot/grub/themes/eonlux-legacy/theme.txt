@@ -1,80 +1,62 @@
-# ==========================================================================
-# EonLux Legacy — GRUB2 Bootloader Theme
-# ==========================================================================
+# Tema GRUB EonLux Legacy
+desktop-image: "eonlux-boot-bg.png"
+desktop-color: "#020B18"
 
 title-text: ""
-desktop-color: "#020B18"
-desktop-image: "eonlux-boot-bg.png"
-terminal-font: "DejaVu Sans Mono 13"
+terminal-font: "Fixed Regular 13"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
 
-# Logo / Identidade do sistema no topo da tela inicial
 + label {
-    top = 7%
-    left = 0%
-    width = 100%
+    left = 24%
+    top = 24%
+    width = 52%
     align = "center"
     text = "EONLUX LEGACY"
-    color = "#29C5FF"
-    font = "DejaVu Sans Bold 28"
+    font = "Sans Bold 22"
+    color = "#FFFFFF"
 }
 
-+ label {
-    top = 13%
-    left = 0%
-    width = 100%
-    align = "center"
-    text = "Selecione como deseja iniciar o sistema"
-    color = "#E6F4FF"
-    font = "DejaVu Sans Regular 14"
-}
-
-+ image {
-    top = 18%
-    left = 50% - 48
-    width = 96
-    height = 96
-    file = "eonlux-logo.png"
-}
-
-# Menu principal (Modo Live / Instalacao)
 + boot_menu {
-    left = 20%
-    top = 34%
-    width = 60%
-    height = 42%
-    item_font = "DejaVu Sans Bold 15"
-    selected_item_font = "DejaVu Sans Bold 15"
-    item_color = "#E6F4FF"
+    left = 24%
+    top = 31%
+    width = 52%
+    height = 46%
+    item_font = "Sans Regular 14"
+    item_color = "#D6ECFF"
     selected_item_color = "#FFFFFF"
-    selected_item_bg_color = "#0066CC"
-    item_height = 42
+    selected_item_font = "Sans Bold 14"
+    icon_width = 24
+    icon_height = 24
+    item_icon_space = 12
+    item_height = 38
     item_padding = 12
-    item_spacing = 8
-    icon_width = 0
-    icon_height = 0
-    scrollbar = false
+    item_spacing = 6
+    menu_pixmap_style = "menu_*.png"
+    selected_item_pixmap_style = "select_*.png"
 }
 
-# Rodape com atalhos de navegacao
 + label {
-    top = 84%
-    left = 0%
-    width = 100%
+    left = 24%
+    top = 80%
+    width = 52%
     align = "center"
-    text = "Setas: Navegar   |   Enter: Iniciar   |   E: Editar opcoes   |   C: Console GRUB"
-    color = "#94B8D8"
-    font = "DejaVu Sans Regular 12"
+    text = "Use as setas para navegar e pressione Enter para iniciar"
+    font = "Sans Regular 12"
+    color = "#EBF5FF"
 }
 
 + progress_bar {
     id = "__timeout__"
-    left = 25%
-    top = 89%
-    width = 50%
+    left = 24%
+    top = 84%
+    width = 52%
     height = 10
     fg_color = "#29C5FF"
-    bg_color = "#061830"
+    bg_color = "#041630"
     border_color = "#29C5FF"
-    text_color = "#E6F4FF"
     text = "@TIMEOUT_NOTIFICATION_SHORT@"
+    text_color = "#FFFFFF"
 }
