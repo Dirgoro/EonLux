@@ -8,6 +8,7 @@ amd64-microcode
 wpasupplicant
 iw
 wireless-tools
+dkms
 linux-headers-amd64
 broadcom-sta-dkms
 bluez
@@ -21,9 +22,13 @@ pipewire-alsa
 firmware-sof-signed
 pavucontrol
 
-# Video, Energia e Sensores
+# Video, Aceleracao Grafica, Energia e Sensores
 xserver-xorg-video-all
+libgl1-mesa-dri
+mesa-vulkan-drivers
 mesa-utils
+pciutils
+usbutils
 lm-sensors
 acpi
 upower
