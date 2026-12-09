@@ -1,0 +1,51 @@
+#!/bin/bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+echo "[EonLux] Configurando transição direta do Plymouth para a área de trabalho (hook 095)..."
+
+# 1. Silencia mensagens do kernel no console (tty1) durante a troca de modo gráfico
+mkdir -p /etc/sysctl.d
+cat >/etc/sysctl.d/99-eonlux-quiet-boot.conf <<'EOF'
+kernel.printk = 0 0 0 0
+EOF
+
+# 2. Faz o Plymouth permanecer na tela até o LightDM assumir o servidor gráfico (sem janela de texto no TTY)
+mkdir -p /etc/systemd/system/lightdm.service.d
+cat >/etc/systemd/system/lightdm.service.d/eonlux-seamless.conf <<'EOF'
+[Unit]
+After=plymouth-quit-wait.service
+Conflicts=plymouth-quit.service
+
+[Service]
+ExecStartPre=-/usr/bin/plymouth deactivate
+EOF
+
+# Evita que o plymouth-quit feche a tela antes do LightDM iniciar
+mkdir -p /etc/systemd/system/plymouth-quit.service.d
+cat >/etc/systemd/system/plymouth-quit.service.d/override.conf <<'EOF'
+[Unit]
+After=lightdm.service
+EOF
+
+# 3. Evita limpeza/exibição de prompt de texto no tty1 durante a inicialização gráfica
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+cat >/etc/systemd/system/getty@tty1.service.d/noclear.conf <<'EOF'
+[Service]
+TTYVTDisallocate=no
+EOF
+
+# 4. Garante autologin imediato no LightDM para ir direto para o XFCE sem tela de login
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat >/etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf <<'EOF'
+[Seat:*]
+autologin-user=user
+autologin-user-timeout=0
+user-session=xfce
+greeter-hide-users=true
+EOF
+
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl daemon-reload 2>/dev/null || true
+fi
