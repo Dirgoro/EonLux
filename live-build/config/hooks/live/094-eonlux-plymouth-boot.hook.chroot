@@ -3,12 +3,12 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-echo "[EonLux] Configurando tema Plymouth com barra de progresso animada (hook 094)..."
+echo "[EonLux] Gerando fundo vetorial de circuitos e configurando Plymouth (hook 094)..."
 
 THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
 mkdir -p "$THEME_DIR"
 
-# Copia o logo do sistema para dentro do tema se existir
+# Copia o logotipo oficial do sistema se disponível
 for logo_src in \
   "/usr/share/pixmaps/eonlux-logo.png" \
   "/usr/share/eonlux/logo.png" \
@@ -19,6 +19,136 @@ do
     break
   fi
 done
+
+# Gera bg-circuit.png (1920x1080) e node-glow.png com Cairo
+python3 - "$THEME_DIR" <<'PYEOF'
+import math
+import os
+import sys
+import cairo
+
+out_dir = sys.argv[1]
+W, H = 1920, 1080
+
+
+def draw_background(path: str):
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    cr = cairo.Context(surf)
+
+    # Gradiente base claro (branco gelo -> cinza azulado muito suave)
+    grad = cairo.LinearGradient(0, 0, W, H)
+    grad.add_color_stop_rgb(0.0, 0.965, 0.976, 0.984)
+    grad.add_color_stop_rgb(0.5, 0.933, 0.953, 0.965)
+    grad.add_color_stop_rgb(1.0, 0.898, 0.925, 0.945)
+    cr.set_source(grad)
+    cr.rectangle(0, 0, W, H)
+    cr.fill()
+
+    # Facetas geométricas diagonais sutis nos cantos
+    facets = [
+        ([(0, H * 0.48), (W * 0.31, H), (0, H)], (0.84, 0.88, 0.91, 0.45)),
+        ([(0, H * 0.72), (W * 0.22, H), (0, H)], (0.80, 0.85, 0.89, 0.40)),
+        ([(W * 0.52, 0), (W, 0), (W, H * 0.56)], (0.85, 0.89, 0.92, 0.42)),
+        ([(W * 0.72, 0), (W, 0), (W, H * 0.36)], (0.81, 0.86, 0.90, 0.38)),
+    ]
+    for pts, rgba in facets:
+        cr.set_source_rgba(*rgba)
+        cr.move_to(*pts[0])
+        for p in pts[1:]:
+            cr.line_to(*p)
+        cr.close_path()
+        cr.fill()
+
+    # Grade técnica sutil nas áreas de circuito (canto inferior esquerdo e superior direito)
+    cr.set_source_rgba(0.68, 0.74, 0.79, 0.22)
+    cr.set_line_width(1.0)
+    step = 48
+    for x in range(0, int(W * 0.42), step):
+        cr.move_to(x, H * 0.45)
+        cr.line_to(x, H)
+    for y in range(int(H * 0.45), H, step):
+        cr.move_to(0, y)
+        cr.line_to(W * 0.42, y)
+
+    for x in range(int(W * 0.56), W, step):
+        cr.move_to(x, 0)
+        cr.line_to(x, H * 0.58)
+    for y in range(0, int(H * 0.58), step):
+        cr.move_to(W * 0.56, y)
+        cr.line_to(W, y)
+    cr.stroke()
+
+    # Trilhas de circuito (PCB) em cinza-ardósia com ângulos de 45° e 90°
+    traces = [
+        # Inferior esquerdo
+        ([(0, 810), (190, 810), (255, 745), (335, 745)], 2.2, (0.34, 0.39, 0.44, 0.85)),
+        ([(0, 835), (210, 835), (275, 770), (390, 655)], 2.4, (0.28, 0.33, 0.38, 0.90)),
+        ([(0, 860), (235, 860), (320, 775), (520, 775), (565, 730), (710, 730)], 1.8, (0.42, 0.47, 0.52, 0.75)),
+        ([(0, 785), (145, 785), (145, 560)], 1.6, (0.45, 0.50, 0.55, 0.70)),
+        ([(175, 785), (175, 520)], 1.8, (0.38, 0.43, 0.48, 0.78)),
+        ([(205, 760), (205, 480)], 1.5, (0.48, 0.53, 0.58, 0.68)),
+        ([(260, 1080), (260, 910), (390, 780)], 2.3, (0.30, 0.35, 0.40, 0.88)),
+        ([(340, 845), (580, 845), (630, 895), (860, 895)], 1.7, (0.42, 0.47, 0.52, 0.75)),
+        ([(365, 820), (540, 820), (585, 865), (780, 865)], 1.5, (0.48, 0.53, 0.58, 0.68)),
+        # Superior direito
+        ([(W, 250), (1740, 250), (1675, 315), (1560, 315)], 2.2, (0.34, 0.39, 0.44, 0.85)),
+        ([(W, 225), (1715, 225), (1630, 310), (1440, 195)], 2.4, (0.28, 0.33, 0.38, 0.90)),
+        ([(W, 280), (1765, 280), (1680, 365), (1490, 365), (1380, 475)], 1.8, (0.42, 0.47, 0.52, 0.75)),
+        ([(1570, 0), (1570, 145), (1510, 205)], 1.9, (0.36, 0.41, 0.46, 0.82)),
+        ([(1710, 270), (1710, 560), (1755, 605), (1755, 720)], 2.1, (0.32, 0.37, 0.42, 0.86)),
+        ([(1738, 295), (1738, 530), (1785, 577), (1785, 690)], 1.6, (0.45, 0.50, 0.55, 0.72)),
+        ([(1435, 195), (1260, 195), (1205, 250), (985, 250)], 1.8, (0.40, 0.45, 0.50, 0.78)),
+        ([(1410, 165), (1285, 165), (1235, 215), (1080, 215)], 1.5, (0.48, 0.53, 0.58, 0.68)),
+    ]
+
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+    for pts, lw, rgba in traces:
+        cr.set_source_rgba(*rgba)
+        cr.set_line_width(lw)
+        cr.move_to(*pts[0])
+        for p in pts[1:]:
+            cr.line_to(*p)
+        cr.stroke()
+
+        # Pequeno terminal circular nas pontas
+        ex, ey = pts[-1]
+        cr.arc(ex, ey, 3.2, 0, math.tau)
+        cr.fill()
+
+    # Anéis concêntricos técnicos ao redor dos 2 nós principais
+    hubs = [(390, 655), (1440, 195)]
+    for hx, hy in hubs:
+        for r, alpha in [(18, 0.35), (28, 0.24), (38, 0.16)]:
+            cr.set_source_rgba(0.35, 0.45, 0.52, alpha)
+            cr.set_line_width(1.1)
+            cr.arc(hx, hy, r, 0, math.tau)
+            cr.stroke()
+
+    surf.write_to_png(path)
+
+
+def draw_node_glow(path: str):
+    size = 64
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+    cr = cairo.Context(surf)
+    cx = cy = size / 2.0
+
+    rad = cairo.RadialGradient(cx, cy, 2.0, cx, cy, size / 2.0)
+    rad.add_color_stop_rgba(0.0, 0.75, 0.96, 1.00, 1.00)
+    rad.add_color_stop_rgba(0.28, 0.16, 0.77, 1.00, 0.85)
+    rad.add_color_stop_rgba(0.62, 0.16, 0.77, 1.00, 0.28)
+    rad.add_color_stop_rgba(1.0, 0.16, 0.77, 1.00, 0.00)
+
+    cr.set_source(rad)
+    cr.arc(cx, cy, size / 2.0, 0, math.tau)
+    cr.fill()
+    surf.write_to_png(path)
+
+
+draw_background(os.path.join(out_dir, "bg-circuit.png"))
+draw_node_glow(os.path.join(out_dir, "node-glow.png"))
+PYEOF
 
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
   plymouth-set-default-theme -R eonlux-legacy 2>/dev/null || plymouth-set-default-theme eonlux-legacy 2>/dev/null || true
