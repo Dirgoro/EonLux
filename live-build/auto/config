@@ -3,15 +3,26 @@ set -e
 
 lb config noauto \
   --mode debian \
+  --system live \
+  --architectures amd64 \
   --distribution trixie \
-  --architecture amd64 \
   --archive-areas "main contrib non-free non-free-firmware" \
-  --binary-images iso-hybrid \
-  --debian-installer false \
+  --security false \
+  --updates true \
+  --backports false \
   --apt-recommends false \
-  --memtest none \
+  --apt-indices false \
+  --binary-images iso-hybrid \
+  --bootloaders "grub-efi grub-pc syslinux" \
+  --chroot-filesystem squashfs \
+  --compression xz \
+  --debian-installer live \
+  --debian-installer-gui true \
   --iso-application "EonLux Legacy" \
   --iso-publisher "EonLux Project" \
-  --iso-volume "EonLux-Legacy-13" \
-  --bootappend-live "boot=live components quiet splash loglevel=0 systemd.show_status=false vt.global_cursor_default=0 locales=pt_BR.UTF-8 keyboard-layouts=br" \
+  --iso-volume "EONLUX_LEGACY" \
+  --linux-flavours amd64 \
+  --memtest memtest86+ \
+  --win32-loader false \
+  --bootappend-live "boot=live components username=user hostname=eonlux locales=pt_BR.UTF-8 keyboard-layouts=br quiet splash loglevel=0 systemd.show_status=false vt.global_cursor_default=0 plymouth.enable=1" \
   "${@}"
