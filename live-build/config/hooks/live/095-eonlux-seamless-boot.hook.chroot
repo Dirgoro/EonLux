@@ -9,12 +9,13 @@ echo "[EonLux] Ajustando autologin do Debian Live e transição direta do Plymou
 rm -f /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf
 rm -rf /etc/systemd/system/getty@tty1.service.d/autologin.conf
 
-# 2. Define sessão padrão XFCE para o live-config
+# 2. Define usuário e sessão padrão XFCE para o live-config
 mkdir -p /etc/live/config.conf.d
 cat >/etc/live/config.conf.d/10-eonlux-live.conf <<'EOF'
 LIVE_USERNAME="user"
 LIVE_USER_FULLNAME="EonLux User"
 LIVE_HOSTNAME="eonlux"
+LIVE_X_SESSION_MANAGER="/usr/bin/startxfce4"
 LIVE_USER_DEFAULT_GROUPS="audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth sudo"
 EOF
 
@@ -24,15 +25,23 @@ cat >/etc/sysctl.d/99-eonlux-quiet-boot.conf <<'EOF'
 kernel.printk = 0 0 0 0
 EOF
 
-# 4. Transição suave do Plymouth para o LightDM sem derrubar o servidor gráfico
+# 4. Evita deadlock: LightDM sobe logo após live-config e libera o display do Plymouth
 mkdir -p /etc/systemd/system/lightdm.service.d
 cat >/etc/systemd/system/lightdm.service.d/eonlux-seamless.conf <<'EOF'
 [Unit]
-After=live-config.service plymouth-quit-wait.service
+After=live-config.service systemd-user-sessions.service
 Wants=live-config.service
 
 [Service]
 ExecStartPre=-/usr/bin/plymouth deactivate
+ExecStartPre=-/usr/bin/plymouth quit --retain-splash
+EOF
+
+# Garante que plymouth-quit-wait não bloqueie o multi-user.target indefinidamente
+mkdir -p /etc/systemd/system/plymouth-quit-wait.service.d
+cat >/etc/systemd/system/plymouth-quit-wait.service.d/timeout.conf <<'EOF'
+[Service]
+TimeoutStartSec=5
 EOF
 
 if command -v systemctl >/dev/null 2>&1; then
