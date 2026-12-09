@@ -1,19 +1,15 @@
+# Motor do Debian Live, Sessao e Permissoes
 live-boot
 live-config
 live-config-systemd
 systemd-sysv
+libpam-systemd
+dbus-x11
+dbus-user-session
+polkitd
+pkexec
+sudo
+
+# Tela de Carregamento (Plymouth)
 plymouth
 plymouth-themes
-python3-cairo
-python3-gi
-gir1.2-gtk-3.0
-xorg
-xserver-xorg-video-all
-lightdm
-lightdm-gtk-greeter
-xfce4
-xfce4-session
-xfwm4
-thunar
-dbus-x11
-polkitd
