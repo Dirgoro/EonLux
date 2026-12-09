@@ -13,7 +13,7 @@ lb config noauto \
   --apt-recommends false \
   --apt-indices false \
   --binary-images iso-hybrid \
-  --bootloaders "grub-efi grub-pc syslinux" \
+  --bootloaders "grub-efi grub-pc" \
   --chroot-filesystem squashfs \
   --compression xz \
   --debian-installer live \
