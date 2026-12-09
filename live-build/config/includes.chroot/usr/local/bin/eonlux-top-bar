@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""
+EonLux Top Bar (GTK3 + Cairo)
+Barra superior totalmente transparente, sem bordas nem divisórias, contendo apenas:
+- Esquerda: logotipo oficial do sistema que abre uma janela de pesquisa logo abaixo
+- Centro: data no formato brasileiro (ex.: quarta-feira, 09, dezembro)
+- Direita: relógio 24h com sincronização de tempo pela internet ativa
+Adapta a cor do texto (clara em fundo escuro / escura em fundo claro).
+"""
+
+import datetime
+import glob
+import locale
+import os
+import shutil
+import subprocess
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+
+LAUNCHPAD_BIN = "/usr/local/bin/eonlux-launchpad"
+
+MESES_PT = {
+    1: "janeiro",
+    2: "fevereiro",
+    3: "março",
+    4: "abril",
+    5: "maio",
+    6: "junho",
+    7: "julho",
+    8: "agosto",
+    9: "setembro",
+    10: "outubro",
+    11: "novembro",
+    12: "dezembro",
+}
+
+DIAS_PT = {
+    0: "segunda-feira",
+    1: "terça-feira",
+    2: "quarta-feira",
+    3: "quinta-feira",
+    4: "sexta-feira",
+    5: "sábado",
+    6: "domingo",
+}
+
+LOGO_CANDIDATES = [
+    "/usr/share/icons/hicolor/scalable/apps/eonlux-logo.svg",
+    "/usr/share/icons/hicolor/scalable/apps/eonlux.svg",
+    "/usr/share/icons/hicolor/scalable/places/distributor-logo.svg",
+    "/usr/share/icons/hicolor/256x256/apps/eonlux-logo.png",
+    "/usr/share/icons/hicolor/256x256/apps/eonlux.png",
+    "/usr/share/pixmaps/eonlux-logo.png",
+    "/usr/share/pixmaps/eonlux-logo.svg",
+    "/usr/share/pixmaps/eonlux.png",
+    "/usr/share/pixmaps/eonlux.svg",
+    "/usr/share/eonlux/logo.svg",
+    "/usr/share/eonlux/logo.png",
+]
+
+
+def configure_locale():
+    for loc in ("pt_BR.UTF-8", "C.UTF-8", ""):
+        try:
+            locale.setlocale(locale.LC_TIME, loc)
+            break
+        except locale.Error:
+            continue
+
+
+def resolve_logo_path():
+    for p in LOGO_CANDIDATES:
+        if os.path.isfile(p):
+            return p
+    for pat in ("/usr/share/icons/**/*eonlux*.*", "/usr/share/pixmaps/*eonlux*.*"):
+        for m in sorted(glob.glob(pat, recursive=True)):
+            if os.path.isfile(m) and m.lower().endswith((".svg", ".png")):
+                return m
+    return None
+
+
+def detect_dark_background() -> bool:
+    """Estima se o fundo no topo é escuro (True) ou claro (False) a partir do wallpaper."""
+    wallpaper_candidates = [
+        "/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg",
+        "/usr/share/backgrounds/eonlux/eonlux-wallpaper.png",
+    ]
+    wp = next((p for p in wallpaper_candidates if os.path.isfile(p)), None)
+    if not wp:
+        return True
+    try:
+        pixbuf = Gdk.Pixbuf.new_from_file(wp)
+        w = pixbuf.get_width()
+        h = pixbuf.get_height()
+        if w <= 0 or h <= 0:
+            return True
+        sample_h = max(1, min(h, int(h * 0.12)))
+        crop = pixbuf.new_subpixbuf(0, 0, w, sample_h).scale_simple(16, 4, Gdk.InterpType.BILINEAR)
+        pixels = crop.get_pixels()
+        n_channels = crop.get_n_channels()
+        rowstride = crop.get_rowstride()
+        total_lum = 0.0
+        count = 0
+        for y in range(4):
+            row_start = y * rowstride
+            for x in range(16):
+                idx = row_start + x * n_channels
+                r = pixels[idx]
+                g = pixels[idx + 1]
+                b = pixels[idx + 2]
+                lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                total_lum += lum
+                count += 1
+        avg_lum = total_lum / max(1, count)
+        return avg_lum < 140.0
+    except Exception:
+        return True
+
+
+def format_br_date(now: datetime.datetime) -> str:
+    dia_semana = DIAS_PT.get(now.weekday(), "")
+    dia_num = f"{now.day:02d}"
+    mes_nome = MESES_PT.get(now.month, "")
+    return f"{dia_semana}, {dia_num}, {mes_nome}"
+
+
+class QuickSearchPopup(Gtk.Window):
+    def __init__(self, anchor_x: int, anchor_y: int):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_title("Pesquisa EonLux")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_type_hint(Gdk.WindowTypeHint.POPUP_MENU)
+
+        css = b"""
+        window.eonlux-quick-search {
+            background-color: #071D3E;
+            border: 1px solid #29C5FF;
+            border-radius: 10px;
+        }
+        entry.eonlux-quick-entry {
+            background-color: #020A17;
+            color: #EAF6FF;
+            border: 1px solid #174B82;
+            border-radius: 7px;
+            padding: 6px 10px;
+            min-width: 310px;
+        }
+        entry.eonlux-quick-entry:focus {
+            border-color: #29C5FF;
+        }
+        """
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+        self.get_style_context().add_class("eonlux-quick-search")
+
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        box.set_border_width(8)
+        self.add(box)
+
+        self.entry = Gtk.Entry()
+        self.entry.set_placeholder_text("Digite para buscar apps ou arquivos...")
+        self.entry.get_style_context().add_class("eonlux-quick-entry")
+        self.entry.connect("activate", self._on_submit)
+        box.pack_start(self.entry, True, True, 0)
+
+        self.connect("key-press-event", self._on_key_press)
+        self.connect("focus-out-event", lambda *_: (self.destroy(), False)[1])
+
+        self.show_all()
+        self.move(max(8, anchor_x), max(8, anchor_y))
+        self.entry.grab_focus()
+
+    def _on_key_press(self, _widget, event):
+        if event.keyval == Gdk.KEY_Escape:
+            self.destroy()
+            return True
+        return False
+
+    def _on_submit(self, entry):
+        query = entry.get_text().strip()
+        self.destroy()
+        if os.path.isfile(LAUNCHPAD_BIN):
+            cmd = ["python3", LAUNCHPAD_BIN, "--search"]
+            if query:
+                cmd.extend(["--query", query])
+            try:
+                subprocess.Popen(cmd, start_new_session=True)
+            except Exception:
+                pass
+        elif shutil.which("xfce4-appfinder"):
+            try:
+                subprocess.Popen(["xfce4-appfinder"], start_new_session=True)
+            except Exception:
+                pass
+
+
+class EonluxTopBar(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        configure_locale()
+
+        self.set_title("EonLux Top Bar")
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_app_paintable(True)
+        self.set_accept_focus(False)
+        self.set_focus_on_map(False)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual and screen.is_composited():
+            self.set_visual(visual)
+
+        self.is_dark = detect_dark_background()
+        self.popup_win = None
+        self.css_provider = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            self.css_provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+        self._apply_theme_css()
+        self._build_ui()
+        self._position_top_full_width()
+        self._refresh_clock()
+
+        GLib.timeout_add_seconds(1, self._refresh_clock)
+        GLib.timeout_add_seconds(15, self._refresh_contrast)
+
+    def _apply_theme_css(self):
+        if self.is_dark:
+            fg = "rgba(244, 249, 255, 0.96)"
+            hover_bg = "rgba(255, 255, 255, 0.08)"
+        else:
+            fg = "rgba(10, 20, 36, 0.96)"
+            hover_bg = "rgba(0, 0, 0, 0.08)"
+
+        css = f"""
+        window.eonlux-topbar,
+        box.eonlux-topbar-box {{
+            background-color: transparent;
+            background-image: none;
+            border: none;
+            box-shadow: none;
+        }}
+        button.eonlux-logo-btn {{
+            background-color: transparent;
+            background-image: none;
+            border: none;
+            box-shadow: none;
+            padding: 2px 10px;
+            min-height: 28px;
+        }}
+        button.eonlux-logo-btn:hover,
+        button.eonlux-logo-btn:active,
+        button.eonlux-logo-btn:focus {{
+            background-color: {hover_bg};
+            background-image: none;
+            border: none;
+            box-shadow: none;
+            outline-width: 0;
+        }}
+        label.eonlux-topbar-text {{
+            color: {fg};
+            font-size: 13px;
+            font-weight: 500;
+            background-color: transparent;
+            border: none;
+            box-shadow: none;
+            padding: 0 12px;
+        }}
+        """.encode("utf-8")
+        self.css_provider.load_from_data(css)
+        self.get_style_context().add_class("eonlux-topbar")
+
+    def _make_logo_widget(self):
+        logo_path = resolve_logo_path()
+        if logo_path:
+            try:
+                pixbuf = Gdk.Pixbuf.new_from_file_at_scale(logo_path, 22, 22, True)
+                return Gtk.Image.new_from_pixbuf(pixbuf)
+            except Exception:
+                pass
+        theme = Gtk.IconTheme.get_default()
+        for name in ("eonlux-logo", "eonlux", "distributor-logo", "applications-system"):
+            try:
+                pixbuf = theme.load_icon(name, 22, Gtk.IconLookupFlags.FORCE_SIZE)
+                return Gtk.Image.new_from_pixbuf(pixbuf)
+            except Exception:
+                continue
+        return Gtk.Image.new_from_icon_name("distributor-logo", Gtk.IconSize.MENU)
+
+    def _build_ui(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        box.get_style_context().add_class("eonlux-topbar-box")
+        self.add(box)
+
+        self.logo_btn = Gtk.Button()
+        self.logo_btn.set_relief(Gtk.ReliefStyle.NONE)
+        self.logo_btn.set_tooltip_text("Pesquisar aplicativos e arquivos")
+        self.logo_btn.get_style_context().add_class("eonlux-logo-btn")
+        self.logo_btn.add(self._make_logo_widget())
+        self.logo_btn.connect("clicked", self._on_toggle_search_popup)
+
+        self.date_label = Gtk.Label()
+        self.date_label.get_style_context().add_class("eonlux-topbar-text")
+        self.date_label.set_xalign(0.5)
+
+        self.clock_label = Gtk.Label()
+        self.clock_label.get_style_context().add_class("eonlux-topbar-text")
+        self.clock_label.set_xalign(1.0)
+
+        box.pack_start(self.logo_btn, False, False, 0)
+        box.set_center_widget(self.date_label)
+        box.pack_end(self.clock_label, False, False, 0)
+
+    def _position_top_full_width(self):
+        display = Gdk.Display.get_default()
+        monitor = display.get_primary_monitor() if display else None
+        if monitor:
+            geom = monitor.get_geometry()
+            height = 30
+            self.set_default_size(geom.width, height)
+            self.resize(geom.width, height)
+            self.move(geom.x, geom.y)
+
+    def _refresh_clock(self) -> bool:
+        now = datetime.datetime.now()
+        self.date_label.set_text(format_br_date(now))
+        self.clock_label.set_text(now.strftime("%H:%M"))
+        return True
+
+    def _refresh_contrast(self) -> bool:
+        new_dark = detect_dark_background()
+        if new_dark != self.is_dark:
+            self.is_dark = new_dark
+            self._apply_theme_css()
+        return True
+
+    def _on_toggle_search_popup(self, _btn):
+        if self.popup_win is not None and self.popup_win.get_visible():
+            self.popup_win.destroy()
+            self.popup_win = None
+            return
+
+        alloc = self.logo_btn.get_allocation()
+        win_x, win_y = self.get_position()
+        anchor_x = win_x + alloc.x + 4
+        anchor_y = win_y + alloc.y + alloc.height + 4
+        self.popup_win = QuickSearchPopup(anchor_x, anchor_y)
+        self.popup_win.connect("destroy", lambda *_: setattr(self, "popup_win", None))
+
+
+def main():
+    win = EonluxTopBar()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
