@@ -1,0 +1,9 @@
+live-boot
+live-config
+live-config-systemd
+sudo
+dbus-x11
+libpam-systemd
+lightdm
+lightdm-gtk-greeter
+xfce4-session
