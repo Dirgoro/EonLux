@@ -9,52 +9,91 @@ log() {
     echo "[EonLux live-user] $*"
 }
 
-# Garante que o grupo nopasswdlogin exista para login sem senha no LightDM / PAM
+detect_session() {
+    if [ -f /usr/share/xsessions/xfce.desktop ]; then
+        echo "xfce"
+        return 0
+    fi
+    for f in /usr/share/xsessions/*.desktop; do
+        [ -e "$f" ] || continue
+        basename "$f" .desktop
+        return 0
+    done
+    echo "xfce"
+}
+
+SESSION_NAME="$(detect_session)"
+log "Sessao detetada para autologin: $SESSION_NAME"
+
 groupadd -f nopasswdlogin
 
-# Se o usuário live já existir neste estágio, aplica senha e grupos imediatamente
 if id "$LIVE_USER" >/dev/null 2>&1; then
-    log "Configurando senha e grupos para '$LIVE_USER'..."
+    log "Atualizando utilizador '$LIVE_USER' e grupos..."
     echo "${LIVE_USER}:${LIVE_PASS}" | chpasswd
     usermod -aG "$LIVE_GROUPS" "$LIVE_USER" 2>/dev/null || true
 
     if [ -d "/home/$LIVE_USER" ]; then
+        mkdir -p "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml"
+        cat >"/home/$LIVE_USER/.dmrc" <<EOF
+[Desktop]
+Session=$SESSION_NAME
+Language=pt_BR.UTF-8
+EOF
+        cat >"/home/$LIVE_USER/.xsession" <<'EOF'
+#!/bin/sh
+exec startxfce4
+EOF
+        chmod 0755 "/home/$LIVE_USER/.xsession"
         chown -R "${LIVE_USER}:${LIVE_USER}" "/home/$LIVE_USER" 2>/dev/null || true
     fi
 fi
 
-# Instala um script de apoio no boot live caso o usuário seja criado após este hook
 mkdir -p /usr/local/sbin
-cat <<'EOF' > /usr/local/sbin/eonlux-ensure-live-user
+cat <<EOF > /usr/local/sbin/eonlux-ensure-live-user
 #!/bin/sh
 set -e
 
 TARGET_USER="user"
 TARGET_PASS="eonlux"
 TARGET_GROUPS="sudo,nopasswdlogin,video,render,audio,input,plugdev,netdev"
+SESSION_NAME="$SESSION_NAME"
 
 groupadd -f nopasswdlogin
 
-if id "$TARGET_USER" >/dev/null 2>&1; then
-    echo "${TARGET_USER}:${TARGET_PASS}" | chpasswd
-    usermod -aG "$TARGET_GROUPS" "$TARGET_USER" 2>/dev/null || true
-    if [ -d "/home/$TARGET_USER" ]; then
-        chown -R "${TARGET_USER}:${TARGET_USER}" "/home/$TARGET_USER" 2>/dev/null || true
+if id "\$TARGET_USER" >/dev/null 2>&1; then
+    echo "\${TARGET_USER}:\${TARGET_PASS}" | chpasswd
+    usermod -aG "\$TARGET_GROUPS" "\$TARGET_USER" 2>/dev/null || true
+    if [ -d "/home/\$TARGET_USER" ]; then
+        mkdir -p "/home/\$TARGET_USER/.config/xfce4/xfconf/xfce-perchannel-xml"
+        cat >"/home/\$TARGET_USER/.dmrc" <<DMRCEOF
+[Desktop]
+Session=\$SESSION_NAME
+Language=pt_BR.UTF-8
+DMRCEOF
+        cat >"/home/\$TARGET_USER/.xsession" <<'XSEOF'
+#!/bin/sh
+exec startxfce4
+XSEOF
+        chmod 0755 "/home/\$TARGET_USER/.xsession"
+        chown -R "\${TARGET_USER}:\${TARGET_USER}" "/home/\$TARGET_USER" 2>/dev/null || true
     fi
 fi
 EOF
 chmod 0755 /usr/local/sbin/eonlux-ensure-live-user
 
-# Garante que o LightDM tenha autologin configurado para 'user' na sessão XFCE
 mkdir -p /etc/lightdm/lightdm.conf.d
-cat <<'EOF' > /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf
+rm -f /etc/lightdm/lightdm.conf.d/01-autologin.conf
+
+cat <<EOF > /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf
 [Seat:*]
-autologin-user=user
+autologin-user=$LIVE_USER
 autologin-user-timeout=0
-autologin-session=xfce
-user-session=xfce
+autologin-session=$SESSION_NAME
+user-session=$SESSION_NAME
 greeter-session=lightdm-gtk-greeter
+pam-service=lightdm-autologin
+pam-autologin-service=lightdm-autologin
 EOF
 chmod 0644 /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf
 
-log "Configuração concluída."
+log "Configuracao de autologin concluida."
