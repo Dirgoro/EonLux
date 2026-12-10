@@ -87,8 +87,9 @@ window#XfcePanelWindow:not(.dock-panel),
 window#XfcePanelWindow:not(.dock-panel):backdrop,
 .xfce4-panel:not(.dock-panel),
 .xfce4-panel:not(.dock-panel):backdrop,
-.xfce4-panel:not(.dock-panel) *,
-.xfce4-panel:not(.dock-panel) *:backdrop {
+.xfce4-panel:not(.dock-panel) > box,
+.xfce4-panel:not(.dock-panel) > box > widget,
+.xfce4-panel:not(.dock-panel) > box > box {
     background: none !important;
     background-color: transparent !important;
     background-image: none !important;
