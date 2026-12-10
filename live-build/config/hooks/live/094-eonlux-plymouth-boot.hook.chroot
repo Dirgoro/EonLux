@@ -1,133 +1,129 @@
 #!/bin/bash
 set -euo pipefail
 
-export DEBIAN_FRONTEND=noninteractive
-
-echo "[EonLux] Configurando tema Plymouth com pulsos ciano percorrendo as trilhas (hook 094)..."
+echo "[EonLux] Atualizando tema Plymouth com fundo claro, trilhas laterais e 9 pontos ciano independentes (hook 094)..."
 
 THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
 mkdir -p "$THEME_DIR"
 
-# 1. Gera os assets gráficos (fundo com circuitos, logotipo orbital e sprite do pulso ciano) via Cairo
+# 1. Gera o fundo claro com as 9 trilhas angulares e o sprite do ponto luminoso ciano
 python3 - <<'PYEOF'
 import math
 import os
 import cairo
 
-THEME_DIR = "/usr/share/plymouth/themes/eonlux-legacy"
-os.makedirs(THEME_DIR, exist_ok=True)
-
-# --- A. Fundo claro com circuitos (1920x1080) ---
+theme_dir = "/usr/share/plymouth/themes/eonlux-legacy"
 W, H = 1920, 1080
+
 bg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
 cr = cairo.Context(bg)
 
-# Gradiente claro sutil
+# Fundo claro off-white / cinza muito suave
 grad = cairo.LinearGradient(0, 0, W, H)
-grad.add_color_stop_rgb(0.0, 0.945, 0.965, 0.985)
-grad.add_color_stop_rgb(1.0, 0.890, 0.925, 0.965)
+grad.add_color_stop_rgb(0.0, 0.925, 0.937, 0.950)
+grad.add_color_stop_rgb(0.5, 0.935, 0.945, 0.957)
+grad.add_color_stop_rgb(1.0, 0.915, 0.928, 0.942)
 cr.set_source(grad)
 cr.rectangle(0, 0, W, H)
 cr.fill()
 
-# Definição das trilhas de circuito (coordenadas normalizadas 0..1)
-# Cada trilha é uma lista de vértices (x, y) do início ao nó final
-TRACES = [
-    # Canto superior esquerdo -> centro-esquerda
-    [(0.00, 0.14), (0.16, 0.14), (0.24, 0.22), (0.35, 0.22)],
-    [(0.00, 0.28), (0.12, 0.28), (0.19, 0.35), (0.31, 0.35)],
-    [(0.08, 0.00), (0.08, 0.10), (0.15, 0.17), (0.27, 0.17)],
-    # Canto inferior esquerdo -> centro-esquerda
-    [(0.00, 0.84), (0.18, 0.84), (0.26, 0.76), (0.37, 0.76)],
-    [(0.00, 0.70), (0.13, 0.70), (0.21, 0.62), (0.33, 0.62)],
-    [(0.11, 1.00), (0.11, 0.89), (0.19, 0.81), (0.30, 0.81)],
-    # Canto superior direito -> centro-direita
-    [(1.00, 0.16), (0.83, 0.16), (0.75, 0.24), (0.64, 0.24)],
-    [(1.00, 0.31), (0.87, 0.31), (0.79, 0.39), (0.68, 0.39)],
-    [(0.91, 0.00), (0.91, 0.12), (0.84, 0.19), (0.72, 0.19)],
-    # Canto inferior direito -> centro-direita
-    [(1.00, 0.82), (0.82, 0.82), (0.74, 0.74), (0.63, 0.74)],
-    [(1.00, 0.68), (0.86, 0.68), (0.78, 0.60), (0.67, 0.60)],
-    [(0.89, 1.00), (0.89, 0.88), (0.81, 0.80), (0.70, 0.80)],
+# 9 polilinhas individuais (cada uma e uma lista de pontos (x, y) com curvas e nos)
+# Concentradas nas laterais esquerda e direita, mantendo o centro amplo e limpo
+paths = [
+    # 1. Lateral esquerda superior (com no circular)
+    [(60, 210), (240, 210), (330, 300), (470, 300), (540, 370)],
+    # 2. Lateral esquerda media-alta
+    [(40, 420), (190, 420), (270, 500), (420, 500)],
+    # 3. Lateral esquerda media-baixa
+    [(90, 650), (230, 650), (310, 570), (480, 570)],
+    # 4. Lateral esquerda inferior
+    [(60, 860), (220, 860), (340, 740), (520, 740), (600, 660)],
+    # 5. Lateral direita superior
+    [(1860, 190), (1670, 190), (1580, 280), (1410, 280), (1320, 370)],
+    # 6. Lateral direita media-alta
+    [(1880, 390), (1710, 390), (1620, 480), (1450, 480)],
+    # 7. Lateral direita central-baixa
+    [(1850, 560), (1680, 560), (1570, 670), (1390, 670)],
+    # 8. Lateral direita inferior
+    [(1870, 780), (1700, 780), (1590, 670), (1460, 670)],
+    # 9. Lateral direita base
+    [(1790, 910), (1610, 910), (1500, 800), (1340, 800)],
 ]
 
-cr.set_line_width(2.2)
+# Nos decorativos discretos ao longo das trilhas
+nodes = [
+    (330, 300, 14),
+    (540, 370, 24),
+    (270, 500, 12),
+    (310, 570, 18),
+    (520, 740, 14),
+    (1580, 280, 16),
+    (1450, 480, 22),
+    (1570, 670, 14),
+    (1500, 800, 12),
+]
+
 cr.set_line_cap(cairo.LINE_CAP_ROUND)
 cr.set_line_join(cairo.LINE_JOIN_ROUND)
 
-for pts in TRACES:
-    cr.set_source_rgba(0.62, 0.72, 0.82, 0.65)
-    cr.move_to(pts[0][0] * W, pts[0][1] * H)
-    for x, y in pts[1:]:
-        cr.line_to(x * W, y * H)
+for pts in paths:
+    # Sombra/borda sutil clara
+    cr.set_line_width(3.0)
+    cr.set_source_rgba(1.000, 1.000, 1.000, 0.70)
+    cr.move_to(pts[0][0], pts[0][1])
+    for px, py in pts[1:]:
+        cr.line_to(px, py)
     cr.stroke()
 
-    # Nó final (anel metálico discreto onde o pulso desaparece)
-    ex, ey = pts[-1][0] * W, pts[-1][1] * H
-    cr.set_source_rgba(0.55, 0.67, 0.79, 0.85)
-    cr.arc(ex, ey, 4.5, 0, math.tau)
+    # Linha principal cinza discreta
+    cr.set_line_width(1.6)
+    cr.set_source_rgba(0.580, 0.635, 0.695, 0.55)
+    cr.move_to(pts[0][0], pts[0][1])
+    for px, py in pts[1:]:
+        cr.line_to(px, py)
+    cr.stroke()
+
+    # Ponto terminal
+    end_x, end_y = pts[-1]
+    cr.set_source_rgba(0.500, 0.565, 0.635, 0.65)
+    cr.arc(end_x, end_y, 3.2, 0, math.tau)
     cr.fill()
-    cr.set_source_rgba(0.94, 0.96, 0.98, 1.0)
-    cr.arc(ex, ey, 2.0, 0, math.tau)
+
+for nx, ny, nr in nodes:
+    cr.set_line_width(1.5)
+    cr.set_source_rgba(0.550, 0.610, 0.675, 0.50)
+    cr.arc(nx, ny, nr, 0, math.tau)
+    cr.stroke()
+
+    cr.set_source_rgba(0.550, 0.610, 0.675, 0.22)
+    cr.arc(nx, ny, nr * 0.55, 0, math.tau)
     cr.fill()
 
-bg.write_to_png(os.path.join(THEME_DIR, "background.png"))
+bg.write_to_png(os.path.join(theme_dir, "background.png"))
 
-# --- B. Logotipo Orbital Central (220x220) ---
-LW, LH = 220, 220
-logo = cairo.ImageSurface(cairo.FORMAT_ARGB32, LW, LH)
-lcr = cairo.Context(logo)
-cx, cy = LW / 2.0, LH / 2.0
-
-# Anel externo azul profundo
-lcr.set_line_width(14.0)
-lcr.set_line_cap(cairo.LINE_CAP_ROUND)
-lcr.set_source_rgb(0.039, 0.240, 0.540)
-lcr.arc(cx, cy, 68, math.radians(25), math.radians(205))
-lcr.stroke()
-
-# Anel oposto ciano vibrante
-lcr.set_source_rgb(0.100, 0.720, 0.980)
-lcr.arc(cx, cy, 68, math.radians(215), math.radians(385))
-lcr.stroke()
-
-# Órbita diagonal interna
-lcr.save()
-lcr.translate(cx, cy)
-lcr.rotate(math.radians(-28))
-lcr.scale(1.0, 0.42)
-lcr.set_line_width(11.0)
-lcr.set_source_rgba(0.060, 0.550, 0.950, 0.92)
-lcr.arc(0, 0, 82, 0, math.tau)
-lcr.stroke()
-lcr.restore()
-
-logo.write_to_png(os.path.join(THEME_DIR, "logo.png"))
-
-# --- C. Sprite do Pulso Ciano com Brilho Radial (44x44) ---
-PW, PH = 44, 44
+# --- Sprite do ponto luminoso ciano (34x34) ---
+PW, PH = 34, 34
+pcx, pcy = PW / 2.0, PH / 2.0
 pulse = cairo.ImageSurface(cairo.FORMAT_ARGB32, PW, PH)
 pcr = cairo.Context(pulse)
-pcx, pcy = PW / 2.0, PH / 2.0
 
-rgrad = cairo.RadialGradient(pcx, pcy, 1.0, pcx, pcy, 20.0)
-rgrad.add_color_stop_rgba(0.00, 0.85, 0.98, 1.00, 1.00)
-rgrad.add_color_stop_rgba(0.25, 0.16, 0.80, 1.00, 0.92)
-rgrad.add_color_stop_rgba(0.60, 0.10, 0.72, 0.98, 0.35)
-rgrad.add_color_stop_rgba(1.00, 0.10, 0.72, 0.98, 0.00)
-
-pcr.set_source(rgrad)
-pcr.arc(pcx, pcy, 20.0, 0, math.tau)
+pgrad = cairo.RadialGradient(pcx, pcy, 1.0, pcx, pcy, 16.0)
+pgrad.add_color_stop_rgba(0.00, 0.850, 0.990, 1.000, 1.00)
+pgrad.add_color_stop_rgba(0.25, 0.000, 0.820, 1.000, 0.95)
+pgrad.add_color_stop_rgba(0.58, 0.000, 0.720, 0.950, 0.40)
+pgrad.add_color_stop_rgba(1.00, 0.000, 0.720, 0.950, 0.00)
+pcr.set_source(pgrad)
+pcr.arc(pcx, pcy, 16.0, 0, math.tau)
 pcr.fill()
 
-pulse.write_to_png(os.path.join(THEME_DIR, "pulse.png"))
+pulse.write_to_png(os.path.join(theme_dir, "pulse.png"))
 PYEOF
 
-# 2. Cria o descritor .plymouth
+# 2. Descritor do tema Plymouth
 cat >"$THEME_DIR/eonlux-legacy.plymouth" <<'EOF'
 [Plymouth Theme]
 Name=EonLux Legacy
-Description=Tema de inicializacao orbital com pulsos de energia ciano
+Description=Tema de inicializacao EonLux Legacy com 9 pontos ciano em linhas individuais
 ModuleName=script
 
 [script]
@@ -135,163 +131,131 @@ ImageDir=/usr/share/plymouth/themes/eonlux-legacy
 ScriptFile=/usr/share/plymouth/themes/eonlux-legacy/eonlux-legacy.script
 EOF
 
-# 3. Cria o script Plymouth com interpolação ao longo dos segmentos de cada trilha
+# 3. Script Plymouth animando os 9 pontos em linhas e tempos diferentes
 cat >"$THEME_DIR/eonlux-legacy.script" <<'EOF'
-Window.SetBackgroundTopColor(0.94, 0.96, 0.98);
-Window.SetBackgroundBottomColor(0.89, 0.93, 0.97);
+Window.SetBackgroundTopColor(0.925, 0.937, 0.950);
+Window.SetBackgroundBottomColor(0.915, 0.928, 0.942);
 
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
 
-# Fundo redimensionado para a resolução atual
-bg_raw = Image("background.png");
-bg_scaled = bg_raw.Scale(screen_w, screen_h);
-bg_sprite = Sprite(bg_scaled);
-bg_sprite.SetZ(-10);
-
-# Logotipo orbital centralizado
-logo_img = Image("logo.png");
-logo_sprite = Sprite(logo_img);
-logo_sprite.SetX((screen_w - logo_img.GetWidth()) / 2);
-logo_sprite.SetY((screen_h - logo_img.GetHeight()) / 2 - 24);
-logo_sprite.SetZ(10);
-
-# Texto de progresso percentual abaixo do logo
-progress_value = 0;
-pct_sprite = Sprite();
-pct_sprite.SetZ(15);
-
-fun update_pct_text(pct) {
-    txt_img = Image.Text(pct + "%", 0.12, 0.24, 0.38, 1.0, "Sans Bold 13");
-    pct_sprite.SetImage(txt_img);
-    pct_sprite.SetX((screen_w - txt_img.GetWidth()) / 2);
-    pct_sprite.SetY((screen_h + logo_img.GetHeight()) / 2 - 6);
-}
-update_pct_text(0);
-
-# Definição das mesmas 12 trilhas (coordenadas normalizadas 0..1)
-traces = [];
-
-fun add_trace(x0, y0, x1, y1, x2, y2, x3, y3) {
-    t = [];
-    t[0] = [x0 * screen_w, y0 * screen_h];
-    t[1] = [x1 * screen_w, y1 * screen_h];
-    t[2] = [x2 * screen_w, y2 * screen_h];
-    t[3] = [x3 * screen_w, y3 * screen_h];
-
-    # Calcula comprimento de cada segmento e comprimento total da trilha
-    d0 = Math.Sqrt((t[1][0] - t[0][0]) * (t[1][0] - t[0][0]) + (t[1][1] - t[0][1]) * (t[1][1] - t[0][1]));
-    d1 = Math.Sqrt((t[2][0] - t[1][0]) * (t[2][0] - t[1][0]) + (t[2][1] - t[1][1]) * (t[2][1] - t[1][1]));
-    d2 = Math.Sqrt((t[3][0] - t[2][0]) * (t[3][0] - t[2][0]) + (t[3][1] - t[2][1]) * (t[3][1] - t[2][1]));
-
-    info.pts = t;
-    info.d0 = d0;
-    info.d1 = d1;
-    info.d2 = d2;
-    info.total = d0 + d1 + d2;
-    return info;
-}
-
-traces[0]  = add_trace(0.00, 0.14, 0.16, 0.14, 0.24, 0.22, 0.35, 0.22);
-traces[1]  = add_trace(0.00, 0.28, 0.12, 0.28, 0.19, 0.35, 0.31, 0.35);
-traces[2]  = add_trace(0.08, 0.00, 0.08, 0.10, 0.15, 0.17, 0.27, 0.17);
-traces[3]  = add_trace(0.00, 0.84, 0.18, 0.84, 0.26, 0.76, 0.37, 0.76);
-traces[4]  = add_trace(0.00, 0.70, 0.13, 0.70, 0.21, 0.62, 0.33, 0.62);
-traces[5]  = add_trace(0.11, 1.00, 0.11, 0.89, 0.19, 0.81, 0.30, 0.81);
-traces[6]  = add_trace(1.00, 0.16, 0.83, 0.16, 0.75, 0.24, 0.64, 0.24);
-traces[7]  = add_trace(1.00, 0.31, 0.87, 0.31, 0.79, 0.39, 0.68, 0.39);
-traces[8]  = add_trace(0.91, 0.00, 0.91, 0.12, 0.84, 0.19, 0.72, 0.19);
-traces[9]  = add_trace(1.00, 0.82, 0.82, 0.82, 0.74, 0.74, 0.63, 0.74);
-traces[10] = add_trace(1.00, 0.68, 0.86, 0.68, 0.78, 0.60, 0.67, 0.60);
-traces[11] = add_trace(0.89, 1.00, 0.89, 0.88, 0.81, 0.80, 0.70, 0.80);
+bg_image = Image("background.png");
+scaled_bg = bg_image.Scale(screen_w, screen_h);
+bg_sprite = Sprite(scaled_bg);
+bg_sprite.SetPosition(0, 0, -10);
 
 pulse_img = Image("pulse.png");
-half_pw = pulse_img.GetWidth() / 2;
-half_ph = pulse_img.GetHeight() / 2;
+pulse_half_w = pulse_img.GetWidth() / 2.0;
+pulse_half_h = pulse_img.GetHeight() / 2.0;
 
-# Cria 1 partícula ciano por trilha, defasada no tempo
-particles = [];
-for (i = 0; i < 12; i++) {
-    p.sprite = Sprite(pulse_img);
-    p.sprite.SetZ(5);
-    p.trace_idx = i;
-    p.pos = (i * 0.17) % 1.0;
-    p.speed = 0.011 + ((i % 4) * 0.0022);
-    particles[i] = p;
+scale_x = screen_w / 1920.0;
+scale_y = screen_h / 1080.0;
+
+# Cada uma das 9 linhas e definida como lista de pontos (x, y)
+paths[0] = [[60, 210], [240, 210], [330, 300], [470, 300], [540, 370]];
+paths[1] = [[40, 420], [190, 420], [270, 500], [420, 500]];
+paths[2] = [[90, 650], [230, 650], [310, 570], [480, 570]];
+paths[3] = [[60, 860], [220, 860], [340, 740], [520, 740], [600, 660]];
+paths[4] = [[1860, 190], [1670, 190], [1580, 280], [1410, 280], [1320, 370]];
+paths[5] = [[1880, 390], [1710, 390], [1620, 480], [1450, 480]];
+paths[6] = [[1850, 560], [1680, 560], [1570, 670], [1390, 670]];
+paths[7] = [[1870, 780], [1700, 780], [1590, 670], [1460, 670]];
+paths[8] = [[1790, 910], [1610, 910], [1500, 800], [1340, 800]];
+
+# Tempos (periodos) e fases iniciais diferentes para cada um dos 9 pontos
+periods = [95, 125, 88, 115, 104, 132, 82, 110, 120];
+offsets = [0,  43,  19, 76,  31,  88,  54, 12,  67];
+
+for (i = 0; i < 9; i++) {
+    dot_sprite[i] = Sprite(pulse_img);
+    dot_sprite[i].SetZ(10);
 }
 
-fun position_particle(p) {
-    tr = traces[p.trace_idx];
-    dist = p.pos * tr.total;
-
-    if (dist <= tr.d0) {
-        ratio = dist / tr.d0;
-        x = tr.pts[0][0] + (tr.pts[1][0] - tr.pts[0][0]) * ratio;
-        y = tr.pts[0][1] + (tr.pts[1][1] - tr.pts[0][1]) * ratio;
-    } else if (dist <= tr.d0 + tr.d1) {
-        ratio = (dist - tr.d0) / tr.d1;
-        x = tr.pts[1][0] + (tr.pts[2][0] - tr.pts[1][0]) * ratio;
-        y = tr.pts[1][1] + (tr.pts[2][1] - tr.pts[1][1]) * ratio;
-    } else {
-        ratio = (dist - tr.d0 - tr.d1) / tr.d2;
-        x = tr.pts[2][0] + (tr.pts[3][0] - tr.pts[2][0]) * ratio;
-        y = tr.pts[2][1] + (tr.pts[3][1] - tr.pts[2][1]) * ratio;
+fun eval_polyline(pts, t) {
+    # Calcula comprimento total da polilinha
+    total_len = 0.0;
+    num_pts = 0;
+    while (pts[num_pts] != NULL) {
+        num_pts++;
+    }
+    if (num_pts < 2) {
+        return [pts[0][0], pts[0][1]];
     }
 
-    # Fade-in no início da trilha (0..0.12) e fade-out no final antes de sumir (0.86..1.0)
-    alpha = 1.0;
-    if (p.pos < 0.12) {
-        alpha = p.pos / 0.12;
-    } else if (p.pos > 0.86) {
-        alpha = (1.0 - p.pos) / 0.14;
+    for (k = 0; k < num_pts - 1; k++) {
+        dx = pts[k + 1][0] - pts[k][0];
+        dy = pts[k + 1][1] - pts[k][1];
+        seg_len[k] = Math.Sqrt(dx * dx + dy * dy);
+        total_len += seg_len[k];
     }
-    if (alpha < 0.0) alpha = 0.0;
-    if (alpha > 1.0) alpha = 1.0;
 
-    p.sprite.SetX(x - half_pw);
-    p.sprite.SetY(y - half_ph);
-    p.sprite.SetOpacity(alpha);
+    target_dist = t * total_len;
+    acc = 0.0;
+
+    for (k = 0; k < num_pts - 1; k++) {
+        next_acc = acc + seg_len[k];
+        if (target_dist <= next_acc || k == num_pts - 2) {
+            local_t = 0.0;
+            if (seg_len[k] > 0.0) {
+                local_t = (target_dist - acc) / seg_len[k];
+            }
+            if (local_t < 0.0) local_t = 0.0;
+            if (local_t > 1.0) local_t = 1.0;
+            x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * local_t;
+            y = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * local_t;
+            return [x, y];
+        }
+        acc = next_acc;
+    }
+
+    return [pts[num_pts - 1][0], pts[num_pts - 1][1]];
 }
+
+tick = 0;
 
 fun refresh_callback() {
-    for (i = 0; i < 12; i++) {
-        particles[i].pos += particles[i].speed;
-        if (particles[i].pos >= 1.0) {
-            particles[i].pos -= 1.0;
+    tick++;
+    for (i = 0; i < 9; i++) {
+        p = periods[i];
+        local_tick = (tick + offsets[i]) % p;
+        t = local_tick / p;
+
+        pos = eval_polyline(paths[i], t);
+        cur_x = pos[0] * scale_x - pulse_half_w;
+        cur_y = pos[1] * scale_y - pulse_half_h;
+
+        # Entrada suave no inicio e saida suave ao chegar ao fim da linha antes de reiniciar
+        if (t < 0.10) {
+            alpha = t / 0.10;
+        } else if (t > 0.90) {
+            alpha = (1.0 - t) / 0.10;
+        } else {
+            alpha = 1.0;
         }
-        position_particle(particles[i]);
+
+        dot_sprite[i].SetPosition(cur_x, cur_y, 10);
+        dot_sprite[i].SetOpacity(alpha);
     }
 }
+
 Plymouth.SetRefreshFunction(refresh_callback);
 
-fun progress_callback(duration, progress) {
-    pct = Math.Int(progress * 100);
-    if (pct > progress_value) {
-        progress_value = pct;
-        update_pct_text(progress_value);
-    }
+status_sprite = Sprite();
+
+fun message_callback(text) {
+    msg_img = Image.Text(text, 0.22, 0.28, 0.35);
+    status_sprite.SetImage(msg_img);
+    status_sprite.SetPosition((screen_w - msg_img.GetWidth()) / 2, screen_h * 0.88, 20);
 }
-Plymouth.SetBootProgressFunction(progress_callback);
+
+Plymouth.SetMessageFunction(message_callback);
 EOF
 
-# 4. Garante módulos DRM e framebuffer no initramfs e ativa o tema padrão
-mkdir -p /etc/initramfs-tools/conf.d
-cat >/etc/initramfs-tools/conf.d/eonlux-plymouth <<'EOF'
-FRAMEBUFFER=y
-EOF
-
-cat >>/etc/initramfs-tools/modules <<'EOF'
-vmwgfx
-simpledrm
-drm_kms_helper
-i915
-amdgpu
-nouveau
-bochs
-EOF
-
+# 4. Ativa o tema e atualiza o initramfs
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-  plymouth-set-default-theme -R eonlux-legacy || update-initramfs -u -k all
+    plymouth-set-default-theme -R eonlux-legacy || true
 else
-  update-initramfs -u -k all || true
+    update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth "$THEME_DIR/eonlux-legacy.plymouth" 200 || true
+    update-alternatives --set default.plymouth "$THEME_DIR/eonlux-legacy.plymouth" || true
+    update-initramfs -u || true
 fi
