@@ -9,28 +9,28 @@ terminal-width: "100%"
 terminal-height: "100%"
 
 + image {
-    left = 50%-80
-    top = 10%
-    width = 160
-    height = 160
+    left = 50%-48
+    top = 4%
+    width = 96
+    height = 96
     file = "logo.png"
 }
 
 + label {
     left = 24%
-    top = 26%
+    top = 15%
     width = 52%
     align = "center"
     text = "EONLUX LEGACY"
-    font = "Sans Bold 20"
+    font = "Sans Bold 18"
     color = "#FFFFFF"
 }
 
 + boot_menu {
     left = 24%
-    top = 32%
+    top = 21%
     width = 52%
-    height = 46%
+    height = 54%
     item_font = "Sans Regular 14"
     item_color = "#D6ECFF"
     selected_item_color = "#FFFFFF"
@@ -47,7 +47,7 @@ terminal-height: "100%"
 
 + label {
     left = 24%
-    top = 81%
+    top = 80%
     width = 52%
     align = "center"
     text = "Use as setas para navegar e pressione Enter para iniciar"
