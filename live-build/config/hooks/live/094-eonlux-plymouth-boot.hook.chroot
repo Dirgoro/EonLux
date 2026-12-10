@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[EonLux] Atualizando tema Plymouth com fundo claro, trilhas laterais e 9 pontos ciano independentes (hook 094)..."
+echo "[EonLux] Atualizando tema Plymouth com 9 pontos ciano e percentual real de boot (hook 094)..."
 
 THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
 mkdir -p "$THEME_DIR"
@@ -27,30 +27,19 @@ cr.set_source(grad)
 cr.rectangle(0, 0, W, H)
 cr.fill()
 
-# 9 polilinhas individuais (cada uma e uma lista de pontos (x, y) com curvas e nos)
-# Concentradas nas laterais esquerda e direita, mantendo o centro amplo e limpo
+# 9 polilinhas individuais concentradas nas laterais esquerda e direita
 paths = [
-    # 1. Lateral esquerda superior (com no circular)
     [(60, 210), (240, 210), (330, 300), (470, 300), (540, 370)],
-    # 2. Lateral esquerda media-alta
     [(40, 420), (190, 420), (270, 500), (420, 500)],
-    # 3. Lateral esquerda media-baixa
     [(90, 650), (230, 650), (310, 570), (480, 570)],
-    # 4. Lateral esquerda inferior
     [(60, 860), (220, 860), (340, 740), (520, 740), (600, 660)],
-    # 5. Lateral direita superior
     [(1860, 190), (1670, 190), (1580, 280), (1410, 280), (1320, 370)],
-    # 6. Lateral direita media-alta
     [(1880, 390), (1710, 390), (1620, 480), (1450, 480)],
-    # 7. Lateral direita central-baixa
     [(1850, 560), (1680, 560), (1570, 670), (1390, 670)],
-    # 8. Lateral direita inferior
     [(1870, 780), (1700, 780), (1590, 670), (1460, 670)],
-    # 9. Lateral direita base
     [(1790, 910), (1610, 910), (1500, 800), (1340, 800)],
 ]
 
-# Nos decorativos discretos ao longo das trilhas
 nodes = [
     (330, 300, 14),
     (540, 370, 24),
@@ -67,7 +56,6 @@ cr.set_line_cap(cairo.LINE_CAP_ROUND)
 cr.set_line_join(cairo.LINE_JOIN_ROUND)
 
 for pts in paths:
-    # Sombra/borda sutil clara
     cr.set_line_width(3.0)
     cr.set_source_rgba(1.000, 1.000, 1.000, 0.70)
     cr.move_to(pts[0][0], pts[0][1])
@@ -75,7 +63,6 @@ for pts in paths:
         cr.line_to(px, py)
     cr.stroke()
 
-    # Linha principal cinza discreta
     cr.set_line_width(1.6)
     cr.set_source_rgba(0.580, 0.635, 0.695, 0.55)
     cr.move_to(pts[0][0], pts[0][1])
@@ -83,7 +70,6 @@ for pts in paths:
         cr.line_to(px, py)
     cr.stroke()
 
-    # Ponto terminal
     end_x, end_y = pts[-1]
     cr.set_source_rgba(0.500, 0.565, 0.635, 0.65)
     cr.arc(end_x, end_y, 3.2, 0, math.tau)
@@ -123,7 +109,7 @@ PYEOF
 cat >"$THEME_DIR/eonlux-legacy.plymouth" <<'EOF'
 [Plymouth Theme]
 Name=EonLux Legacy
-Description=Tema de inicializacao EonLux Legacy com 9 pontos ciano em linhas individuais
+Description=Tema de inicializacao EonLux Legacy com 9 pontos ciano e percentual real
 ModuleName=script
 
 [script]
@@ -131,7 +117,7 @@ ImageDir=/usr/share/plymouth/themes/eonlux-legacy
 ScriptFile=/usr/share/plymouth/themes/eonlux-legacy/eonlux-legacy.script
 EOF
 
-# 3. Script Plymouth animando os 9 pontos em linhas e tempos diferentes
+# 3. Script Plymouth com os 9 pontos ciano e o percentual real de boot (systemd)
 cat >"$THEME_DIR/eonlux-legacy.script" <<'EOF'
 Window.SetBackgroundTopColor(0.925, 0.937, 0.950);
 Window.SetBackgroundBottomColor(0.915, 0.928, 0.942);
@@ -151,7 +137,6 @@ pulse_half_h = pulse_img.GetHeight() / 2.0;
 scale_x = screen_w / 1920.0;
 scale_y = screen_h / 1080.0;
 
-# Cada uma das 9 linhas e definida como lista de pontos (x, y)
 paths[0] = [[60, 210], [240, 210], [330, 300], [470, 300], [540, 370]];
 paths[1] = [[40, 420], [190, 420], [270, 500], [420, 500]];
 paths[2] = [[90, 650], [230, 650], [310, 570], [480, 570]];
@@ -162,7 +147,6 @@ paths[6] = [[1850, 560], [1680, 560], [1570, 670], [1390, 670]];
 paths[7] = [[1870, 780], [1700, 780], [1590, 670], [1460, 670]];
 paths[8] = [[1790, 910], [1610, 910], [1500, 800], [1340, 800]];
 
-# Tempos (periodos) e fases iniciais diferentes para cada um dos 9 pontos
 periods = [95, 125, 88, 115, 104, 132, 82, 110, 120];
 offsets = [0,  43,  19, 76,  31,  88,  54, 12,  67];
 
@@ -172,7 +156,6 @@ for (i = 0; i < 9; i++) {
 }
 
 fun eval_polyline(pts, t) {
-    # Calcula comprimento total da polilinha
     total_len = 0.0;
     num_pts = 0;
     while (pts[num_pts] != NULL) {
@@ -224,7 +207,6 @@ fun refresh_callback() {
         cur_x = pos[0] * scale_x - pulse_half_w;
         cur_y = pos[1] * scale_y - pulse_half_h;
 
-        # Entrada suave no inicio e saida suave ao chegar ao fim da linha antes de reiniciar
         if (t < 0.10) {
             alpha = t / 0.10;
         } else if (t > 0.90) {
@@ -239,6 +221,34 @@ fun refresh_callback() {
 }
 
 Plymouth.SetRefreshFunction(refresh_callback);
+
+# Percentual real reportado pelo systemd durante o boot
+percent_sprite = Sprite();
+last_pct = -1;
+
+fun update_percent(pct) {
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    if (pct != last_pct) {
+        last_pct = pct;
+        pct_img = Image.Text(pct + "%", 0.02, 0.35, 0.62, 1.0, "Sans Bold 28");
+        percent_sprite.SetImage(pct_img);
+        percent_sprite.SetPosition(
+            (screen_w - pct_img.GetWidth()) / 2,
+            (screen_h - pct_img.GetHeight()) / 2,
+            25
+        );
+    }
+}
+
+update_percent(0);
+
+fun progress_callback(duration, progress) {
+    pct = Math.Int(progress * 100);
+    update_percent(pct);
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);
 
 status_sprite = Sprite();
 
