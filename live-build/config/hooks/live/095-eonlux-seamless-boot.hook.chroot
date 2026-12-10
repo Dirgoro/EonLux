@@ -1,53 +1,46 @@
 #!/bin/bash
 set -euo pipefail
 
-export DEBIAN_FRONTEND=noninteractive
+echo "[EonLux] Configurando autologin LightDM, sessao XFCE e contingencia de TTY (hook 095)..."
 
-echo "[EonLux] Configurando boot silencioso, mascarando tty1 e ordenando autologin no LightDM (hook 095)..."
-
-# 1. Remove overrides estáticos de LightDM e getty que causam Authentication failure antes do live-config
-rm -f /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf
-rm -rf /etc/systemd/system/getty@tty1.service.d
-
-# 2. Mascara o getty@tty1 para impedir qualquer prompt de login ou texto no terminal principal durante o boot
-# (Os terminais tty2 a tty6 continuam disponíveis normalmente via Ctrl+Alt+F2..F6)
-ln -sf /dev/null /etc/systemd/system/getty@tty1.service
-
-# 3. Configura o usuário padrão, sessão XFCE e grupos necessários para o live-config
-mkdir -p /etc/live/config.conf.d
-cat >/etc/live/config.conf.d/10-eonlux-live.conf <<'EOF'
-LIVE_USERNAME="user"
-LIVE_USER_FULLNAME="EonLux User"
-LIVE_HOSTNAME="eonlux"
-LIVE_X_SESSION_MANAGER="/usr/bin/startxfce4"
-LIVE_USER_DEFAULT_GROUPS="audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth sudo"
-EOF
-
-# 4. Silencia completamente mensagens do kernel no console
-mkdir -p /etc/sysctl.d
-cat >/etc/sysctl.d/99-eonlux-quiet-boot.conf <<'EOF'
-kernel.printk = 0 0 0 0
-EOF
-
-# 5. Garante que o LightDM aguarde o live-config criar o usuário 'user' e encerre o Plymouth sem travar
-mkdir -p /etc/systemd/system/lightdm.service.d
-cat >/etc/systemd/system/lightdm.service.d/eonlux-seamless.conf <<'EOF'
-[Unit]
-After=live-config.service systemd-user-sessions.service
-Wants=live-config.service
-
-[Service]
-ExecStartPre=-/usr/bin/plymouth deactivate
-ExecStartPre=-/usr/bin/plymouth quit --retain-splash
-EOF
-
-# 6. Limita o timeout do plymouth-quit-wait para nunca travar o boot caso o display manager já tenha assumido
-mkdir -p /etc/systemd/system/plymouth-quit-wait.service.d
-cat >/etc/systemd/system/plymouth-quit-wait.service.d/timeout.conf <<'EOF'
-[Service]
-TimeoutStartSec=5
-EOF
-
-if command -v systemctl >/dev/null 2>&1; then
-  systemctl daemon-reload 2>/dev/null || true
+# Garante que o usuario live padrao exista e pertenca aos grupos necessarios
+if id "user" >/dev/null 2>&1; then
+    usermod -aG sudo,video,render,input,plugdev,netdev user 2>/dev/null || true
 fi
+
+# Configura autologin do LightDM para a sessao XFCE
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat >/etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf <<'EOF'
+[Seat:*]
+autologin-user=user
+autologin-user-timeout=0
+autologin-session=xfce
+user-session=xfce
+greeter-session=lightdm-gtk-greeter
+EOF
+
+# Garante que o LightDM seja o display manager padrao se instalado
+if [ -x /usr/sbin/lightdm ] || [ -x /usr/bin/lightdm ]; then
+    mkdir -p /etc/X11
+    echo "/usr/sbin/lightdm" >/etc/X11/default-display-manager
+    systemctl enable lightdm.service 2>/dev/null || true
+fi
+
+# Garante sessao XFCE padrao para /etc/skel e para o usuario user
+for target_home in /etc/skel /home/user; do
+    if [ -d "$target_home" ] || [ "$target_home" = "/etc/skel" ]; then
+        mkdir -p "$target_home/.config/xfce4/xfconf/xfce-perchannel-xml"
+        cat >"$target_home/.xsession" <<'EOF'
+#!/bin/sh
+exec startxfce4
+EOF
+        chmod +x "$target_home/.xsession"
+        if [ "$target_home" = "/home/user" ] && id "user" >/dev/null 2>&1; then
+            chown -R user:user /home/user
+        fi
+    fi
+done
+
+# Mantem getty@tty1 habilitado como contingencia para acesso a terminal
+systemctl unmask getty@tty1.service 2>/dev/null || true
+systemctl enable getty@tty1.service 2>/dev/null || true
