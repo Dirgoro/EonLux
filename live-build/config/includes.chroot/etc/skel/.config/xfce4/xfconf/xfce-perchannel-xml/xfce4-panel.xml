@@ -37,7 +37,7 @@
       <property name="position" type="string" value="p=10;x=0;y=14"/>
       <property name="length" type="uint" value="1"/>
       <property name="length-adjust" type="bool" value="true"/>
-      <property name="position-locked" type="bool" value="false"/>
+      <property name="position-locked" type="bool" value="true"/>
       <property name="disable-struts" type="bool" value="true"/>
       <property name="keep-above" type="bool" value="true"/>
       <property name="size" type="uint" value="84"/>
@@ -133,7 +133,11 @@
       <property name="include-all-workspaces" type="bool" value="true"/>
     </property>
 
-    <property name="plugin-23" type="string" value="trash"/>
+    <property name="plugin-23" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="/usr/share/applications/eonlux-trash.desktop"/>
+      </property>
+    </property>
 
     <property name="plugin-17" type="string" value="launcher">
       <property name="items" type="array">
