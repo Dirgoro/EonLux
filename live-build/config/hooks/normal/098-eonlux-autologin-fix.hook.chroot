@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+echo "I: Configurando autologin e sessao XFCE para EonLux Legacy..."
+
+groupadd -f autologin
+
+if [ -x /bin/systemctl ] || [ -x /usr/bin/systemctl ]; then
+    systemctl set-default graphical.target || true
+    systemctl enable lightdm.service 2>/dev/null || true
+fi
+
+if [ -f /etc/lightdm/lightdm.conf.d/01-autologin.conf ]; then
+    chmod 0644 /etc/lightdm/lightdm.conf.d/01-autologin.conf
+fi
+
+SKEL_XFWM="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml"
+mkdir -p "$SKEL_XFWM"
+cat > "$SKEL_XFWM/xfwm4.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="button_layout" type="string" value="OMC|"/>
+  </property>
+</channel>
+EOF
