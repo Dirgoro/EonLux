@@ -57,9 +57,11 @@ PYEOF
   fi
 done
 
-# Atualiza diretórios padrão do usuário em pt_BR
-export LC_ALL=pt_BR.UTF-8
-export LANG=pt_BR.UTF-8
+# Garante pt_BR.UTF-8 disponível se o pacote locales estiver instalado
+if command -v locale-gen >/dev/null 2>&1; then
+  sed -i 's/^# *pt_BR.UTF-8 UTF-8/pt_BR.UTF-8 UTF-8/' /etc/locale.gen 2>/dev/null || true
+  locale-gen pt_BR.UTF-8 2>/dev/null || true
+fi
 
 if command -v xdg-user-dirs-update >/dev/null 2>&1; then
   mkdir -p /etc/skel/.config
