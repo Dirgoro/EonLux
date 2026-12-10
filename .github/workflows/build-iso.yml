@@ -89,7 +89,6 @@ jobs:
               lb clean --purge || true
               lb config
 
-              # Copia templates oficiais do live-build para config/bootloaders se ainda incompletos
               if [ -d /usr/share/live/build/bootloaders/grub-pc ]; then
                 cp -rn /usr/share/live/build/bootloaders/grub-pc/* config/bootloaders/grub-pc/ 2>/dev/null || true
               fi
@@ -110,14 +109,12 @@ jobs:
                 "$INC_GRUB_DIR/fonts" \
                 "$INC_THEME_DIR"
 
-              # Localiza bootloader_final.jpeg em qualquer lugar do repositório
               FOUND_BG=$(find /workspace -maxdepth 6 -type f \( -iname "bootloader_final.jpeg" -o -iname "bootloader_final.jpg" -o -iname "eonlux-boot-bg.png" \) 2>/dev/null | head -n 1 || true)
               if [ -n "$FOUND_BG" ]; then
                 echo "Imagem de fundo localizada: $FOUND_BG"
                 cp -f "$FOUND_BG" "$INC_THEME_DIR/$(basename "$FOUND_BG")"
               fi
 
-              # Gera eonlux-boot-bg.png, logo.png e pecas do retangulo antes do lb build
               python3 - <<PYEOF
 import math
 import os
@@ -210,7 +207,6 @@ save_box_pieces("menu", (0.012, 0.055, 0.125, 0.85), (0.161, 0.773, 1.000, 0.60)
 save_box_pieces("select", (0.040, 0.360, 0.720, 0.92), (0.250, 0.850, 1.000, 0.95))
 PYEOF
 
-              # Copia fontes unicode.pf2
               if [ -f /usr/share/grub/unicode.pf2 ]; then
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_PC_DIR/fonts/unicode.pf2"
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_EFI_DIR/fonts/unicode.pf2"
@@ -218,7 +214,6 @@ PYEOF
                 cp -f /usr/share/grub/unicode.pf2 "$INC_THEME_DIR/unifont.pf2"
               fi
 
-              # Sincroniza todo o tema e o grub.cfg para grub-pc, grub-efi e includes.binary
               cp -rf "$INC_THEME_DIR/"* "$GRUB_PC_DIR/themes/eonlux-legacy/"
               cp -rf "$INC_THEME_DIR/"* "$GRUB_EFI_DIR/themes/eonlux-legacy/"
 
@@ -231,7 +226,6 @@ PYEOF
               ls -la "$INC_THEME_DIR"
               head -n 25 "$GRUB_PC_DIR/grub.cfg"
 
-              # Constrói a imagem ISO
               lb build
 
               ISO_ORIG=$(ls -1 *.hybrid.iso 2>/dev/null | head -n 1 || true)
