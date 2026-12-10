@@ -67,21 +67,20 @@ jobs:
                 grub-common \
                 grub-pc-bin \
                 grub-efi-amd64-bin \
-                syslinux-common \
-                isolinux \
                 mtools \
                 dosfstools \
                 cpio \
                 xz-utils \
                 ca-certificates \
-                librsvg2-bin \
-                imagemagick \
+                python3 \
+                python3-cairo \
+                python3-pil \
                 fonts-dejavu-core \
                 unifont
 
               cd /workspace/live-build
 
-              # Garante permissão de execução nos scripts criados via navegador
+              # Garante permissão de execução nos scripts e hooks
               chmod +x auto/config auto/build auto/clean 2>/dev/null || true
               find config/hooks -type f -exec chmod +x {} + 2>/dev/null || true
               if [ -d config/includes.chroot/usr/local/bin ]; then
@@ -92,155 +91,58 @@ jobs:
               lb clean --purge || true
               lb config
 
-              # --- Sincronização completa de theme.txt, background.png, logo.png e fontes do GRUB ---
+              # Prepara diretórios base de fontes e temas do GRUB (BIOS e UEFI)
               GRUB_PC_DIR="config/bootloaders/grub-pc"
               GRUB_EFI_DIR="config/bootloaders/grub-efi"
               GRUB_PC_THEME_DIR="$GRUB_PC_DIR/themes/eonlux-legacy"
               GRUB_EFI_THEME_DIR="$GRUB_EFI_DIR/themes/eonlux-legacy"
               GRUB_PC_FONTS_DIR="$GRUB_PC_DIR/fonts"
               GRUB_EFI_FONTS_DIR="$GRUB_EFI_DIR/fonts"
-              ISOLINUX_DIR="config/bootloaders/isolinux"
-              SYSLINUX_DIR="config/bootloaders/syslinux"
-              PIXMAPS_DIR="config/includes.chroot/usr/share/pixmaps"
+              INC_THEME_DIR="config/includes.binary/boot/grub/themes/eonlux-legacy"
 
               mkdir -p \
                 "$GRUB_PC_THEME_DIR" \
                 "$GRUB_EFI_THEME_DIR" \
                 "$GRUB_PC_FONTS_DIR" \
                 "$GRUB_EFI_FONTS_DIR" \
-                "$ISOLINUX_DIR" \
-                "$SYSLINUX_DIR" \
-                "$PIXMAPS_DIR"
+                "$INC_THEME_DIR"
 
-              # 1. Localiza ou converte o logotipo PNG (logo.png)
-              SVG_SRC="$PIXMAPS_DIR/eonlux-logo.svg"
-              PIXMAP_DST="$PIXMAPS_DIR/eonlux-logo.png"
-              PNG_PC_DST="$GRUB_PC_THEME_DIR/logo.png"
-              PNG_EFI_DST="$GRUB_EFI_THEME_DIR/logo.png"
-
-              FOUND_LOGO=""
-              for candidate in \
-                "$PIXMAP_DST" \
-                "$PNG_PC_DST" \
-                "$PNG_EFI_DST" \
-                "/workspace/eonlux-logo.png" \
-                "/workspace/live-build/eonlux-logo.png" \
-                "/workspace/assets/eonlux-logo.png" \
-                "/workspace/branding/eonlux-logo.png"
-              do
-                if [ -f "$candidate" ]; then
-                  FOUND_LOGO="$candidate"
-                  break
+              # Garante que a imagem bootloader_final.jpeg esteja em includes.binary caso esteja em outra subpasta
+              if [ ! -f "$INC_THEME_DIR/bootloader_final.jpeg" ] && [ ! -f "$INC_THEME_DIR/eonlux-boot-bg.png" ]; then
+                FOUND_BG=$(find /workspace -maxdepth 6 -type f \( -iname "bootloader_final.jpeg" -o -iname "bootloader_final.jpg" -o -iname "eonlux-boot-bg.png" \) 2>/dev/null | head -n 1 || true)
+                if [ -n "$FOUND_BG" ]; then
+                  echo "Copiando imagem de fundo do GRUB encontrada: $FOUND_BG"
+                  cp -f "$FOUND_BG" "$INC_THEME_DIR/$(basename "$FOUND_BG")"
                 fi
-              done
-
-              if [ -z "$FOUND_LOGO" ]; then
-                FOUND_LOGO=$(find /workspace -maxdepth 6 -type f \( -iname "*eonlux*logo*.png" -o -iname "logo.png" \) 2>/dev/null | head -n 1 || true)
               fi
 
-              if [ -n "$FOUND_LOGO" ]; then
-                echo "Usando logotipo PNG encontrado: $FOUND_LOGO"
-                [ "$FOUND_LOGO" != "$PIXMAP_DST" ] && cp -f "$FOUND_LOGO" "$PIXMAP_DST"
-                [ "$FOUND_LOGO" != "$PNG_PC_DST" ] && cp -f "$FOUND_LOGO" "$PNG_PC_DST"
-                [ "$FOUND_LOGO" != "$PNG_EFI_DST" ] && cp -f "$FOUND_LOGO" "$PNG_EFI_DST"
-              elif [ -f "$SVG_SRC" ]; then
-                echo "Convertendo SVG para PNG: $SVG_SRC"
-                rsvg-convert -w 128 -h 128 "$SVG_SRC" -o "$PNG_PC_DST"
-                cp -f "$PNG_PC_DST" "$PNG_EFI_DST"
-                cp -f "$PNG_PC_DST" "$PIXMAP_DST"
-              else
-                echo "Gerando logotipo orbital de fallback em PNG"
-                convert -size 128x128 xc:none \
-                  -fill "#0A78F2" -draw "circle 64,64 64,18" \
-                  -stroke "#29C5FF" -strokewidth 4 -fill none -draw "ellipse 64,64 56,20 -18" \
-                  "$PNG_PC_DST"
-                cp -f "$PNG_PC_DST" "$PNG_EFI_DST"
-                cp -f "$PNG_PC_DST" "$PIXMAP_DST"
-              fi
-
-              # 2. Garante background.png (1024x768) e eonlux-splash.png (800x600)
-              SPLASH_DST="$ISOLINUX_DIR/eonlux-splash.png"
-              BG_PC_DST="$GRUB_PC_THEME_DIR/background.png"
-              BG_EFI_DST="$GRUB_EFI_THEME_DIR/background.png"
-
-              if [ -f "$BG_PC_DST" ] && [ ! -f "$BG_EFI_DST" ]; then
-                cp -f "$BG_PC_DST" "$BG_EFI_DST"
-              elif [ -f "$BG_EFI_DST" ] && [ ! -f "$BG_PC_DST" ]; then
-                cp -f "$BG_EFI_DST" "$BG_PC_DST"
-              elif [ ! -f "$BG_PC_DST" ] && [ ! -f "$BG_EFI_DST" ]; then
-                convert -size 1024x768 "radial-gradient:#08224A-#020B18" \
-                  -stroke "#29C5FF" -strokewidth 2 -fill none \
-                  -draw "line 0,4 1024,4" \
-                  "$BG_PC_DST"
-                cp -f "$BG_PC_DST" "$BG_EFI_DST"
-              fi
-
-              if [ ! -f "$SPLASH_DST" ]; then
-                convert "$BG_PC_DST" -resize 800x600! "$SPLASH_DST"
-              fi
-              cp -f "$SPLASH_DST" "$SYSLINUX_DIR/eonlux-splash.png"
-
-              # 3. Gera pixmaps de borda da caixa do menu do GRUB (box_*.png) se ausentes
-              if [ ! -f "$GRUB_PC_THEME_DIR/box_c.png" ]; then
-                convert -size 8x8 "xc:rgba(4,19,41,0.92)" "$GRUB_PC_THEME_DIR/box_c.png"
-                convert -size 8x2 "xc:#29C5FF" "$GRUB_PC_THEME_DIR/box_n.png"
-                convert -size 8x2 "xc:#29C5FF" "$GRUB_PC_THEME_DIR/box_s.png"
-                convert -size 2x8 "xc:#29C5FF" "$GRUB_PC_THEME_DIR/box_w.png"
-                convert -size 2x8 "xc:#29C5FF" "$GRUB_PC_THEME_DIR/box_e.png"
-                convert -size 4x4 "xc:#29C5FF" "$GRUB_PC_THEME_DIR/box_nw.png"
-                convert -size 4x4 "xc:#29C5FF" "$GRUB_PC_THEME_DIR/box_ne.png"
-                convert -size 4x4 "xc:#29C5FF" "$GRUB_PC_THEME_DIR/box_sw.png"
-                convert -size 4x4 "xc:#29C5FF" "$GRUB_PC_THEME_DIR/box_se.png"
-              fi
-
-              # 4. Copia e gera fontes .pf2 para GRUB PC e GRUB EFI
+              # Copia fontes unicode.pf2 e DejaVu para o GRUB
               if [ -f /usr/share/grub/unicode.pf2 ]; then
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_PC_FONTS_DIR/unicode.pf2"
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_EFI_FONTS_DIR/unicode.pf2"
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_PC_THEME_DIR/unifont.pf2"
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_EFI_THEME_DIR/unifont.pf2"
+                cp -f /usr/share/grub/unicode.pf2 "$INC_THEME_DIR/unifont.pf2"
               fi
 
               if [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ]; then
-                grub-mkfont -s 16 -o "$GRUB_PC_THEME_DIR/dejavu-sans-bold-16.pf2" /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf || true
-                grub-mkfont -s 15 -o "$GRUB_PC_THEME_DIR/dejavu-sans-bold-15.pf2" /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf || true
+                grub-mkfont -s 20 -o "$INC_THEME_DIR/dejavu-sans-bold-20.pf2" /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf || true
+                grub-mkfont -s 14 -o "$INC_THEME_DIR/dejavu-sans-bold-14.pf2" /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf || true
               fi
               if [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
-                grub-mkfont -s 15 -o "$GRUB_PC_THEME_DIR/dejavu-sans-15.pf2" /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf || true
+                grub-mkfont -s 14 -o "$INC_THEME_DIR/dejavu-sans-14.pf2" /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf || true
+                grub-mkfont -s 12 -o "$INC_THEME_DIR/dejavu-sans-12.pf2" /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf || true
               fi
 
-              # 5. Sincroniza theme.txt, grub.cfg, fontes e assets entre grub-pc e grub-efi
-              if [ -f "$GRUB_PC_THEME_DIR/theme.txt" ] && [ ! -f "$GRUB_EFI_THEME_DIR/theme.txt" ]; then
-                cp -f "$GRUB_PC_THEME_DIR/theme.txt" "$GRUB_EFI_THEME_DIR/theme.txt"
-              elif [ -f "$GRUB_EFI_THEME_DIR/theme.txt" ] && [ ! -f "$GRUB_PC_THEME_DIR/theme.txt" ]; then
-                cp -f "$GRUB_EFI_THEME_DIR/theme.txt" "$GRUB_PC_THEME_DIR/theme.txt"
-              fi
-
-              for asset in "$GRUB_PC_THEME_DIR"/*; do
-                [ -f "$asset" ] || continue
-                base_asset=$(basename "$asset")
-                if [ "$asset" != "$GRUB_EFI_THEME_DIR/$base_asset" ]; then
-                  cp -f "$asset" "$GRUB_EFI_THEME_DIR/$base_asset"
-                fi
-              done
-
+              # Sincroniza grub.cfg entre grub-pc e grub-efi
               if [ -f "$GRUB_PC_DIR/grub.cfg" ] && [ ! -f "$GRUB_EFI_DIR/grub.cfg" ]; then
                 cp -f "$GRUB_PC_DIR/grub.cfg" "$GRUB_EFI_DIR/grub.cfg"
               elif [ -f "$GRUB_EFI_DIR/grub.cfg" ] && [ ! -f "$GRUB_PC_DIR/grub.cfg" ]; then
                 cp -f "$GRUB_EFI_DIR/grub.cfg" "$GRUB_PC_DIR/grub.cfg"
               fi
 
-              # 6. Sincroniza isolinux.cfg e syslinux.cfg
-              if [ -f "$ISOLINUX_DIR/isolinux.cfg" ] && [ ! -f "$SYSLINUX_DIR/syslinux.cfg" ]; then
-                cp -f "$ISOLINUX_DIR/isolinux.cfg" "$SYSLINUX_DIR/syslinux.cfg"
-              elif [ -f "$SYSLINUX_DIR/syslinux.cfg" ] && [ ! -f "$ISOLINUX_DIR/isolinux.cfg" ]; then
-                cp -f "$SYSLINUX_DIR/syslinux.cfg" "$ISOLINUX_DIR/isolinux.cfg"
-              fi
-
-              echo "Conteúdo final de $GRUB_PC_THEME_DIR:"
-              ls -la "$GRUB_PC_THEME_DIR"
-              echo "Conteúdo final de $GRUB_EFI_THEME_DIR:"
-              ls -la "$GRUB_EFI_THEME_DIR"
+              echo "Arquivos preparados em $INC_THEME_DIR:"
+              ls -la "$INC_THEME_DIR"
 
               # Constrói a imagem ISO
               lb build
