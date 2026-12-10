@@ -3,12 +3,24 @@ set -euo pipefail
 
 echo "[EonLux] Configurando autologin LightDM, sessao XFCE e contingencia de TTY (hook 095)..."
 
-# Garante que o usuario live padrao exista e pertenca aos grupos necessarios
+# Garante a existencia do grupo nopasswdlogin usado em sessoes live/autologin
+groupadd -f nopasswdlogin
+
+# Se o usuario live ja existir no momento do chroot, garante grupos e sessao
 if id "user" >/dev/null 2>&1; then
-    usermod -aG sudo,video,render,input,plugdev,netdev user 2>/dev/null || true
+    usermod -aG sudo,video,render,input,plugdev,netdev,nopasswdlogin user 2>/dev/null || true
+    if [ -d /home/user ]; then
+        mkdir -p /home/user/.config/xfce4/xfconf/xfce-perchannel-xml
+        cat >/home/user/.xsession <<'EOF'
+#!/bin/sh
+exec startxfce4
+EOF
+        chmod +x /home/user/.xsession
+        chown -R user:user /home/user
+    fi
 fi
 
-# Configura autologin do LightDM para a sessao XFCE
+# Configura autologin do LightDM para o usuario 'user' e sessao XFCE
 mkdir -p /etc/lightdm/lightdm.conf.d
 cat >/etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf <<'EOF'
 [Seat:*]
@@ -26,20 +38,13 @@ if [ -x /usr/sbin/lightdm ] || [ -x /usr/bin/lightdm ]; then
     systemctl enable lightdm.service 2>/dev/null || true
 fi
 
-# Garante sessao XFCE padrao para /etc/skel e para o usuario user
-for target_home in /etc/skel /home/user; do
-    if [ -d "$target_home" ] || [ "$target_home" = "/etc/skel" ]; then
-        mkdir -p "$target_home/.config/xfce4/xfconf/xfce-perchannel-xml"
-        cat >"$target_home/.xsession" <<'EOF'
+# Mantem .xsession pronto em /etc/skel para novos usuarios criados no boot
+mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+cat >/etc/skel/.xsession <<'EOF'
 #!/bin/sh
 exec startxfce4
 EOF
-        chmod +x "$target_home/.xsession"
-        if [ "$target_home" = "/home/user" ] && id "user" >/dev/null 2>&1; then
-            chown -R user:user /home/user
-        fi
-    fi
-done
+chmod +x /etc/skel/.xsession
 
 # Mantem getty@tty1 habilitado como contingencia para acesso a terminal
 systemctl unmask getty@tty1.service 2>/dev/null || true
