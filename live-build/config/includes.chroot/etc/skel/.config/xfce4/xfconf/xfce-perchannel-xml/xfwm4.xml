@@ -3,11 +3,11 @@
   <property name="general" type="empty">
     <property name="theme" type="string" value="EonLux-Dark"/>
     <property name="title_font" type="string" value="Inter Bold 10"/>
-    <property name="button_layout" type="string" value="HMC|"/>
+    <property name="button_layout" type="string" value="O|HMC"/>
     <property name="use_compositing" type="bool" value="true"/>
     <property name="show_dock_shadow" type="bool" value="false"/>
     <property name="show_frame_shadow" type="bool" value="true"/>
-    <property name="vblank_mode" type="string" value="xpresent"/>
+    <property name="vblank_mode" type="string" value="auto"/>
     <property name="box_move" type="bool" value="false"/>
     <property name="box_resize" type="bool" value="false"/>
     <property name="show_app_icon" type="bool" value="false"/>
