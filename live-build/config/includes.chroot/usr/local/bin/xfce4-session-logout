@@ -100,7 +100,12 @@ button.eonlux-logout-cancel:hover {
 
 def find_real_xfce_logout():
     self_path = os.path.realpath(__file__)
-    for candidate in ("/usr/bin/xfce4-session-logout", shutil.which("xfce4-session-logout")):
+    candidates = ["/usr/bin/xfce4-session-logout"]
+    from_path = shutil.which("xfce4-session-logout")
+    if from_path:
+        candidates.append(from_path)
+
+    for candidate in candidates:
         if candidate and os.path.isfile(candidate) and os.path.realpath(candidate) != self_path:
             return candidate
     return None
@@ -210,7 +215,7 @@ class EonluxLogoutWindow(Gtk.Window):
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
         self.has_rgba = False
-        if visual is not None:
+        if visual is not None and screen.is_composited():
             self.set_visual(visual)
             self.has_rgba = True
 
@@ -372,9 +377,10 @@ class EonluxLogoutWindow(Gtk.Window):
     def on_countdown_tick(self):
         self.countdown -= 1
         if self.countdown <= 0:
+            action = self.pending_action
             self.timer_id = None
-            if self.pending_action:
-                self.execute_and_quit(self.pending_action)
+            if action:
+                self.execute_and_quit(action)
             return False
         self.confirm_subtitle.set_text(
             f"Todas as aplicações abertas serão encerradas automaticamente em {self.countdown}s."
@@ -384,7 +390,7 @@ class EonluxLogoutWindow(Gtk.Window):
     def execute_and_quit(self, action):
         self.stop_timer()
         run_system_action(action)
-        Gtk.main_quit()
+        GLib.timeout_add(300, lambda: (Gtk.main_quit(), False)[1])
 
     def on_draw(self, _widget, cr):
         if self.has_rgba:
