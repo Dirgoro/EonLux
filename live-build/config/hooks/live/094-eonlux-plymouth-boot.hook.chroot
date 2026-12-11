@@ -18,7 +18,6 @@ W, H = 1920, 1080
 bg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
 cr = cairo.Context(bg)
 
-# Fundo claro off-white / cinza muito suave
 grad = cairo.LinearGradient(0, 0, W, H)
 grad.add_color_stop_rgb(0.0, 0.925, 0.937, 0.950)
 grad.add_color_stop_rgb(0.5, 0.935, 0.945, 0.957)
@@ -27,7 +26,6 @@ cr.set_source(grad)
 cr.rectangle(0, 0, W, H)
 cr.fill()
 
-# 9 polilinhas individuais concentradas nas laterais esquerda e direita
 paths = [
     [(60, 210), (240, 210), (330, 300), (470, 300), (540, 370)],
     [(40, 420), (190, 420), (270, 500), (420, 500)],
@@ -87,7 +85,6 @@ for nx, ny, nr in nodes:
 
 bg.write_to_png(os.path.join(theme_dir, "background.png"))
 
-# --- Sprite do ponto luminoso ciano (34x34) ---
 PW, PH = 34, 34
 pcx, pcy = PW / 2.0, PH / 2.0
 pulse = cairo.ImageSurface(cairo.FORMAT_ARGB32, PW, PH)
@@ -137,15 +134,16 @@ pulse_half_h = pulse_img.GetHeight() / 2.0;
 scale_x = screen_w / 1920.0;
 scale_y = screen_h / 1080.0;
 
-paths[0] = [[60, 210], [240, 210], [330, 300], [470, 300], [540, 370]];
-paths[1] = [[40, 420], [190, 420], [270, 500], [420, 500]];
-paths[2] = [[90, 650], [230, 650], [310, 570], [480, 570]];
-paths[3] = [[60, 860], [220, 860], [340, 740], [520, 740], [600, 660]];
-paths[4] = [[1860, 190], [1670, 190], [1580, 280], [1410, 280], [1320, 370]];
-paths[5] = [[1880, 390], [1710, 390], [1620, 480], [1450, 480]];
-paths[6] = [[1850, 560], [1680, 560], [1570, 670], [1390, 670]];
-paths[7] = [[1870, 780], [1700, 780], [1590, 670], [1460, 670]];
-paths[8] = [[1790, 910], [1610, 910], [1500, 800], [1340, 800]];
+# Cada trilha e definida como lista plana de coordenadas [x0, y0, x1, y1, ...]
+path_coords[0] = [60, 210, 240, 210, 330, 300, 470, 300, 540, 370];
+path_coords[1] = [40, 420, 190, 420, 270, 500, 420, 500];
+path_coords[2] = [90, 650, 230, 650, 310, 570, 480, 570];
+path_coords[3] = [60, 860, 220, 860, 340, 740, 520, 740, 600, 660];
+path_coords[4] = [1860, 190, 1670, 190, 1580, 280, 1410, 280, 1320, 370];
+path_coords[5] = [1880, 390, 1710, 390, 1620, 480, 1450, 480];
+path_coords[6] = [1850, 560, 1680, 560, 1570, 670, 1390, 670];
+path_coords[7] = [1870, 780, 1700, 780, 1590, 670, 1460, 670];
+path_coords[8] = [1790, 910, 1610, 910, 1500, 800, 1340, 800];
 
 periods = [95, 125, 88, 115, 104, 132, 82, 110, 120];
 offsets = [0,  43,  19, 76,  31,  88,  54, 12,  67];
@@ -155,19 +153,26 @@ for (i = 0; i < 9; i++) {
     dot_sprite[i].SetZ(10);
 }
 
-fun eval_polyline(pts, t) {
-    total_len = 0.0;
-    num_pts = 0;
-    while (pts[num_pts] != NULL) {
-        num_pts++;
+fun eval_flat_path(coords, t) {
+    n_vals = 0;
+    while (coords[n_vals] != NULL) {
+        n_vals++;
     }
-    if (num_pts < 2) {
-        return [pts[0][0], pts[0][1]];
+    n_pts = Math.Int(n_vals / 2);
+    if (n_pts < 2) {
+        pos_out.x = coords[0];
+        pos_out.y = coords[1];
+        return pos_out;
     }
 
-    for (k = 0; k < num_pts - 1; k++) {
-        dx = pts[k + 1][0] - pts[k][0];
-        dy = pts[k + 1][1] - pts[k][1];
+    total_len = 0.0;
+    for (k = 0; k < n_pts - 1; k++) {
+        x1 = coords[k * 2];
+        y1 = coords[k * 2 + 1];
+        x2 = coords[(k + 1) * 2];
+        y2 = coords[(k + 1) * 2 + 1];
+        dx = x2 - x1;
+        dy = y2 - y1;
         seg_len[k] = Math.Sqrt(dx * dx + dy * dy);
         total_len += seg_len[k];
     }
@@ -175,23 +180,29 @@ fun eval_polyline(pts, t) {
     target_dist = t * total_len;
     acc = 0.0;
 
-    for (k = 0; k < num_pts - 1; k++) {
+    for (k = 0; k < n_pts - 1; k++) {
         next_acc = acc + seg_len[k];
-        if (target_dist <= next_acc || k == num_pts - 2) {
+        if (target_dist <= next_acc || k == n_pts - 2) {
             local_t = 0.0;
             if (seg_len[k] > 0.0) {
                 local_t = (target_dist - acc) / seg_len[k];
             }
             if (local_t < 0.0) local_t = 0.0;
             if (local_t > 1.0) local_t = 1.0;
-            x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * local_t;
-            y = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * local_t;
-            return [x, y];
+            x1 = coords[k * 2];
+            y1 = coords[k * 2 + 1];
+            x2 = coords[(k + 1) * 2];
+            y2 = coords[(k + 1) * 2 + 1];
+            pos_out.x = x1 + (x2 - x1) * local_t;
+            pos_out.y = y1 + (y2 - y1) * local_t;
+            return pos_out;
         }
         acc = next_acc;
     }
 
-    return [pts[num_pts - 1][0], pts[num_pts - 1][1]];
+    pos_out.x = coords[(n_pts - 1) * 2];
+    pos_out.y = coords[(n_pts - 1) * 2 + 1];
+    return pos_out;
 }
 
 tick = 0;
@@ -203,9 +214,9 @@ fun refresh_callback() {
         local_tick = (tick + offsets[i]) % p;
         t = local_tick / p;
 
-        pos = eval_polyline(paths[i], t);
-        cur_x = pos[0] * scale_x - pulse_half_w;
-        cur_y = pos[1] * scale_y - pulse_half_h;
+        pos = eval_flat_path(path_coords[i], t);
+        cur_x = pos.x * scale_x - pulse_half_w;
+        cur_y = pos.y * scale_y - pulse_half_h;
 
         if (t < 0.10) {
             alpha = t / 0.10;
@@ -222,7 +233,6 @@ fun refresh_callback() {
 
 Plymouth.SetRefreshFunction(refresh_callback);
 
-# Percentual real reportado pelo systemd durante o boot
 percent_sprite = Sprite();
 last_pct = -1;
 
@@ -231,7 +241,7 @@ fun update_percent(pct) {
     if (pct > 100) pct = 100;
     if (pct != last_pct) {
         last_pct = pct;
-        pct_img = Image.Text(pct + "%", 0.02, 0.35, 0.62, 1.0, "Sans Bold 28");
+        pct_img = Image.Text(pct + "%", 0.01, 0.22, 0.45, 1.0, "Sans Bold 28");
         percent_sprite.SetImage(pct_img);
         percent_sprite.SetPosition(
             (screen_w - pct_img.GetWidth()) / 2,
