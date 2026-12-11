@@ -27,6 +27,12 @@ window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):no
     border-color: rgba(41, 197, 255, 0.34);
 }
 
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) entry:focus,
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) combobox button:focus {
+    border-color: #29C5FF;
+    box-shadow: 0 0 0 2px rgba(41, 197, 255, 0.35);
+}
+
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) entry placeholder {
     color: #8FB2D4;
 }
@@ -58,7 +64,8 @@ window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):no
 
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:hover,
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:active,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:checked {
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:checked,
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:focus {
     background-color: #0066CC;
     border-color: #29C5FF;
     color: #FFFFFF;
@@ -66,7 +73,8 @@ window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):no
 
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:hover label,
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:active label,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:checked label {
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:checked label,
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:focus label {
     color: #FFFFFF;
 }
 
@@ -76,11 +84,12 @@ window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):no
 }
 
 window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab:checked,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab:checked label {
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab:checked label,
+window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab:focus label {
     color: #FFFFFF;
 }
 
-/* Barra superior 100% transparente e sem nenhuma linha */
+/* Barra superior transparente preservando espaco dos plugins */
 window.xfce4-panel:not(.dock-panel),
 window.xfce4-panel:not(.dock-panel):backdrop,
 window#XfcePanelWindow:not(.dock-panel),
@@ -163,7 +172,8 @@ window.eonlux-topbar-menus menu > menuitem {
     color: #F2F9FF !important;
 }
 
-window.eonlux-topbar-menus menu > menuitem:hover {
+window.eonlux-topbar-menus menu > menuitem:hover,
+window.eonlux-topbar-menus menu > menuitem:focus {
     background-color: rgba(41, 197, 255, 0.22) !important;
     color: #FFFFFF !important;
 }
@@ -219,14 +229,13 @@ window.xfce4-panel.dock-panel:backdrop,
     border-radius: 16px !important;
     padding: 5px 6px !important;
     margin: 0 4px !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
     box-shadow: none !important;
     outline: none !important;
 }
 
 .xfce4-panel.dock-panel button:hover,
 .xfce4-panel.dock-panel .button:hover,
-.xfce4-panel.dock-panel tasklist button:hover {
+.xfce4-panel.dock-panel tasklist button:hover,
+.xfce4-panel.dock-panel tasklist button:focus {
     background-color: rgba(150, 205, 255, 0.16) !important;
 }
