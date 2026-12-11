@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 import math
 import os
+import shutil
 import subprocess
+import sys
 import cairo
 
 THEME_NAME = "EonLux-Window"
-THEME_DIR = os.path.expanduser(f"~/.local/share/themes/{THEME_NAME}/xfwm4")
 CURRENT_THEME_FILE = os.path.expanduser("~/.config/eonlux/current-theme")
 
 PALETTES = {
@@ -15,6 +16,8 @@ PALETTES = {
         "border": (0.071, 0.204, 0.369),          # #12345E
         "fg_active": (0.922, 0.961, 1.000),       # #EBF5FF
         "fg_inactive": (0.550, 0.680, 0.800),
+        "text_active_hex": "#EBF5FF",
+        "text_inactive_hex": "#8CAEC9",
         "accent": (0.161, 0.773, 1.000),          # #29C5FF
         "close_hover": (0.910, 0.240, 0.320),
     },
@@ -24,6 +27,8 @@ PALETTES = {
         "border": (0.188, 0.212, 0.239),          # #30363D
         "fg_active": (0.902, 0.929, 0.953),       # #E6EDF3
         "fg_inactive": (0.545, 0.580, 0.620),
+        "text_active_hex": "#E6EDF3",
+        "text_inactive_hex": "#8B949E",
         "accent": (0.220, 0.741, 0.973),          # #38BDF8
         "close_hover": (0.910, 0.240, 0.320),
     },
@@ -33,13 +38,15 @@ PALETTES = {
         "border": (0.796, 0.835, 0.882),          # #CBD5E1
         "fg_active": (0.059, 0.090, 0.165),       # #0F172A
         "fg_inactive": (0.392, 0.455, 0.545),
+        "text_active_hex": "#0F172A",
+        "text_inactive_hex": "#64748B",
         "accent": (0.039, 0.471, 0.949),          # #0A78F2
         "close_hover": (0.880, 0.190, 0.260),
     },
 }
 
 
-def get_active_palette() -> dict:
+def get_active_theme() -> tuple[str, dict]:
     theme_id = "eonlux-default"
     if os.path.exists(CURRENT_THEME_FILE):
         try:
@@ -49,7 +56,7 @@ def get_active_palette() -> dict:
                     theme_id = val
         except OSError:
             pass
-    return PALETTES[theme_id]
+    return theme_id, PALETTES[theme_id]
 
 
 def draw_solid_png(path: str, w: int, h: int, rgb: tuple, border_rgb: tuple = None, border_side: str = ""):
@@ -75,29 +82,26 @@ def draw_solid_png(path: str, w: int, h: int, rgb: tuple, border_rgb: tuple = No
 
 
 def draw_button_png(path: str, kind: str, state: str, pal: dict):
-    W, H = 28, 30
-    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    w, h = 28, 30
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
     cr = cairo.Context(surf)
 
     is_inactive = state == "inactive"
     bg = pal["title_inactive"] if is_inactive else pal["title_active"]
     cr.set_source_rgb(*bg)
-    cr.rectangle(0, 0, W, H)
+    cr.rectangle(0, 0, w, h)
     cr.fill()
 
     # Borda superior sutil alinhada à barra de título
     cr.set_source_rgb(*pal["border"])
-    cr.rectangle(0, 0, W, 1)
+    cr.rectangle(0, 0, w, 1)
     cr.fill()
 
-    cx, cy = W / 2.0, H / 2.0 + 0.5
+    cx, cy = w / 2.0, h / 2.0 + 0.5
 
     # Fundo circular sutil no hover (prelight) ou clique (pressed)
     if state in ("prelight", "pressed"):
-        if kind == "close":
-            r, g, b = pal["close_hover"]
-        else:
-            r, g, b = pal["accent"]
+        r, g, b = pal["close_hover"] if kind == "close" else pal["accent"]
         alpha = 0.35 if state == "pressed" else 0.20
         cr.set_source_rgba(r, g, b, alpha)
         cr.arc(cx, cy, 9.5, 0, math.tau)
@@ -143,62 +147,33 @@ def draw_button_png(path: str, kind: str, state: str, pal: dict):
     surf.write_to_png(path)
 
 
-def build_theme():
-    os.makedirs(THEME_DIR, exist_ok=True)
-    pal = get_active_palette()
+def build_theme(base_themes_dir: str = None):
+    if base_themes_dir is None:
+        base_themes_dir = os.path.expanduser("~/.local/share/themes")
+
+    theme_dir = os.path.join(base_themes_dir, THEME_NAME, "xfwm4")
+    os.makedirs(theme_dir, exist_ok=True)
+    _, pal = get_active_theme()
 
     # themerc: Ordem esquerda -> Minimizar (H), Maximizar (M), Fechar (C) | Título
-    themerc = """button_layout=HMC|
-title_horizontal_offset=8
-title_vertical_offset_active=0
-title_vertical_offset_inactive=0
-full_width_title=true
-title_shadow_active=false
-title_shadow_inactive=false
-titleless_maximize=false
-show_app_icon=true
-active_text_color=#EBF5FF
-inactive_text_color=#8CAEC9
-"""
-    if pal == PALETTES["eonlux-light"]:
-        themerc = themerc.replace("#EBF5FF", "#0F172A").replace("#8CAEC9", "#64748B")
+    themerc = (
+        "button_layout=HMC|\n"
+        "title_horizontal_offset=8\n"
+        "title_vertical_offset_active=0\n"
+        "title_vertical_offset_inactive=0\n"
+        "full_width_title=true\n"
+        "title_shadow_active=false\n"
+        "title_shadow_inactive=false\n"
+        "titleless_maximize=false\n"
+        "show_app_icon=true\n"
+        f"active_text_color={pal['text_active_hex']}\n"
+        f"inactive_text_color={pal['text_inactive_hex']}\n"
+    )
 
-    with open(os.path.join(THEME_DIR, "themerc"), "w", encoding="utf-8") as f:
+    with open(os.path.join(theme_dir, "themerc"), "w", encoding="utf-8") as f:
         f.write(themerc)
 
     # Barra de título e bordas
     for idx in range(1, 6):
-        draw_solid_png(os.path.join(THEME_DIR, f"title-{idx}-active.png"), 4, 30, pal["title_active"], pal["border"], "top")
-        draw_solid_png(os.path.join(THEME_DIR, f"title-{idx}-inactive.png"), 4, 30, pal["title_inactive"], pal["border"], "top")
-
-    for side, w, h in [
-        ("top-left", 6, 30),
-        ("top-right", 6, 30),
-        ("left", 2, 16),
-        ("right", 2, 16),
-        ("bottom", 16, 2),
-        ("bottom-left", 6, 6),
-        ("bottom-right", 6, 6),
-    ]:
-        draw_solid_png(os.path.join(THEME_DIR, f"{side}-active.png"), w, h, pal["title_active"] if "top" in side else pal["border"])
-        draw_solid_png(os.path.join(THEME_DIR, f"{side}-inactive.png"), w, h, pal["title_inactive"] if "top" in side else pal["border"])
-
-    # Botões de controle da janela
-    for kind in ("hide", "maximize", "maximize-toggled", "close"):
-        for state in ("active", "inactive", "prelight", "pressed"):
-            draw_button_png(os.path.join(THEME_DIR, f"{kind}-{state}.png"), kind, state, pal)
-
-
-def apply_xfwm4():
-    cmds = [
-        ["xfconf-query", "-c", "xfwm4", "-p", "/general/theme", "-n", "-t", "string", "-s", THEME_NAME],
-        ["xfconf-query", "-c", "xfwm4", "-p", "/general/button_layout", "-n", "-t", "string", "-s", "HMC|"],
-        ["xfconf-query", "-c", "xfwm4", "-p", "/general/titleless_maximize", "-n", "-t", "bool", "-s", "false"],
-    ]
-    for cmd in cmds:
-        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-if __name__ == "__main__":
-    build_theme()
-    apply_xfwm4()
+        draw_solid_png(os.path.join(theme_dir, f"title-{idx}-active.png"), 4, 30, pal["title_active"], pal["border"], "top")
+        draw_solid_png(os.
