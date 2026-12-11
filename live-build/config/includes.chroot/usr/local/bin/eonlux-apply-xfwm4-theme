@@ -59,7 +59,14 @@ def get_active_theme() -> tuple[str, dict]:
     return theme_id, PALETTES[theme_id]
 
 
-def draw_solid_png(path: str, w: int, h: int, rgb: tuple, border_rgb: tuple = None, border_side: str = ""):
+def draw_solid_png(
+    path: str,
+    w: int,
+    h: int,
+    rgb: tuple,
+    border_rgb: tuple = None,
+    border_side: str = "",
+):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
     cr = cairo.Context(surf)
     cr.set_source_rgb(*rgb)
@@ -173,7 +180,130 @@ def build_theme(base_themes_dir: str = None):
     with open(os.path.join(theme_dir, "themerc"), "w", encoding="utf-8") as f:
         f.write(themerc)
 
-    # Barra de título e bordas
+    # Barra de título
     for idx in range(1, 6):
-        draw_solid_png(os.path.join(theme_dir, f"title-{idx}-active.png"), 4, 30, pal["title_active"], pal["border"], "top")
-        draw_solid_png(os.
+        draw_solid_png(
+            os.path.join(theme_dir, f"title-{idx}-active.png"),
+            4,
+            30,
+            pal["title_active"],
+            pal["border"],
+            "top",
+        )
+        draw_solid_png(
+            os.path.join(theme_dir, f"title-{idx}-inactive.png"),
+            4,
+            30,
+            pal["title_inactive"],
+            pal["border"],
+            "top",
+        )
+
+    # Bordas laterais e inferior
+    for side_prefix, side_key, w, h in (
+        ("left", "left", 4, 8),
+        ("right", "right", 4, 8),
+        ("bottom", "bottom", 8, 4),
+    ):
+        draw_solid_png(
+            os.path.join(theme_dir, f"{side_prefix}-active.png"),
+            w,
+            h,
+            pal["title_active"],
+            pal["border"],
+            side_key,
+        )
+        draw_solid_png(
+            os.path.join(theme_dir, f"{side_prefix}-inactive.png"),
+            w,
+            h,
+            pal["title_inactive"],
+            pal["border"],
+            side_key,
+        )
+
+    # Cantos inferiores
+    draw_solid_png(
+        os.path.join(theme_dir, "bottom-left-active.png"),
+        6,
+        6,
+        pal["title_active"],
+        pal["border"],
+        "left",
+    )
+    draw_solid_png(
+        os.path.join(theme_dir, "bottom-left-inactive.png"),
+        6,
+        6,
+        pal["title_inactive"],
+        pal["border"],
+        "left",
+    )
+    draw_solid_png(
+        os.path.join(theme_dir, "bottom-right-active.png"),
+        6,
+        6,
+        pal["title_active"],
+        pal["border"],
+        "right",
+    )
+    draw_solid_png(
+        os.path.join(theme_dir, "bottom-right-inactive.png"),
+        6,
+        6,
+        pal["title_inactive"],
+        pal["border"],
+        "right",
+    )
+
+    # Botões da barra de título (Minimizar, Maximizar, Fechar)
+    for kind in ("hide", "maximize", "maximize-toggled", "close"):
+        for state in ("active", "inactive", "prelight", "pressed"):
+            draw_button_png(
+                os.path.join(theme_dir, f"{kind}-{state}.png"),
+                kind,
+                state,
+                pal,
+            )
+
+    return theme_dir
+
+
+def apply_xfwm4_theme():
+    if shutil.which("xfconf-query"):
+        subprocess.run(
+            [
+                "xfconf-query",
+                "-c",
+                "xfwm4",
+                "-p",
+                "/general/theme",
+                "-s",
+                THEME_NAME,
+            ],
+            check=False,
+        )
+        subprocess.run(
+            [
+                "xfconf-query",
+                "-c",
+                "xfwm4",
+                "-p",
+                "/general/button_layout",
+                "-s",
+                "HMC|",
+            ],
+            check=False,
+        )
+
+
+def main() -> int:
+    target_dir = sys.argv[1] if len(sys.argv) > 1 else None
+    build_theme(target_dir)
+    if target_dir is None:
+        apply_xfwm4_theme()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
