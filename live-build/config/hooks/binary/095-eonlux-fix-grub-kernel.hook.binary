@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [ ! -d "binary/live" ]; then
+  echo "ERRO: Diretorio binary/live nao encontrado."
+  exit 1
+fi
+
 KERNEL_REL=$(ls -1 binary/live/vmlinuz-* 2>/dev/null | sort -V | tail -n 1 || true)
 INITRD_REL=$(ls -1 binary/live/initrd.img-* binary/live/initrd.lz 2>/dev/null | sort -V | tail -n 1 || true)
 
@@ -15,7 +20,9 @@ INITRD_BOOT="/live/$(basename "$INITRD_REL")"
 
 echo "EonLux GRUB hook: usando kernel=$KERNEL_BOOT e initrd=$INITRD_BOOT"
 
-while IFS= read -r -d '' cfg; do
-  sed -i -E "s|/live/vmlinuz[^[:space:]]*|${KERNEL_BOOT}|g" "$cfg"
-  sed -i -E "s|/live/initrd(\.img|\.lz)?[^[:space:]]*|${INITRD_BOOT}|g" "$cfg"
-done < <(find binary/boot/grub -type f -name "*.cfg" -print0 2>/dev/null || true)
+if [ -d "binary/boot/grub" ]; then
+  while IFS= read -r -d '' cfg; do
+    sed -i -E "s|/live/vmlinuz[^[:space:]]*|${KERNEL_BOOT}|g" "$cfg"
+    sed -i -E "s|/live/initrd(\.img|\.lz)?[^[:space:]]*|${INITRD_BOOT}|g" "$cfg"
+  done < <(find binary/boot/grub -type f -name "*.cfg" -print0)
+fi
