@@ -3,38 +3,53 @@ set -euo pipefail
 
 echo "[EonLux] Configurando autologin LightDM, sessao XFCE e contingencia de TTY (hook 095)..."
 
+LIVE_GROUPS="sudo,nopasswdlogin,video,render,audio,input,plugdev,netdev"
+AUTOLOGIN_CONF="/etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf"
+
 # Garante a existencia do grupo nopasswdlogin usado em sessoes live/autologin
 groupadd -f nopasswdlogin
 
 # Se o usuario live ja existir no momento do chroot, garante grupos e sessao
 if id "user" >/dev/null 2>&1; then
-    usermod -aG sudo,video,render,input,plugdev,netdev,nopasswdlogin user 2>/dev/null || true
+    usermod -aG "$LIVE_GROUPS" user 2>/dev/null || true
     if [ -d /home/user ]; then
         mkdir -p /home/user/.config/xfce4/xfconf/xfce-perchannel-xml
         cat >/home/user/.xsession <<'EOF'
 #!/bin/sh
 exec startxfce4
 EOF
-        chmod +x /home/user/.xsession
+        chmod 0755 /home/user/.xsession
         chown -R user:user /home/user
     fi
 fi
 
-# Configura autologin do LightDM para o usuario 'user' e sessao XFCE
+# Cria 50-eonlux-autologin.conf apenas se ainda nao existir, preservando pam-service
 mkdir -p /etc/lightdm/lightdm.conf.d
-cat >/etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf <<'EOF'
+if [ ! -f "$AUTOLOGIN_CONF" ]; then
+    cat >"$AUTOLOGIN_CONF" <<'EOF'
 [Seat:*]
 autologin-user=user
 autologin-user-timeout=0
 autologin-session=xfce
 user-session=xfce
 greeter-session=lightdm-gtk-greeter
+pam-service=lightdm-autologin
+pam-autologin-service=lightdm-autologin
 EOF
+fi
+chmod 0644 "$AUTOLOGIN_CONF"
 
 # Garante que o LightDM seja o display manager padrao e modo grafico ativo
-if [ -x /usr/sbin/lightdm ] || [ -x /usr/bin/lightdm ]; then
+DM_BIN=""
+if [ -x /usr/sbin/lightdm ]; then
+    DM_BIN="/usr/sbin/lightdm"
+elif [ -x /usr/bin/lightdm ]; then
+    DM_BIN="/usr/bin/lightdm"
+fi
+
+if [ -n "$DM_BIN" ]; then
     mkdir -p /etc/X11
-    echo "/usr/sbin/lightdm" >/etc/X11/default-display-manager
+    echo "$DM_BIN" >/etc/X11/default-display-manager
     systemctl enable lightdm.service 2>/dev/null || true
     systemctl set-default graphical.target 2>/dev/null || true
 fi
@@ -45,7 +60,7 @@ cat >/etc/skel/.xsession <<'EOF'
 #!/bin/sh
 exec startxfce4
 EOF
-chmod +x /etc/skel/.xsession
+chmod 0755 /etc/skel/.xsession
 
 # Mantem getty@tty1 habilitado como contingencia para acesso a terminal
 systemctl unmask getty@tty1.service 2>/dev/null || true
