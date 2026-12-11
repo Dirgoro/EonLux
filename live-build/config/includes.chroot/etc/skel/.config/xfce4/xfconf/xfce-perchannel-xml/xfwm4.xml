@@ -11,6 +11,6 @@
     <property name="box_move" type="bool" value="false"/>
     <property name="box_resize" type="bool" value="false"/>
     <property name="show_app_icon" type="bool" value="false"/>
-    <property name="tile_on_move" type="true"/>
+    <property name="tile_on_move" type="bool" value="true"/>
   </property>
 </channel>
