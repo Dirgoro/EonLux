@@ -7,7 +7,6 @@ GRUB_DIR="binary/boot/grub"
 GRUB_THEME_DIR="$GRUB_DIR/themes/eonlux-legacy"
 mkdir -p "$GRUB_THEME_DIR"
 
-# 1. Converte bootloader_final.jpeg -> eonlux-boot-bg.png, gera logo.png e pecas do retangulo
 python3 - <<'PYEOF'
 import math
 import os
@@ -24,7 +23,6 @@ if os.path.exists(src_jpeg):
     img.save(dst_png, "PNG")
     os.remove(src_jpeg)
 
-# Fallback caso nem jpeg nem png tenham sido encontrados
 if not os.path.exists(dst_png):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1920, 1080)
     cr = cairo.Context(surf)
@@ -33,7 +31,6 @@ if not os.path.exists(dst_png):
     cr.fill()
     surf.write_to_png(dst_png)
 
-# Gera o logotipo orbital acima do retangulo caso nao exista logo.png customizado
 logo_path = os.path.join(theme_dir, "logo.png")
 if not os.path.exists(logo_path):
     LW, LH = 160, 160
@@ -70,7 +67,6 @@ if not os.path.exists(logo_path):
 
     logo.write_to_png(logo_path)
 
-# Gera as pecas do retangulo translucido (menu_*.png) e selecao (select_*.png)
 def save_box_pieces(prefix, fill_rgba, border_rgba, w=32, h=32):
     c = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
     cr = cairo.Context(c)
@@ -110,7 +106,6 @@ save_box_pieces(
 )
 PYEOF
 
-# 2. Grava o theme.txt completo com o logo acima do retangulo
 cat >"$GRUB_THEME_DIR/theme.txt" <<'EOF'
 desktop-image: "eonlux-boot-bg.png"
 desktop-color: "#020B18"
@@ -183,7 +178,6 @@ terminal-height: "100%"
 }
 EOF
 
-# 3. Grava o grub.cfg definitivo direto na ISO (BIOS e UEFI) localizando /live/vmlinuz*
 cat >"$GRUB_DIR/grub.cfg" <<'EOF'
 set default="0"
 set timeout=8
@@ -237,4 +231,7 @@ elif [ -f /install/vmlinuz ]; then
 fi
 
 menuentry "Modo Seguro (Compatibilidade de Video / Hardware Antigo)" {
-    linux $live_vmlinuz boot=live components username=user hostname=eon
+    linux $live_vmlinuz boot=live components username=user hostname=eonlux locales=pt_BR.UTF-8 keyboard-layouts=br nomodeset noapic acpi=off
+    initrd $live_initrd
+}
+EOF
