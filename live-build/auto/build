@@ -1,5 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
-# Executa a construcao da ISO e registra o log completo
-lb build noauto "${@}" 2>&1 | tee build.log
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIVE_BUILD_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+LOG_FILE="$LIVE_BUILD_DIR/build.log"
+
+cd "$LIVE_BUILD_DIR"
+
+echo "[EonLux] Iniciando lb build em $LIVE_BUILD_DIR (log: $LOG_FILE)..."
+lb build noauto "${@}" 2>&1 | tee "$LOG_FILE"
