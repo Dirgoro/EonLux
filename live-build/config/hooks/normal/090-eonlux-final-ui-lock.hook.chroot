@@ -1,0 +1,97 @@
+#!/bin/bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+echo "[EonLux] Aplicando ajustes finais de idioma, temas, papel de parede e permissoes (hook 090)..."
+
+# 1. Locale pt_BR.UTF-8 completo
+if [ -f /etc/locale.gen ]; then
+  sed -i 's/^# *pt_BR.UTF-8 UTF-8/pt_BR.UTF-8 UTF-8/' /etc/locale.gen
+fi
+if command -v locale-gen >/dev/null 2>&1; then
+  locale-gen pt_BR.UTF-8 || true
+fi
+
+cat >/etc/default/locale <<'EOF'
+LANG=pt_BR.UTF-8
+LC_ALL=pt_BR.UTF-8
+LC_TIME=pt_BR.UTF-8
+EOF
+
+# 2. Diretorios base de configuracao
+mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml \
+         /etc/skel/.config/gtk-3.0 \
+         /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
+         /etc/skel/.config/eonlux
+
+# 3. Inicializa o tema visual padrao (EonLux Padrao Azul) antes de fixar overrides finais
+if [ -x /usr/local/bin/eonlux-theme-manager ]; then
+  HOME=/etc/skel python3 /usr/local/bin/eonlux-theme-manager eonlux-default || true
+  if [ -d /home/user ]; then
+    HOME=/home/user python3 /usr/local/bin/eonlux-theme-manager eonlux-default || true
+  fi
+elif [ -x /usr/local/bin/eonlux-apply-xfwm4-theme ]; then
+  HOME=/etc/skel python3 /usr/local/bin/eonlux-apply-xfwm4-theme || true
+  if [ -d /home/user ]; then
+    HOME=/home/user python3 /usr/local/bin/eonlux-apply-xfwm4-theme || true
+  fi
+fi
+
+# 4. Configura tema escuro padrao no xsettings e botoes Minimizar, Maximizar, Fechar a esquerda
+cat >/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="Adwaita-dark"/>
+    <property name="IconThemeName" type="string" value="elementary-xfce-dark"/>
+  </property>
+  <property name="Gtk" type="empty">
+    <property name="CursorThemeName" type="string" value="Adwaita"/>
+    <property name="FontName" type="string" value="Sans 10"/>
+    <property name="DecorationLayout" type="string" value="minimize,maximize,close:"/>
+  </property>
+</channel>
+EOF
+
+cat >/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="theme" type="string" value="EonLux-Window"/>
+    <property name="button_layout" type="string" value="HMC|"/>
+    <property name="titleless_maximize" type="bool" value="false"/>
+  </property>
+</channel>
+EOF
+
+if [ -f /etc/xdg/gtk-3.0/gtk.css ]; then
+  cp -f /etc/xdg/gtk-3.0/gtk.css /etc/skel/.config/gtk-3.0/gtk.css
+fi
+cp -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
+cp -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
+
+# 5. Gera e aplica o wallpaper oficial do EonLux via script Python
+if [ -f /usr/local/bin/eonlux-apply-wallpaper ]; then
+  chmod 0755 /usr/local/bin/eonlux-apply-wallpaper || true
+  python3 /usr/local/bin/eonlux-apply-wallpaper --chroot || true
+fi
+
+if [ -d /home/user ] && [ -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml ]; then
+  mkdir -p /home/user/.config/xfce4/xfconf/xfce-perchannel-xml
+  cp -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml /home/user/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
+fi
+
+# 6. Permissoes finais dos executaveis e arquivos de autostart
+if [ -d /usr/local/bin ]; then
+  chmod 0755 /usr/local/bin/eonlux-* 2>/dev/null || true
+fi
+
+if [ -d /etc/xdg/autostart ]; then
+  chmod 0644 /etc/xdg/autostart/eonlux-*.desktop 2>/dev/null || true
+fi
+
+# 7. Garante propriedade correta dos arquivos em /home/user caso ja exista no chroot
+if [ -d /home/user ]; then
+  chown -R 1000:1000 /home/user/.config /home/user/.local 2>/dev/null || true
+fi
