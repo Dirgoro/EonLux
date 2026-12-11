@@ -1,241 +1,109 @@
-/* Contraste alto padrao para janelas e conteudos GTK 3 */
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) {
-    background-color: #041124;
-    color: #F2F9FF;
-    border-color: rgba(41, 197, 255, 0.28);
+@define-color eonlux_navy_deep #020A17;
+@define-color eonlux_navy #071D3E;
+@define-color eonlux_navy_surface #041329;
+@define-color eonlux_navy_elevated #0B2752;
+@define-color eonlux_cyan #29C5FF;
+@define-color eonlux_cyan_soft #58D3FF;
+@define-color eonlux_text #EAF6FF;
+@define-color eonlux_text_muted #9BC4E2;
+
+* {
+  outline-color: @eonlux_cyan;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) label {
-    color: #F2F9FF;
+window,
+dialog,
+messagedialog,
+.background,
+.csd,
+.solid-csd {
+  background-color: @eonlux_navy;
+  color: @eonlux_text;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) label:disabled,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) :disabled label {
-    color: #87A8C8;
+headerbar,
+.header-bar,
+toolbar,
+.toolbar {
+  background-color: @eonlux_navy_surface;
+  color: @eonlux_text;
+  border-color: @eonlux_navy_elevated;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) .view,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) textview,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) textview text,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) iconview.view,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) entry,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) combobox button {
-    background-color: #081D38;
-    background-image: none;
-    color: #F4FAFF;
-    border-color: rgba(41, 197, 255, 0.34);
+menubar,
+.menubar,
+menu,
+.menu,
+.context-menu,
+popover,
+popover.background {
+  background-color: @eonlux_navy_surface;
+  color: @eonlux_text;
+  border: 1px solid @eonlux_cyan;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) entry:focus,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) combobox button:focus {
-    border-color: #29C5FF;
-    box-shadow: 0 0 0 2px rgba(41, 197, 255, 0.35);
+menuitem,
+.menuitem,
+modelbutton {
+  background-color: @eonlux_navy_surface;
+  color: @eonlux_text;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) entry placeholder {
-    color: #8FB2D4;
+menuitem:hover,
+.menuitem:hover,
+modelbutton:hover {
+  background-color: @eonlux_navy_elevated;
+  color: @eonlux_cyan_soft;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view header button,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view header button label {
-    background-color: #0A2547;
-    color: #FFFFFF;
+button {
+  background-color: @eonlux_navy_elevated;
+  color: @eonlux_text;
+  border: 1px solid #174B82;
+  border-radius: 6px;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view:selected,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) treeview.view:selected label,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) iconview.view:selected {
-    background-color: #0066CC;
-    color: #FFFFFF;
+button:hover {
+  background-color: #0E356E;
+  border-color: @eonlux_cyan;
+  color: #FFFFFF;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button {
-    background-color: #092242;
-    background-image: none;
-    color: #F4FAFF;
-    border: 1px solid rgba(41, 197, 255, 0.35);
-    border-radius: 8px;
+button:active,
+button:checked {
+  background-color: #095296;
+  border-color: @eonlux_cyan;
+  color: #FFFFFF;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button label {
-    color: #F4FAFF;
+entry,
+textview,
+textview text,
+treeview.view,
+.view,
+iconview {
+  background-color: @eonlux_navy_deep;
+  color: @eonlux_text;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:hover,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:active,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:checked,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:focus {
-    background-color: #0066CC;
-    border-color: #29C5FF;
-    color: #FFFFFF;
+treeview.view:selected,
+iconview:selected,
+row:selected {
+  background-color: #0B4F8A;
+  color: #FFFFFF;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:hover label,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:active label,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:checked label,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) button:focus label {
-    color: #FFFFFF;
+scrollbar slider {
+  background-color: #1A497A;
+  border-radius: 6px;
+  min-width: 8px;
+  min-height: 8px;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab label {
-    color: #C2DCF5;
+scrollbar slider:hover {
+  background-color: @eonlux_cyan;
 }
 
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab:checked,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab:checked label,
-window:not(.xfce4-panel):not(.eonlux-topbar-menus):not(.eonlux-launchpad-win):not(.eonlux-start-menu):not(.eonlux-logout-backdrop) notebook tab:focus label {
-    color: #FFFFFF;
-}
-
-/* Barra superior transparente preservando espaco dos plugins */
-window.xfce4-panel:not(.dock-panel),
-window.xfce4-panel:not(.dock-panel):backdrop,
-window#XfcePanelWindow:not(.dock-panel),
-window#XfcePanelWindow:not(.dock-panel):backdrop,
-.xfce4-panel:not(.dock-panel),
-.xfce4-panel:not(.dock-panel):backdrop,
-.xfce4-panel:not(.dock-panel) > box,
-.xfce4-panel:not(.dock-panel) > box > widget,
-.xfce4-panel:not(.dock-panel) > box > box {
-    background: none !important;
-    background-color: transparent !important;
-    background-image: none !important;
-    border: none !important;
-    border-width: 0 !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-.xfce4-panel:not(.dock-panel) separator {
-    background: none !important;
-    background-color: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    opacity: 0 !important;
-}
-
-/* Logo do menu iniciar no canto superior esquerdo */
-#launcher-5,
-#launcher-5 button,
-#launcher-5 .button {
-    min-width: 26px !important;
-    min-height: 26px !important;
-    padding: 1px 4px !important;
-    margin-left: 4px !important;
-}
-
-#launcher-5 image,
-#launcher-5 GtkImage {
-    min-width: 22px !important;
-    min-height: 22px !important;
-    -gtk-icon-size: 22px !important;
-}
-
-.xfce4-panel:not(.dock-panel) label,
-window.eonlux-topbar-menus menubar > menuitem > label {
-    color: #FFFFFF !important;
-    font-size: 13px !important;
-    font-weight: 500 !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55) !important;
-}
-
-/* Menus superiores limpos e sem linhas */
-window.eonlux-topbar-menus menubar,
-window.eonlux-topbar-menus menubar > menuitem {
-    background: none !important;
-    background-color: transparent !important;
-    background-image: none !important;
-    border: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-window.eonlux-topbar-menus menu {
-    background-color: rgba(6, 24, 48, 0.92) !important;
-    background-image: none !important;
-    border: 1px solid rgba(41, 197, 255, 0.25) !important;
-    border-radius: 12px !important;
-    padding: 6px !important;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45) !important;
-}
-
-window.eonlux-topbar-menus menu > menuitem {
-    background-color: transparent !important;
-    padding: 6px 14px !important;
-    border-radius: 8px !important;
-    color: #F2F9FF !important;
-}
-
-window.eonlux-topbar-menus menu > menuitem:hover,
-window.eonlux-topbar-menus menu > menuitem:focus {
-    background-color: rgba(41, 197, 255, 0.22) !important;
-    color: #FFFFFF !important;
-}
-
-window.eonlux-topbar-menus menu > separator {
-    background-color: transparent !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-}
-
-/* Dockbar em capsula fiel ao design da imagem */
-window.xfce4-panel.dock-panel,
-window.xfce4-panel.dock-panel:backdrop,
-.xfce4-panel.dock-panel,
-.xfce4-panel.dock-panel > box {
-    background-color: rgba(11, 37, 74, 0.74) !important;
-    background-image: linear-gradient(180deg, rgba(17, 52, 102, 0.78) 0%, rgba(8, 27, 56, 0.74) 100%) !important;
-    border: 1px solid rgba(110, 175, 245, 0.34) !important;
-    border-radius: 999px !important;
-    padding: 10px 22px !important;
-    margin: 0 !important;
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45) !important;
-}
-
-.xfce4-panel.dock-panel > box > widget,
-.xfce4-panel.dock-panel > box > box {
-    background: none !important;
-    background-color: transparent !important;
-    background-image: none !important;
-    border: none !important;
-    border-radius: 0 !important;
-    padding: 0 2px !important;
-    box-shadow: none !important;
-}
-
-.xfce4-panel.dock-panel separator {
-    background-color: rgba(175, 210, 245, 0.22) !important;
-    min-width: 1px !important;
-    margin: 12px 8px !important;
-}
-
-.xfce4-panel.dock-panel button,
-.xfce4-panel.dock-panel .button,
-.xfce4-panel.dock-panel tasklist button,
-.xfce4-panel.dock-panel tasklist button:checked,
-.xfce4-panel.dock-panel tasklist button:active,
-.xfce4-panel.dock-panel tasklist button:focus {
-    background: none !important;
-    background-color: transparent !important;
-    background-image: none !important;
-    border: none !important;
-    border-radius: 16px !important;
-    padding: 5px 6px !important;
-    margin: 0 4px !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-.xfce4-panel.dock-panel button:hover,
-.xfce4-panel.dock-panel .button:hover,
-.xfce4-panel.dock-panel tasklist button:hover,
-.xfce4-panel.dock-panel tasklist button:focus {
-    background-color: rgba(150, 205, 255, 0.16) !important;
+separator {
+  background-color: #194473;
 }
