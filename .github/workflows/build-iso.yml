@@ -103,10 +103,12 @@ jobs:
               GRUB_EFI_DIR="config/bootloaders/grub-efi"
               INC_GRUB_DIR="config/includes.binary/boot/grub"
               INC_THEME_DIR="$INC_GRUB_DIR/themes/eonlux-legacy"
+              PC_THEME_DIR="$GRUB_PC_DIR/themes/eonlux-legacy"
+              EFI_THEME_DIR="$GRUB_EFI_DIR/themes/eonlux-legacy"
 
               mkdir -p \
-                "$GRUB_PC_DIR/themes/eonlux-legacy" \
-                "$GRUB_EFI_DIR/themes/eonlux-legacy" \
+                "$PC_THEME_DIR" \
+                "$EFI_THEME_DIR" \
                 "$GRUB_PC_DIR/fonts" \
                 "$GRUB_EFI_DIR/fonts" \
                 "$INC_GRUB_DIR/fonts" \
@@ -127,6 +129,29 @@ jobs:
               chmod +x "$GRUB_GEN_SCRIPT"
               python3 "$GRUB_GEN_SCRIPT" "$INC_THEME_DIR"
 
+              FOUND_THEME_TXT=""
+              for candidate_theme in \
+                "$INC_THEME_DIR/theme.txt" \
+                "$PC_THEME_DIR/theme.txt" \
+                "$EFI_THEME_DIR/theme.txt" \
+                "/workspace/live-build/config/includes.binary/boot/grub/themes/eonlux-legacy/theme.txt" \
+                "/workspace/live-build/config/bootloaders/grub-pc/themes/eonlux-legacy/theme.txt" \
+                "/workspace/live-build/config/bootloaders/grub-efi/themes/eonlux-legacy/theme.txt"
+              do
+                if [ -f "$candidate_theme" ]; then
+                  FOUND_THEME_TXT="$candidate_theme"
+                  break
+                fi
+              done
+
+              if [ -z "$FOUND_THEME_TXT" ]; then
+                echo "ERRO: Arquivo theme.txt do tema eonlux-legacy nao encontrado!"
+                exit 1
+              fi
+
+              echo "Usando theme.txt de: $FOUND_THEME_TXT"
+              cp -f "$FOUND_THEME_TXT" "$INC_THEME_DIR/theme.txt"
+
               if [ -f /usr/share/grub/unicode.pf2 ]; then
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_PC_DIR/fonts/unicode.pf2"
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_EFI_DIR/fonts/unicode.pf2"
@@ -134,15 +159,15 @@ jobs:
                 cp -f /usr/share/grub/unicode.pf2 "$INC_THEME_DIR/unifont.pf2"
               fi
 
-              cp -rf "$INC_THEME_DIR/"* "$GRUB_PC_DIR/themes/eonlux-legacy/"
-              cp -rf "$INC_THEME_DIR/"* "$GRUB_EFI_DIR/themes/eonlux-legacy/"
+              cp -rf "$INC_THEME_DIR/"* "$PC_THEME_DIR/"
+              cp -rf "$INC_THEME_DIR/"* "$EFI_THEME_DIR/"
 
               if [ -f "$GRUB_PC_DIR/grub.cfg" ]; then
                 cp -f "$GRUB_PC_DIR/grub.cfg" "$GRUB_EFI_DIR/grub.cfg"
               fi
 
               echo "=== Verificando arquivos do tema GRUB antes do lb build ==="
-              ls -la "$INC_THEME_DIR"
+              ls -la "$INC_THEME_DIR" "$PC_THEME_DIR" "$EFI_THEME_DIR"
               head -n 25 "$GRUB_PC_DIR/grub.cfg"
 
               lb build
