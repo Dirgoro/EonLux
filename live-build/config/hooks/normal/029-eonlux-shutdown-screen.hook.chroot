@@ -6,11 +6,11 @@ echo "[EonLux Legacy] Configurando tela de desligamento limpa..."
 PLYMOUTH_DIR="/usr/share/plymouth/themes/eonlux-shutdown"
 mkdir -p "$PLYMOUTH_DIR" /etc/plymouth
 
-# Gera imagem de fundo escura na paleta do sistema (1280x720)
+# Gera imagem de fundo escura na paleta do sistema (1920x1080)
 python3 - <<'PY'
 import struct, zlib, math
 
-w, h = 1280, 720
+w, h = 1920, 1080
 cx, cy = w * 0.5, h * 0.45
 max_d = math.hypot(cx, cy)
 raw = bytearray()
@@ -132,18 +132,10 @@ cat <<'EOF' > /usr/local/bin/eonlux-run-shutdown-splash
 #!/bin/bash
 set +e
 
-if ! pgrep -x plymouthd >/dev/null 2>&1; then
-    if [ -x /usr/sbin/plymouthd ]; then
-        /usr/sbin/plymouthd --mode=shutdown --attach-to-session >/dev/null 2>&1
-        sleep 0.2
-    fi
-fi
-
 if [ -x /usr/bin/plymouth ]; then
-    /usr/bin/plymouth change-mode --shutdown >/dev/null 2>&1
-    /usr/bin/plymouth show-splash >/dev/null 2>&1
-    /usr/bin/plymouth --update="Encerrando o sistema..." >/dev/null 2>&1
-    sleep 0.3
+    /usr/bin/plymouth change-mode --shutdown >/dev/null 2>&1 || true
+    /usr/bin/plymouth show-splash >/dev/null 2>&1 || true
+    /usr/bin/plymouth --update="Encerrando o sistema..." >/dev/null 2>&1 || true
 fi
 
 exit 0
@@ -166,10 +158,6 @@ TimeoutStopSec=5
 [Install]
 WantedBy=multi-user.target graphical.target
 EOF
-
-if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    plymouth-set-default-theme -R eonlux-shutdown 2>/dev/null || plymouth-set-default-theme eonlux-shutdown 2>/dev/null || true
-fi
 
 systemctl enable eonlux-plymouth-shutdown.service 2>/dev/null || true
 
