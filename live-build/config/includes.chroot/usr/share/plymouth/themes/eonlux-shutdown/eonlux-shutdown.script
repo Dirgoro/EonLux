@@ -17,9 +17,21 @@ sub_img = Image.Text("Salvando sessao e encerrando com seguranca...", 0.54, 0.71
 sub_sprite = Sprite(sub_img);
 sub_sprite.SetPosition(center_x - sub_img.GetWidth() / 2, center_y - 6, 10);
 
+status_sprite = Sprite();
+last_msg = "";
+
 pct_sprite = Sprite();
 last_pct = -1;
 sim_pct = 0;
+
+fun atualizar_status(msg) {
+    if (msg != "" && msg != last_msg) {
+        last_msg = msg;
+        img = Image.Text(msg, 0.54, 0.71, 0.85, 1.0, "Inter 11");
+        status_sprite.SetImage(img);
+        status_sprite.SetPosition(center_x - img.GetWidth() / 2, center_y + 74, 15);
+    }
+}
 
 fun atualizar_percentual(valor) {
     if (valor < 0) valor = 0;
@@ -38,7 +50,7 @@ atualizar_percentual(0);
 tick = 0;
 fun refresh_callback() {
     tick++;
-    if (tick % 12 == 0 && sim_pct < 99) {
+    if (tick % 10 == 0 && sim_pct < 99) {
         sim_pct++;
         atualizar_percentual(sim_pct);
     }
@@ -47,16 +59,24 @@ fun refresh_callback() {
 Plymouth.SetRefreshFunction(refresh_callback);
 
 fun boot_progress_callback(duration, progress) {
+    if (progress < 0.0) progress = 0.0;
+    if (progress > 1.0) progress = 1.0;
     pct = Math.Int(progress * 100);
     if (pct > sim_pct) {
         sim_pct = pct;
+        atualizar_percentual(sim_pct);
     }
-    atualizar_percentual(sim_pct);
+}
+
+fun message_callback(text) {
+    atualizar_status(text);
 }
 
 fun quit_callback() {
+    sim_pct = 100;
     atualizar_percentual(100);
 }
 
 Plymouth.SetBootProgressFunction(boot_progress_callback);
+Plymouth.SetMessageFunction(message_callback);
 Plymouth.SetQuitFunction(quit_callback);
