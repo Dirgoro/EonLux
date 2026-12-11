@@ -5,6 +5,7 @@ LIVE_USER="user"
 LIVE_PASS="eonlux"
 LIVE_GROUPS="sudo,nopasswdlogin,video,render,audio,input,plugdev,netdev"
 AUTOLOGIN_CONF="/etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf"
+ENSURE_BIN="/usr/local/sbin/eonlux-ensure-live-user"
 
 log() {
     echo "[EonLux live-user] $*"
@@ -28,35 +29,14 @@ log "Sessao detectada para autologin: $SESSION_NAME"
 
 groupadd -f nopasswdlogin
 
-if id "$LIVE_USER" >/dev/null 2>&1; then
-    log "Atualizando usuario '$LIVE_USER' e grupos..."
-    echo "${LIVE_USER}:${LIVE_PASS}" | chpasswd
-    usermod -aG "$LIVE_GROUPS" "$LIVE_USER" 2>/dev/null || true
-
-    if [ -d "/home/$LIVE_USER" ]; then
-        mkdir -p "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml"
-        cat >"/home/$LIVE_USER/.dmrc" <<EOF
-[Desktop]
-Session=$SESSION_NAME
-Language=pt_BR.UTF-8
-EOF
-        cat >"/home/$LIVE_USER/.xsession" <<'EOF'
-#!/bin/sh
-exec startxfce4
-EOF
-        chmod 0755 "/home/$LIVE_USER/.xsession"
-        chown -R "${LIVE_USER}:${LIVE_USER}" "/home/$LIVE_USER" 2>/dev/null || true
-    fi
-fi
-
 mkdir -p /usr/local/sbin
-cat <<EOF > /usr/local/sbin/eonlux-ensure-live-user
+cat <<EOF > "$ENSURE_BIN"
 #!/bin/sh
 set -e
 
-TARGET_USER="user"
-TARGET_PASS="eonlux"
-TARGET_GROUPS="sudo,nopasswdlogin,video,render,audio,input,plugdev,netdev"
+TARGET_USER="$LIVE_USER"
+TARGET_PASS="$LIVE_PASS"
+TARGET_GROUPS="$LIVE_GROUPS"
 SESSION_NAME="$SESSION_NAME"
 
 groupadd -f nopasswdlogin
@@ -71,6 +51,7 @@ if id "\$TARGET_USER" >/dev/null 2>&1; then
 Session=\$SESSION_NAME
 Language=pt_BR.UTF-8
 DMRCEOF
+        chmod 0644 "/home/\$TARGET_USER/.dmrc"
         cat >"/home/\$TARGET_USER/.xsession" <<'XSEOF'
 #!/bin/sh
 exec startxfce4
@@ -80,7 +61,32 @@ XSEOF
     fi
 fi
 EOF
-chmod 0755 /usr/local/sbin/eonlux-ensure-live-user
+chmod 0755 "$ENSURE_BIN"
+
+# Executa agora se o usuario ja existir no ambiente
+if id "$LIVE_USER" >/dev/null 2>&1; then
+    log "Atualizando usuario '$LIVE_USER' e grupos..."
+    "$ENSURE_BIN" || true
+fi
+
+# Registra servico systemd para garantir o usuario e sessao antes do LightDM no boot
+if [ -d /etc/systemd/system ]; then
+    cat <<EOF > /etc/systemd/system/eonlux-live-user.service
+[Unit]
+Description=Garante usuario live, grupos e sessao XFCE antes do LightDM
+After=local-fs.target systemd-user-sessions.service
+Before=lightdm.service display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=$ENSURE_BIN
+RemainAfterExit=yes
+
+[Install]
+WantedBy=graphical.target
+EOF
+    systemctl enable eonlux-live-user.service 2>/dev/null || true
+fi
 
 mkdir -p /etc/lightdm/lightdm.conf.d
 rm -f /etc/lightdm/lightdm.conf.d/01-autologin.conf
