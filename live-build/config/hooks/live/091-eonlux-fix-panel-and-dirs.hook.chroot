@@ -3,7 +3,7 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-echo "[EonLux] Ajustando xfce4-panel (removendo plugin trash e painel inferior nativo) e pastas do usuário..."
+echo "[EonLux] Ajustando xfce4-panel (removendo plugin trash e painel inferior nativo) e pastas do usuario..."
 
 for xml_dir in \
   "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" \
@@ -22,42 +22,43 @@ try:
     root = tree.getroot()
     changed = False
 
-    # 1. Remove referências quebradas ao plugin 'trash'
-    for parent in root.iter():
+    # 1. Remove nos/propriedades ligados a 'trash' ou a paineis diferentes de panel-1
+    for parent in list(root.iter()):
         to_remove = []
         for child in list(parent):
             name = child.attrib.get("name", "")
             val = child.attrib.get("value", "")
             if "trash" in name.lower() or "trash" in val.lower():
                 to_remove.append(child)
+                continue
+            if name.startswith("panel-") and name != "panel-1":
+                to_remove.append(child)
         for item in to_remove:
             parent.remove(item)
             changed = True
 
-    # 2. Mantém apenas o painel superior (panel-1) e remove painéis inferiores nativos (panel-2, etc.)
-    panels_prop = root.find("./property[@name='panels']")
+    # 2. Na lista 'panels', mantem apenas o valor 1
+    panels_prop = root.find(".//property[@name='panels']")
     if panels_prop is not None:
-        panels_to_remove = []
+        to_remove = []
         for child in list(panels_prop):
-            pname = child.attrib.get("name", "")
-            if pname.startswith("panel-") and pname != "panel-1":
-                panels_to_remove.append(child)
-            elif child.tag == "value" and child.attrib.get("value") not in (None, "1"):
-                panels_to_remove.append(child)
-        for item in panels_to_remove:
+            if child.tag == "value" and child.attrib.get("value") not in (None, "1"):
+                to_remove.append(child)
+        for item in to_remove:
             panels_prop.remove(item)
             changed = True
 
     if changed:
-        ET.indent(tree, space="  ")
+        if hasattr(ET, "indent"):
+            ET.indent(tree, space="  ")
         tree.write(path, encoding="utf-8", xml_declaration=True)
-except Exception:
-    pass
+except Exception as exc:
+    print(f"[EonLux] Aviso ao processar {path}: {exc}", file=sys.stderr)
 PYEOF
   fi
 done
 
-# Garante pt_BR.UTF-8 disponível se o pacote locales estiver instalado
+# Garante pt_BR.UTF-8 disponivel se o pacote locales estiver instalado
 if command -v locale-gen >/dev/null 2>&1; then
   sed -i 's/^# *pt_BR.UTF-8 UTF-8/pt_BR.UTF-8 UTF-8/' /etc/locale.gen 2>/dev/null || true
   locale-gen pt_BR.UTF-8 2>/dev/null || true
@@ -65,11 +66,11 @@ fi
 
 if command -v xdg-user-dirs-update >/dev/null 2>&1; then
   mkdir -p /etc/skel/.config
-  LC_ALL=pt_BR.UTF-8 LANG=pt_BR.UTF-8 xdg-user-dirs-update --force --config-dir /etc/skel/.config 2>/dev/null || true
+  HOME=/etc/skel LC_ALL=pt_BR.UTF-8 LANG=pt_BR.UTF-8 xdg-user-dirs-update --force 2>/dev/null || true
 
   if [ -d /home/user ]; then
     mkdir -p /home/user/.config
-    LC_ALL=pt_BR.UTF-8 LANG=pt_BR.UTF-8 xdg-user-dirs-update --force --config-dir /home/user/.config 2>/dev/null || true
+    HOME=/home/user LC_ALL=pt_BR.UTF-8 LANG=pt_BR.UTF-8 xdg-user-dirs-update --force 2>/dev/null || true
     chown -R 1000:1000 /home/user/.config 2>/dev/null || true
   fi
 fi
