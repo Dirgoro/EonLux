@@ -8,13 +8,15 @@ e suporte a --search / --query para abrir resultados vindos da pesquisa do siste
 
 import glob
 import os
+import shlex
 import subprocess
 import sys
 import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk
+gi.require_version("Pango", "1.0")
+from gi.repository import Gdk, GLib, Gtk, Pango
 
 
 CATEGORIES = [
@@ -126,7 +128,7 @@ def search_user_files(query: str, max_results: int = 48):
                     found.append({
                         "kind": "file",
                         "name": fname,
-                        "cmd": f"xdg-open {full_path!r}",
+                        "cmd": f"xdg-open {shlex.quote(full_path)}",
                         "icon": "text-x-generic",
                         "categories": [],
                     })
@@ -173,6 +175,7 @@ class EonluxLaunchpad(Gtk.Window):
         self.file_results = []
         self.active_filter = "Todos"
         self.search_query = initial_query.strip().lower()
+        self._search_debounce_id = None
         self.icon_theme = Gtk.IconTheme.get_default()
 
         self._install_css()
@@ -281,6 +284,7 @@ class EonluxLaunchpad(Gtk.Window):
         self.search_entry.connect("search-changed", self._on_search_changed)
 
         close_btn = Gtk.Button(label="•••")
+        close_btn.set_tooltip_text("Fechar")
         close_btn.set_relief(Gtk.ReliefStyle.NONE)
         close_btn.connect("clicked", lambda *_: Gtk.main_quit())
 
@@ -320,8 +324,25 @@ class EonluxLaunchpad(Gtk.Window):
     def _on_search_changed(self, entry):
         raw = entry.get_text().strip()
         self.search_query = raw.lower()
-        self.file_results = search_user_files(raw) if self.search_query else []
         self._populate_grid()
+
+        if self._search_debounce_id is not None:
+            GLib.source_remove(self._search_debounce_id)
+            self._search_debounce_id = None
+
+        if not self.search_query:
+            self.file_results = []
+            self._populate_grid()
+            return
+
+        def run_deferred_file_search(query_text):
+            self._search_debounce_id = None
+            if self.search_query == query_text.lower():
+                self.file_results = search_user_files(query_text)
+                self._populate_grid()
+            return False
+
+        self._search_debounce_id = GLib.timeout_add(120, run_deferred_file_search, raw)
 
     def _on_filter_clicked(self, _btn, tab_name):
         self.active_filter = tab_name
@@ -380,7 +401,7 @@ class EonluxLaunchpad(Gtk.Window):
             img = self._make_app_icon(item["icon"], 48)
             lbl = Gtk.Label(label=item["name"])
             lbl.set_max_width_chars(14)
-            lbl.set_ellipsize(3)
+            lbl.set_ellipsize(Pango.EllipsizeMode.END)
             lbl.set_justify(Gtk.Justification.CENTER)
             lbl.get_style_context().add_class("app-label")
 
