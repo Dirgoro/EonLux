@@ -9,12 +9,28 @@ screen_h = Window.GetHeight();
 center_x = screen_w / 2;
 center_y = screen_h / 2;
 
-# Fundo personalizado opcional (se existir no diretorio do tema)
-bg_img = Image("fundo-loading.png");
+# Fundo da tela de carregamento (background.png, com fallback para fundo-loading.png)
+bg_img = Image("background.png");
+if (!bg_img) {
+    bg_img = Image("fundo-loading.png");
+}
 if (bg_img) {
     bg_scaled = bg_img.Scale(screen_w, screen_h);
     bg_sprite = Sprite(bg_scaled);
     bg_sprite.SetPosition(0, 0, -10);
+}
+
+# Logo oficial (se existir na pasta do tema)
+logo_img = Image("eonlux-logo.svg");
+if (logo_img) {
+    logo_w = logo_img.GetWidth();
+    logo_h = logo_img.GetHeight();
+    if (logo_w > 0 && logo_h > 0 && (logo_w > 96 || logo_h > 96)) {
+        lscale = Math.Min(96.0 / logo_w, 96.0 / logo_h);
+        logo_img = logo_img.Scale(Math.Int(logo_w * lscale), Math.Int(logo_h * lscale));
+    }
+    logo_sprite = Sprite(logo_img);
+    logo_sprite.SetPosition(center_x - logo_img.GetWidth() / 2, center_y - 128, 12);
 }
 
 # Titulo principal
@@ -22,7 +38,27 @@ title_img = Image.Text("EonLux Legacy", 0.90, 0.96, 1.0, 1.0, "Inter Bold 22");
 title_sprite = Sprite(title_img);
 title_sprite.SetPosition(center_x - title_img.GetWidth() / 2, center_y - 48, 10);
 
-# 11 pontos circulares (16x16px cada) carregados de arquivos PNG reais
+# 11 pontos circulares (16x16px cada) com fallback caso os PNGs nao existam
+fun make_dot_fallback(r, g, b, a) {
+    size = 16;
+    img = Image(size, size);
+    cx = 7.5;
+    cy = 7.5;
+    rad_sq = 6.5 * 6.5;
+    for (y = 0; y < size; y++) {
+        for (x = 0; x < size; x++) {
+            dx = x - cx;
+            dy = y - cy;
+            if ((dx * dx + dy * dy) <= rad_sq) {
+                img.SetPixel(x, y, r, g, b, a);
+            } else {
+                img.SetPixel(x, y, 0, 0, 0, 0);
+            }
+        }
+    }
+    return img;
+}
+
 NUM_DOTS = 11;
 DOT_SPACING = 24;
 total_dots_w = (NUM_DOTS - 1) * DOT_SPACING;
@@ -30,8 +66,13 @@ start_x = center_x - (total_dots_w / 2);
 dots_y = center_y + 2;
 
 dot_active_img = Image("dot-active.png");
+if (!dot_active_img) dot_active_img = make_dot_fallback(0.16, 0.77, 1.00, 1.00);
+
 dot_trail_img = Image("dot-trail.png");
+if (!dot_trail_img) dot_trail_img = make_dot_fallback(0.00, 0.40, 0.80, 0.85);
+
 dot_idle_img = Image("dot-idle.png");
+if (!dot_idle_img) dot_idle_img = make_dot_fallback(0.05, 0.16, 0.30, 0.55);
 
 dots = [];
 dot_half_w = dot_idle_img ? (dot_idle_img.GetWidth() / 2) : 8;
@@ -57,11 +98,14 @@ fun atualizar_mensagem(msg) {
 atualizar_mensagem("Preparando nucleo e memoria...");
 
 tick = 0;
+last_active_idx = -1;
 fun refresh_callback() {
     tick++;
     active_idx = Math.Int(tick / 4) % NUM_DOTS;
-    prev_idx = (active_idx - 1 + NUM_DOTS) % NUM_DOTS;
+    if (active_idx == last_active_idx) return;
+    last_active_idx = active_idx;
 
+    prev_idx = (active_idx - 1 + NUM_DOTS) % NUM_DOTS;
     for (i = 0; i < NUM_DOTS; i++) {
         if (i == active_idx) {
             dots[i].SetImage(dot_active_img);
