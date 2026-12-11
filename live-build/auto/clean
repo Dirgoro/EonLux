@@ -1,5 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
-# Limpa os artefatos temporarios de build mantendo cache e configuracoes
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIVE_BUILD_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+cd "$LIVE_BUILD_DIR"
+
+echo "[EonLux] Limpando artefatos temporarios de build em $LIVE_BUILD_DIR..."
 lb clean noauto "${@}"
