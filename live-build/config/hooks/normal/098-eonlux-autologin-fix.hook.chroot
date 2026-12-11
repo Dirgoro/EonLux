@@ -1,26 +1,50 @@
 #!/bin/sh
 set -e
 
-echo "I: Configurando autologin e sessao XFCE para EonLux Legacy..."
+echo "I: Configurando autologin e sessao XFCE para EonLux Legacy (hook 098)..."
 
 groupadd -f autologin
+groupadd -f nopasswdlogin
 
 if [ -x /bin/systemctl ] || [ -x /usr/bin/systemctl ]; then
     systemctl set-default graphical.target || true
     systemctl enable lightdm.service 2>/dev/null || true
 fi
 
+mkdir -p /etc/lightdm/lightdm.conf.d
+
 if [ -f /etc/lightdm/lightdm.conf.d/01-autologin.conf ]; then
     chmod 0644 /etc/lightdm/lightdm.conf.d/01-autologin.conf
 fi
 
-SKEL_XFWM="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml"
-mkdir -p "$SKEL_XFWM"
-cat > "$SKEL_XFWM/xfwm4.xml" <<'EOF'
+if [ ! -f /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf ]; then
+    cat > /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf <<'EOF'
+[Seat:*]
+autologin-user=user
+autologin-user-timeout=0
+autologin-session=xfce
+user-session=xfce
+greeter-session=lightdm-gtk-greeter
+pam-service=lightdm-autologin
+pam-autologin-service=lightdm-autologin
+EOF
+fi
+chmod 0644 /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf
+
+# Preserva o tema EonLux-Window e os botoes Minimizar, Maximizar, Fechar (HMC|)
+for xfwm_dir in \
+    /etc/xdg/xfce4/xfconf/xfce-perchannel-xml \
+    /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+do
+    mkdir -p "$xfwm_dir"
+    cat > "$xfwm_dir/xfwm4.xml" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0">
   <property name="general" type="empty">
-    <property name="button_layout" type="string" value="OMC|"/>
+    <property name="theme" type="string" value="EonLux-Window"/>
+    <property name="button_layout" type="string" value="HMC|"/>
+    <property name="titleless_maximize" type="bool" value="false"/>
   </property>
 </channel>
 EOF
+done
