@@ -1,28 +1,28 @@
-# EonLux Legacy - Tema GRUB2
+# EonLux Legacy - Tema GRUB2 (Layout Centralizado)
 title-text: ""
 desktop-image: "eonlux-boot-bg.png"
 desktop-color: "#030E25"
 terminal-font: "Unifont Regular 16"
-terminal-left: "4%"
+terminal-left: "6%"
 terminal-top: "8%"
-terminal-width: "92%"
+terminal-width: "88%"
 terminal-height: "84%"
 
-# Logotipo posicionado no canto superior direito, fora da coluna do menu
+# Logotipo centralizado na parte superior, acima do quadro de opcoes
 + image {
     file = "logo.png"
-    left = 78%
-    top = 8%
-    width = 14%
-    height = 22%
+    left = 42%
+    top = 9%
+    width = 16%
+    height = 20%
 }
 
-# Caixa de opcoes alinhada a esquerda sem alcancar a coluna do logotipo
+# Quadro de opcoes centralizado no meio da tela
 + boot_menu {
-    left = 4%
-    top = 18%
-    width = 66%
-    height = 62%
+    left = 24%
+    top = 34%
+    width = 52%
+    height = 42%
     item_font = "DejaVu Sans Bold 16"
     selected_item_font = "DejaVu Sans Bold 16"
     item_color = "#D8ECFF"
@@ -39,14 +39,14 @@ terminal-height: "84%"
     scrollbar_width = 10
 }
 
-# Barra inferior de status e dica de teclas
+# Rodape centralizado com o nome do sistema
 + label {
-    left = 4%
-    top = 88%
-    width = 92%
-    height = 6%
-    text = "Setas: navegar | Enter: iniciar | e: editar | c: console GRUB"
-    font = "DejaVu Sans Regular 14"
-    color = "#9EC5E8"
-    align = "left"
+    left = 20%
+    top = 87%
+    width = 60%
+    height = 5%
+    text = "EonLux Legacy"
+    font = "DejaVu Sans Regular 15"
+    color = "#B8D8F8"
+    align = "center"
 }
