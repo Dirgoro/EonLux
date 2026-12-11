@@ -28,6 +28,16 @@ WebBrowser=firefox-esr
 MailReader=none
 EOF
 
+# Configura ordem dos botoes da janela no XFWM4 (Minimizar, Maximizar, Fechar)
+cat <<'EOF' > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="button_layout" type="string" value="HMC|"/>
+  </property>
+</channel>
+EOF
+
 # Utilitarios exclusivos do EonLux Legacy
 cat <<'EOF' > /usr/local/bin/eonlux-care-center
 #!/usr/bin/env python3
@@ -111,7 +121,7 @@ if __name__ == "__main__":
     win.show_all()
     Gtk.main()
 EOF
-chmod +x /usr/local/bin/eonlux-care-center
+chmod 0755 /usr/local/bin/eonlux-care-center
 
 cat <<'EOF' > /usr/local/bin/eonlux-safe-guard
 #!/usr/bin/env python3
@@ -162,7 +172,7 @@ if __name__ == "__main__":
     win.show_all()
     Gtk.main()
 EOF
-chmod +x /usr/local/bin/eonlux-safe-guard
+chmod 0755 /usr/local/bin/eonlux-safe-guard
 
 for bin_name in eonlux-store eonlux-shell eonlux-shell-web eonlux-desktop-settings; do
     if [ ! -f "/usr/local/bin/$bin_name" ]; then
@@ -177,7 +187,7 @@ else
     echo "$bin_name"
 fi
 EOF
-        chmod +x "/usr/local/bin/$bin_name"
+        chmod 0755 "/usr/local/bin/$bin_name"
     fi
 done
 
@@ -235,4 +245,15 @@ Exec=/usr/local/bin/eonlux-shell-web
 Icon=applications-internet
 Terminal=false
 Categories=System;Network;
+EOF
+
+cat <<'EOF' > /usr/share/applications/eonlux-desktop-settings.desktop
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Eonlux Desktop Settings
+Exec=/usr/local/bin/eonlux-desktop-settings
+Icon=preferences-desktop
+Terminal=false
+Categories=Settings;DesktopSettings;
 EOF
