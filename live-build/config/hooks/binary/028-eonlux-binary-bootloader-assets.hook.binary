@@ -3,12 +3,18 @@ set -euo pipefail
 
 echo "[EonLux Legacy] Aplicando bootloader na imagem binaria ISO..."
 
-SRC_THEME="chroot/boot/grub/themes/eonlux"
+SRC_THEME=""
+if [ -d "chroot/boot/grub/themes/eonlux-legacy" ]; then
+    SRC_THEME="chroot/boot/grub/themes/eonlux-legacy"
+elif [ -d "chroot/boot/grub/themes/eonlux" ]; then
+    SRC_THEME="chroot/boot/grub/themes/eonlux"
+fi
+
 SRC_MENU="config/bootloaders/isolinux/menu.cfg"
 SRC_ISO_CFG="config/bootloaders/isolinux/isolinux.cfg"
 
 SPLASH_SRC=""
-if [ -f "${SRC_THEME}/background.png" ]; then
+if [ -n "$SRC_THEME" ] && [ -f "${SRC_THEME}/background.png" ]; then
     SPLASH_SRC="${SRC_THEME}/background.png"
 elif [ -f "config/bootloaders/isolinux/splash.png" ]; then
     SPLASH_SRC="config/bootloaders/isolinux/splash.png"
@@ -16,15 +22,21 @@ fi
 
 for dir in binary/isolinux binary/boot/isolinux; do
     if [ -d "$dir" ]; then
-        [ -f "$SRC_MENU" ] && cp -f "$SRC_MENU" "${dir}/menu.cfg"
-        [ -f "$SRC_ISO_CFG" ] && cp -f "$SRC_ISO_CFG" "${dir}/isolinux.cfg"
-        [ -n "$SPLASH_SRC" ] && cp -f "$SPLASH_SRC" "${dir}/splash.png"
+        if [ -f "$SRC_MENU" ] && [ ! -f "${dir}/menu.cfg" ]; then
+            cp -f "$SRC_MENU" "${dir}/menu.cfg"
+        fi
+        if [ -f "$SRC_ISO_CFG" ] && [ ! -f "${dir}/isolinux.cfg" ]; then
+            cp -f "$SRC_ISO_CFG" "${dir}/isolinux.cfg"
+        fi
+        if [ -n "$SPLASH_SRC" ] && [ ! -f "${dir}/splash.png" ]; then
+            cp -f "$SPLASH_SRC" "${dir}/splash.png"
+        fi
     fi
 done
 
-if [ -d "$SRC_THEME" ]; then
-    mkdir -p binary/boot/grub/themes/eonlux
-    cp -rf "$SRC_THEME"/. binary/boot/grub/themes/eonlux/
+if [ -n "$SRC_THEME" ]; then
+    mkdir -p binary/boot/grub/themes/eonlux-legacy
+    cp -rf "$SRC_THEME"/. binary/boot/grub/themes/eonlux-legacy/
 
     if [ -f chroot/boot/grub/fonts/unicode.pf2 ]; then
         mkdir -p binary/boot/grub/fonts
