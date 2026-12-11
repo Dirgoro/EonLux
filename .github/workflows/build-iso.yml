@@ -34,7 +34,7 @@ jobs:
           sudo apt-get install -y shellcheck python3 file
 
           echo "Verificando scripts shell em live-build/..."
-          find live-build -type f \( -path "*/auto/*" -o -name "*.hook.chroot" -o -name "*.hook.binary" -o -name "*.sh" \) | while read -r script; do
+          find live-build -type f \( -path "*/auto/*" -o -name "*.hook.chroot" -o -name "*.hook.live" -o -name "*.hook.binary" -o -name "*.sh" \) | while read -r script; do
             echo "Checando: $script"
             bash -n "$script"
             shellcheck -s bash "$script" || true
@@ -80,14 +80,14 @@ jobs:
 
               cd /workspace/live-build
 
+              lb clean --purge || true
+              lb config
+
               chmod +x auto/config auto/build auto/clean 2>/dev/null || true
               find config/hooks -type f -exec chmod +x {} + 2>/dev/null || true
               if [ -d config/includes.chroot/usr/local/bin ]; then
                 chmod -R +x config/includes.chroot/usr/local/bin
               fi
-
-              lb clean --purge || true
-              lb config
 
               if [ -d /usr/share/live/build/bootloaders/grub-pc ]; then
                 cp -rn /usr/share/live/build/bootloaders/grub-pc/* config/bootloaders/grub-pc/ 2>/dev/null || true
@@ -133,7 +133,9 @@ jobs:
 
               if [ -f "$GRUB_PC_DIR/grub.cfg" ]; then
                 cp -f "$GRUB_PC_DIR/grub.cfg" "$GRUB_EFI_DIR/grub.cfg"
-                cp -f "$GRUB_PC_DIR/grub.cfg" "$INC_GRUB_DIR/grub.cfg"
+                if ! grep -q "@LINUX_LIVE@" "$GRUB_PC_DIR/grub.cfg"; then
+                  cp -f "$GRUB_PC_DIR/grub.cfg" "$INC_GRUB_DIR/grub.cfg"
+                fi
               fi
 
               echo "=== Verificando arquivos do tema GRUB antes do lb build ==="
