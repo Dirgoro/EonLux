@@ -143,28 +143,33 @@ if [ -x /usr/bin/plymouth ]; then
     /usr/bin/plymouth change-mode --shutdown >/dev/null 2>&1
     /usr/bin/plymouth show-splash >/dev/null 2>&1
     /usr/bin/plymouth --update="Encerrando o sistema..." >/dev/null 2>&1
-    sleep 0.4
+    sleep 0.3
 fi
 
 exit 0
 EOF
-chmod +x /usr/local/bin/eonlux-run-shutdown-splash
+chmod 0755 /usr/local/bin/eonlux-run-shutdown-splash
 
 cat <<'EOF' > /etc/systemd/system/eonlux-plymouth-shutdown.service
 [Unit]
 Description=Exibe tela limpa do EonLux Legacy no desligamento
 DefaultDependencies=no
 Before=shutdown.target reboot.target halt.target poweroff.target
-After=systemd-remount-fs.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/eonlux-run-shutdown-splash
-TimeoutStartSec=5
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/bin/eonlux-run-shutdown-splash
+TimeoutStopSec=5
 
 [Install]
-WantedBy=shutdown.target reboot.target halt.target poweroff.target
+WantedBy=multi-user.target graphical.target
 EOF
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme -R eonlux-shutdown 2>/dev/null || plymouth-set-default-theme eonlux-shutdown 2>/dev/null || true
+fi
 
 systemctl enable eonlux-plymouth-shutdown.service 2>/dev/null || true
 
