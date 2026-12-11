@@ -70,6 +70,20 @@ def resolve_logo_path():
     return None
 
 
+def get_wallpaper_signature():
+    for wp in (
+        "/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg",
+        "/usr/share/backgrounds/eonlux/eonlux-wallpaper.png",
+    ):
+        if os.path.isfile(wp):
+            try:
+                st = os.stat(wp)
+                return (wp, st.st_mtime_ns)
+            except OSError:
+                pass
+    return None
+
+
 def detect_dark_background() -> bool:
     for wp in (
         "/usr/share/backgrounds/eonlux/eonlux-wallpaper-1.jpg",
@@ -108,7 +122,7 @@ class QuickSearchPopup(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_keep_above(True)
-        self.set_type_hint(Gdk.WindowTypeHint.POPUP_MENU)
+        self._close_timer_id = None
 
         css = b"""
         window.eonlux-quick-search {
@@ -146,11 +160,30 @@ class QuickSearchPopup(Gtk.Window):
         box.pack_start(self.entry, True, True, 0)
 
         self.connect("key-press-event", self._on_key_press)
-        self.connect("focus-out-event", lambda *_: (self.destroy(), False)[1])
+        self.connect("focus-out-event", self._on_focus_out)
+        self.connect("destroy", self._on_cleanup_timer)
 
         self.show_all()
         self.move(max(8, anchor_x), max(8, anchor_y))
-        self.entry.grab_focus()
+        GLib.idle_add(self.entry.grab_focus)
+
+    def _on_cleanup_timer(self, *_args):
+        if self._close_timer_id is not None:
+            GLib.source_remove(self._close_timer_id)
+            self._close_timer_id = None
+
+    def _on_focus_out(self, _widget, _event):
+        if self._close_timer_id is not None:
+            GLib.source_remove(self._close_timer_id)
+
+        def delayed_close():
+            self._close_timer_id = None
+            if not self.has_toplevel_focus():
+                self.destroy()
+            return False
+
+        self._close_timer_id = GLib.timeout_add(80, delayed_close)
+        return False
 
     def _on_key_press(self, _widget, event):
         if event.keyval == Gdk.KEY_Escape:
@@ -199,7 +232,10 @@ class EonluxTopBar(Gtk.Window):
 
         self.connect("draw", self._on_draw_transparent)
         self.connect("realize", self._on_realize_strut)
+        if screen:
+            screen.connect("monitors-changed", self._on_monitors_changed)
 
+        self._wp_sig = get_wallpaper_signature()
         self.is_dark = detect_dark_background()
         self.popup_win = None
         self.css_provider = Gtk.CssProvider()
@@ -214,7 +250,7 @@ class EonluxTopBar(Gtk.Window):
         self._refresh_clock()
 
         GLib.timeout_add_seconds(1, self._refresh_clock)
-        GLib.timeout_add_seconds(15, self._refresh_contrast)
+        GLib.timeout_add_seconds(30, self._refresh_contrast)
 
     def _on_draw_transparent(self, _widget, cr):
         cr.save()
@@ -224,7 +260,7 @@ class EonluxTopBar(Gtk.Window):
         cr.restore()
         return False
 
-    def _on_realize_strut(self, _widget):
+    def _apply_strut(self):
         gdk_win = self.get_window()
         if not gdk_win:
             return
@@ -250,6 +286,13 @@ class EonluxTopBar(Gtk.Window):
             )
         except Exception:
             pass
+
+    def _on_realize_strut(self, _widget):
+        self._apply_strut()
+
+    def _on_monitors_changed(self, *_args):
+        self._position_top_full_width()
+        self._apply_strut()
 
     def _apply_theme_css(self):
         if self.is_dark:
@@ -354,10 +397,13 @@ class EonluxTopBar(Gtk.Window):
         return True
 
     def _refresh_contrast(self) -> bool:
-        new_dark = detect_dark_background()
-        if new_dark != self.is_dark:
-            self.is_dark = new_dark
-            self._apply_theme_css()
+        sig = get_wallpaper_signature()
+        if sig != self._wp_sig:
+            self._wp_sig = sig
+            new_dark = detect_dark_background()
+            if new_dark != self.is_dark:
+                self.is_dark = new_dark
+                self._apply_theme_css()
         return True
 
     def _on_toggle_search_popup(self, _btn):
