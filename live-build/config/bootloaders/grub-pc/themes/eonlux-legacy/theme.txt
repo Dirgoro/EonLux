@@ -1,6 +1,6 @@
 # EonLux Legacy - GRUB2 Theme
 title-text: ""
-desktop-image: "background.png"
+desktop-image: "eonlux-boot-bg.png"
 desktop-color: "#020B18"
 terminal-font: "Unifont Regular 16"
 terminal-left: "0"
@@ -12,18 +12,30 @@ terminal-border: "0"
 # Emblema centralizado acima da caixa do menu
 + image {
     left = 50%-64
-    top = 12%
+    top = 11%
     width = 128
     height = 128
     file = "logo.png"
 }
 
-# Caixa central do menu com título e entradas
+# Titulo acima da caixa do menu
++ label {
+    left = 27%
+    top = 28%
+    width = 46%
+    height = 28
+    text = "EonLux Legacy"
+    color = "#EBF5FF"
+    font = "DejaVu Sans Bold 16"
+    align = "center"
+}
+
+# Caixa central do menu com entradas
 + boot_menu {
     left = 27%
     top = 34%
     width = 46%
-    height = 41%
+    height = 48%
     item_font = "DejaVu Sans Bold 15"
     selected_item_font = "DejaVu Sans Bold 15"
     item_color = "#DCEBFF"
@@ -35,20 +47,8 @@ terminal-border: "0"
     item_spacing = 4
     icon_width = 0
     icon_height = 0
-    menu_pixmap_style = "box_*.png"
+    menu_pixmap_style = "menu_*.png"
     scrollbar = false
-}
-
-# Título dentro do topo da caixa do menu
-+ label {
-    left = 27%
-    top = 35%
-    width = 46%
-    height = 30
-    text = "EonluxOS 1.0 Core"
-    color = "#EBF5FF"
-    font = "DejaVu Sans Bold 16"
-    align = "center"
 }
 
 # Texto inferior centralizado
@@ -57,7 +57,7 @@ terminal-border: "0"
     top = 91%
     width = 100%
     height = 28
-    text = "EonluxOS 1.0 Core"
+    text = "EonLux Legacy"
     color = "#EBF5FF"
     font = "DejaVu Sans Regular 15"
     align = "center"
