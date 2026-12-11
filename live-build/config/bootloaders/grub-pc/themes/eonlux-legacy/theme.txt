@@ -1,64 +1,52 @@
-# EonLux Legacy - GRUB2 Theme
+# EonLux Legacy - Tema GRUB2
 title-text: ""
 desktop-image: "eonlux-boot-bg.png"
-desktop-color: "#020B18"
+desktop-color: "#030E25"
 terminal-font: "Unifont Regular 16"
-terminal-left: "0"
-terminal-top: "0"
-terminal-width: "100%"
-terminal-height: "100%"
-terminal-border: "0"
+terminal-left: "4%"
+terminal-top: "8%"
+terminal-width: "92%"
+terminal-height: "84%"
 
-# Emblema centralizado acima da caixa do menu
+# Logotipo posicionado no canto superior direito, fora da coluna do menu
 + image {
-    left = 50%-64
-    top = 11%
-    width = 128
-    height = 128
     file = "logo.png"
+    left = 78%
+    top = 8%
+    width = 14%
+    height = 22%
 }
 
-# Titulo acima da caixa do menu
-+ label {
-    left = 27%
-    top = 28%
-    width = 46%
-    height = 28
-    text = "EonLux Legacy"
-    color = "#EBF5FF"
-    font = "DejaVu Sans Bold 16"
-    align = "center"
-}
-
-# Caixa central do menu com entradas
+# Caixa de opcoes alinhada a esquerda sem alcancar a coluna do logotipo
 + boot_menu {
-    left = 27%
-    top = 34%
-    width = 46%
-    height = 48%
-    item_font = "DejaVu Sans Bold 15"
-    selected_item_font = "DejaVu Sans Bold 15"
-    item_color = "#DCEBFF"
-    selected_item_color = "#020B18"
-    item_background_color = "#041329"
-    selected_item_background_color = "#FFFFFF"
-    item_height = 28
+    left = 4%
+    top = 18%
+    width = 66%
+    height = 62%
+    item_font = "DejaVu Sans Bold 16"
+    selected_item_font = "DejaVu Sans Bold 16"
+    item_color = "#D8ECFF"
+    selected_item_color = "#FFFFFF"
+    icon_width = 24
+    icon_height = 24
+    item_icon_space = 10
+    item_height = 36
     item_padding = 6
-    item_spacing = 4
-    icon_width = 0
-    icon_height = 0
+    item_spacing = 8
     menu_pixmap_style = "menu_*.png"
-    scrollbar = false
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = true
+    scrollbar_width = 10
 }
 
-# Texto inferior centralizado
+# Barra inferior de status e dica de teclas
 + label {
-    left = 0%
-    top = 91%
-    width = 100%
-    height = 28
-    text = "EonLux Legacy"
-    color = "#EBF5FF"
-    font = "DejaVu Sans Regular 15"
-    align = "center"
+    left = 4%
+    top = 88%
+    width = 92%
+    height = 6%
+    text = "Setas: navegar | Enter: iniciar | e: editar | c: console GRUB"
+    font = "DejaVu Sans Regular 14"
+    color = "#9EC5E8"
+    align = "left"
 }
