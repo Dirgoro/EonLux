@@ -3,7 +3,7 @@ set -euo pipefail
 
 LIVE_USER="user"
 LIVE_PASS="eonlux"
-LIVE_GROUPS="sudo,nopasswdlogin,video,render,audio,input,plugdev,netdev"
+LIVE_GROUPS="sudo,nopasswdlogin,autologin,video,render,audio,input,plugdev,netdev"
 AUTOLOGIN_CONF="/etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf"
 ENSURE_BIN="/usr/local/sbin/eonlux-ensure-live-user"
 
@@ -28,6 +28,7 @@ SESSION_NAME="$(detect_session)"
 log "Sessao detectada para autologin: $SESSION_NAME"
 
 groupadd -f nopasswdlogin
+groupadd -f autologin
 
 mkdir -p /usr/local/sbin
 cat <<EOF > "$ENSURE_BIN"
@@ -40,11 +41,15 @@ TARGET_GROUPS="$LIVE_GROUPS"
 SESSION_NAME="$SESSION_NAME"
 
 groupadd -f nopasswdlogin
+groupadd -f autologin
 
 if id "\$TARGET_USER" >/dev/null 2>&1; then
     echo "\${TARGET_USER}:\${TARGET_PASS}" | chpasswd
     usermod -aG "\$TARGET_GROUPS" "\$TARGET_USER" 2>/dev/null || true
     if [ -d "/home/\$TARGET_USER" ]; then
+        if [ -d /etc/skel ]; then
+            cp -rn /etc/skel/. "/home/\$TARGET_USER/" 2>/dev/null || true
+        fi
         mkdir -p "/home/\$TARGET_USER/.config/xfce4/xfconf/xfce-perchannel-xml"
         cat >"/home/\$TARGET_USER/.dmrc" <<DMRCEOF
 [Desktop]
