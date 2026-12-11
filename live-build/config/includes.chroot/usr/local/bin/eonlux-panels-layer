@@ -175,6 +175,13 @@ def main():
             if active_info and parse_hex_id(active_info["id"]) in all_panel_ids:
                 active_info = None
 
+            if dock_id:
+                if rel_y >= mon_h - 4:
+                    dock_shown = True
+                    set_window_layer(dock_id, "above")
+                elif rel_y < mon_h - (dock_h + 16):
+                    dock_shown = False
+
             has_active_max = bool(
                 active_info and (active_info["has_max"] or active_info["has_fs"] or top_dropped)
             )
@@ -188,3 +195,24 @@ def main():
                 else:
                     for t_wid in top_ids:
                         set_window_layer(t_wid, "above")
+                    if dock_id:
+                        set_window_layer(dock_id, "above")
+                last_has_max = has_active_max
+
+            if active_info and not (active_info["has_max"] or active_info["has_fs"]):
+                if active_info["y"] <= mon_y + top_h and not top_dropped:
+                    set_window_layer(active_info["id"], "below")
+                    top_dropped = True
+                    dropped_wid = active_info["id"]
+                elif dropped_wid and active_info["y"] > mon_y + top_h + 8:
+                    set_window_layer(dropped_wid, "")
+                    top_dropped = False
+                    dropped_wid = None
+        except Exception:
+            pass
+
+        time.sleep(0.25)
+
+
+if __name__ == "__main__":
+    main()
