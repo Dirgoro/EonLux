@@ -51,11 +51,11 @@ atualizar_marcador_remover() {
 
 desmontar_pasta() {
     if command -v fusermount3 >/dev/null 2>&1; then
-        fusermount3 -u "$PASTA_LOCAL" 2>/dev/null || fusermount3 -uz "$PASTA_LOCAL"
+        fusermount3 -u "$PASTA_LOCAL" 2>/dev/null || fusermount3 -uz "$PASTA_LOCAL" 2>/dev/null || true
     elif command -v fusermount >/dev/null 2>&1; then
-        fusermount -u "$PASTA_LOCAL" 2>/dev/null || fusermount -uz "$PASTA_LOCAL"
+        fusermount -u "$PASTA_LOCAL" 2>/dev/null || fusermount -uz "$PASTA_LOCAL" 2>/dev/null || true
     else
-        umount "$PASTA_LOCAL"
+        umount "$PASTA_LOCAL" 2>/dev/null || umount -l "$PASTA_LOCAL" 2>/dev/null || true
     fi
 }
 
@@ -85,7 +85,7 @@ case "$ACAO" in
             --daemon
 
         montou=false
-        for _ in $(seq 1 15); do
+        for _ in $(seq 1 24); do
             if mountpoint -q "$PASTA_LOCAL"; then
                 montou=true
                 break
