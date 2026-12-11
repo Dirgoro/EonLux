@@ -2,12 +2,9 @@
 xfce4
 xfce4-goodies
 xfce4-terminal
-lightdm
-lightdm-gtk-greeter
 xorg
 xserver-xorg-core
 xserver-xorg-input-libinput
-xserver-xorg-video-all
 xserver-xorg-video-fbdev
 xserver-xorg-video-vesa
 
