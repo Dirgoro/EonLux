@@ -89,7 +89,9 @@ class EonluxDock(Gtk.Window):
         self.icon_theme = Gtk.IconTheme.get_default()
         self._install_css()
         self._build_ui()
-        self._position_bottom_center()
+        self.connect("size-allocate", lambda *_args: self._position_bottom_center())
+        if screen:
+            screen.connect("monitors-changed", lambda *_args: self._position_bottom_center())
 
     def _install_css(self):
         css = b"""
@@ -164,76 +166,4 @@ class EonluxDock(Gtk.Window):
             dot_r = 2.1
             pad = 4.0
             step_x = (size - 2 * pad) / (cols - 1)
-            step_y = (size - 2 * pad) / (rows - 1)
-            for r in range(rows):
-                for c in range(cols):
-                    cx = pad + c * step_x
-                    cy = pad + r * step_y
-                    cr.arc(cx, cy, dot_r, 0, 6.2831853)
-                    cr.fill()
-            return False
-
-        drawing.connect("draw", on_draw)
-        return drawing
-
-    def _build_ui(self):
-        pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        pill.get_style_context().add_class("eonlux-dock-pill")
-        self.add(pill)
-
-        for label, icon_name, cmd in DOCK_ITEMS:
-            btn = Gtk.Button()
-            btn.set_tooltip_text(label.strip())
-            btn.set_relief(Gtk.ReliefStyle.NONE)
-            btn.get_style_context().add_class("eonlux-dock-btn")
-            btn.add(self._make_icon(icon_name.strip(), 36))
-            btn.connect("clicked", self._on_run_cmd, cmd.strip())
-            pill.pack_start(btn, False, False, 0)
-
-        sep = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
-        sep.get_style_context().add_class("eonlux-dock-sep")
-        pill.pack_start(sep, False, False, 2)
-
-        grid_btn = Gtk.Button()
-        grid_btn.set_tooltip_text("Aplicativos")
-        grid_btn.set_relief(Gtk.ReliefStyle.NONE)
-        grid_btn.get_style_context().add_class("eonlux-dock-btn")
-        grid_btn.add(self._make_grid_button_icon(24))
-        grid_btn.connect("clicked", self._on_open_launchpad)
-        pill.pack_start(grid_btn, False, False, 0)
-
-    def _position_bottom_center(self):
-        display = Gdk.Display.get_default()
-        monitor = display.get_primary_monitor() if display else None
-        if monitor:
-            geom = monitor.get_geometry()
-            self.realize()
-            req = self.get_preferred_size()[1]
-            x = geom.x + (geom.width - req.width) // 2
-            y = geom.y + geom.height - req.height - 14
-            self.move(max(0, x), max(0, y))
-
-    def _on_run_cmd(self, _btn, cmd: str):
-        if shutil.which(cmd.split()[0]):
-            try:
-                subprocess.Popen(["/bin/sh", "-c", cmd], start_new_session=True)
-            except Exception:
-                pass
-
-    def _on_open_launchpad(self, _btn):
-        if os.path.isfile(LAUNCHPAD_BIN):
-            try:
-                subprocess.Popen(["python3", LAUNCHPAD_BIN], start_new_session=True)
-            except Exception:
-                pass
-
-
-def main():
-    win = EonluxDock()
-    win.connect("destroy", Gtk.main_quit)
-    win.show_all()
-    Gtk.main()
-
-
-if __name__ == "__main__":
-    main()
+            step_y =
