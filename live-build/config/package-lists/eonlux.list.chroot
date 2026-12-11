@@ -1,14 +1,8 @@
-# Motor do Debian Live, Sessao e Permissoes
-live-boot
-live-config
-live-config-systemd
+# Sessao de Usuario, Permissoes e Politicas
 systemd-sysv
-libpam-systemd
-dbus-x11
 dbus-user-session
 polkitd
 pkexec
-sudo
 
 # Tela de Carregamento (Plymouth)
 plymouth
