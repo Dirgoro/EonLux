@@ -131,30 +131,19 @@ jobs:
               chmod +x "$GRUB_GEN_SCRIPT"
               python3 "$GRUB_GEN_SCRIPT" "$INC_THEME_DIR"
 
-              FOUND_THEME_TXT=""
-              for candidate_theme in \
-                "$INC_THEME_DIR/theme.txt" \
-                "$PC_THEME_DIR/theme.txt" \
-                "$EFI_THEME_DIR/theme.txt" \
-                "/workspace/live-build/config/includes.binary/boot/grub/themes/eonlux-legacy/theme.txt" \
-                "/workspace/live-build/config/bootloaders/grub-pc/themes/eonlux-legacy/theme.txt" \
-                "/workspace/live-build/config/bootloaders/grub-efi/themes/eonlux-legacy/theme.txt"
-              do
-                if [ -f "$candidate_theme" ]; then
-                  FOUND_THEME_TXT="$candidate_theme"
-                  break
-                fi
-              done
-
-              if [ -z "$FOUND_THEME_TXT" ]; then
-                echo "ERRO: Arquivo theme.txt do tema eonlux-legacy nao encontrado!"
+              SOURCE_THEME_TXT="/workspace/live-build/config/bootloaders/grub-pc/themes/eonlux-legacy/theme.txt"
+              if [ ! -f "$SOURCE_THEME_TXT" ]; then
+                echo "ERRO: Arquivo theme.txt unico nao encontrado em $SOURCE_THEME_TXT!"
                 exit 1
               fi
 
-              echo "Usando theme.txt de: $FOUND_THEME_TXT"
-              if [ "$(realpath -m "$FOUND_THEME_TXT")" != "$(realpath -m "$INC_THEME_DIR/theme.txt")" ]; then
-                cp -f "$FOUND_THEME_TXT" "$INC_THEME_DIR/theme.txt"
-              fi
+              echo "Usando theme.txt unico de: $SOURCE_THEME_TXT"
+              for target_theme_dir in "$INC_THEME_DIR" "$PC_THEME_DIR" "$EFI_THEME_DIR"; do
+                dst_theme="$target_theme_dir/theme.txt"
+                if [ "$(realpath -m "$SOURCE_THEME_TXT")" != "$(realpath -m "$dst_theme")" ]; then
+                  cp -f "$SOURCE_THEME_TXT" "$dst_theme"
+                fi
+              done
 
               if [ -f /usr/share/grub/unicode.pf2 ]; then
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_PC_DIR/fonts/unicode.pf2"
