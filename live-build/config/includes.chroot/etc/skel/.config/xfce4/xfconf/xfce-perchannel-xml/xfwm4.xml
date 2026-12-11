@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0">
   <property name="general" type="empty">
-    <property name="theme" type="string" value="EonLux-Dark"/>
+    <property name="theme" type="string" value="EonLux-Window"/>
     <property name="title_font" type="string" value="Inter Bold 10"/>
-    <property name="button_layout" type="string" value="O|HMC"/>
+    <property name="button_layout" type="string" value="HMC|"/>
     <property name="use_compositing" type="bool" value="true"/>
     <property name="show_dock_shadow" type="bool" value="false"/>
     <property name="show_frame_shadow" type="bool" value="true"/>
@@ -11,6 +11,6 @@
     <property name="box_move" type="bool" value="false"/>
     <property name="box_resize" type="bool" value="false"/>
     <property name="show_app_icon" type="bool" value="false"/>
-    <property name="tile_on_move" type="bool" value="true"/>
+    <property name="tile_on_move" type="true"/>
   </property>
 </channel>
