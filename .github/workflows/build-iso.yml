@@ -1,104 +1,172 @@
-#!/usr/bin/env python3
-import math
-import os
-import sys
-import cairo
-from PIL import Image
+name: Build EonLux Legacy ISO
 
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Versão da imagem ISO (ex: v0.1-alpha)'
+        required: true
+        default: 'v0.1-alpha'
+        type: string
 
-def main() -> None:
-    if len(sys.argv) < 2:
-        print("Uso: generate_grub_theme.py <diretorio_do_tema>", file=sys.stderr)
-        sys.exit(1)
+permissions:
+  contents: write
 
-    theme_dir = sys.argv[1]
-    os.makedirs(theme_dir, exist_ok=True)
+jobs:
+  validate-and-build:
+    name: Validar Scripts e Compilar ISO Debian 13 (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
 
-    src_jpeg = os.path.join(theme_dir, "bootloader_final.jpeg")
-    src_jpg = os.path.join(theme_dir, "bootloader_final.jpg")
-    dst_png = os.path.join(theme_dir, "eonlux-boot-bg.png")
+    steps:
+      - name: 1. Baixar código do repositório
+        uses: actions/checkout@v4
 
-    for candidate in (src_jpeg, src_jpg):
-        if os.path.exists(candidate):
-            Image.open(candidate).convert("RGB").resize(
-                (1920, 1080), Image.Resampling.LANCZOS
-            ).save(dst_png, "PNG")
-            os.remove(candidate)
-            break
+      - name: 2. Liberar espaço em disco no runner do GitHub
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h
 
-    if not os.path.exists(dst_png):
-        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1920, 1080)
-        cr = cairo.Context(surf)
-        cr.set_source_rgb(0.012, 0.055, 0.145)
-        cr.rectangle(0, 0, 1920, 1080)
-        cr.fill()
-        surf.write_to_png(dst_png)
+      - name: 3. Validar sintaxe dos scripts Shell e Python
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck python3 file
 
-    logo_path = os.path.join(theme_dir, "logo.png")
-    if not os.path.exists(logo_path):
-        lw, lh = 160, 160
-        cx, cy = 80.0, 80.0
-        logo = cairo.ImageSurface(cairo.FORMAT_ARGB32, lw, lh)
-        lcr = cairo.Context(logo)
+          echo "Verificando scripts shell em live-build/..."
+          find live-build -type f \( -path "*/auto/*" -o -name "*.hook.chroot" -o -name "*.hook.live" -o -name "*.hook.binary" -o -name "*.sh" \) | while read -r script; do
+            echo "Checando: $script"
+            bash -n "$script"
+            shellcheck -s bash "$script" || true
+          done
 
-        glow = cairo.RadialGradient(cx, cy, 10, cx, cy, 76)
-        glow.add_color_stop_rgba(0.0, 0.02, 0.12, 0.28, 0.55)
-        glow.add_color_stop_rgba(1.0, 0.02, 0.12, 0.28, 0.00)
-        lcr.set_source(glow)
-        lcr.arc(cx, cy, 76, 0, math.tau)
-        lcr.fill()
+          echo "Verificando sintaxe de scripts Python (.py e executaveis em usr/local/bin)..."
+          while IFS= read -r -d '' pyfile; do
+            if [[ "$pyfile" == *.py ]] || head -n 1 "$pyfile" 2>/dev/null | grep -qE '^#!.*python3'; then
+              echo "Checando Python: $pyfile"
+              python3 -m py_compile "$pyfile"
+            fi
+          done < <(find live-build -type f -print0)
 
-        lcr.set_line_width(10.5)
-        lcr.set_line_cap(cairo.LINE_CAP_ROUND)
-        lcr.set_source_rgb(0.92, 0.97, 1.00)
-        lcr.arc(cx, cy, 48, math.radians(25), math.radians(205))
-        lcr.stroke()
+      - name: 4. Compilar ISO dentro de ambiente Debian 13 (Trixie)
+        env:
+          ISO_VERSION: ${{ inputs.release_version || 'v0.1-alpha' }}
+        run: |
+          docker run --rm --privileged \
+            -v "${{ github.workspace }}:/workspace" \
+            -e ISO_VERSION="$ISO_VERSION" \
+            debian:trixie \
+            bash -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                live-build \
+                debootstrap \
+                squashfs-tools \
+                xorriso \
+                grub-common \
+                grub-pc-bin \
+                grub-efi-amd64-bin \
+                mtools \
+                dosfstools \
+                cpio \
+                xz-utils \
+                ca-certificates \
+                python3 \
+                python3-cairo \
+                python3-pil \
+                fonts-dejavu-core \
+                unifont
 
-        lcr.set_source_rgb(0.161, 0.773, 1.000)
-        lcr.arc(cx, cy, 48, math.radians(215), math.radians(385))
-        lcr.stroke()
+              cd /workspace/live-build
 
-        lcr.save()
-        lcr.translate(cx, cy)
-        lcr.rotate(math.radians(-28))
-        lcr.scale(1.0, 0.42)
-        lcr.set_line_width(8.5)
-        lcr.set_source_rgba(0.35, 0.88, 1.00, 0.96)
-        lcr.arc(0, 0, 58, 0, math.tau)
-        lcr.stroke()
-        lcr.restore()
+              chmod +x auto/config auto/build auto/clean 2>/dev/null || true
+              find config/hooks -type f -exec chmod +x {} + 2>/dev/null || true
+              if [ -d config/includes.chroot/usr/local/bin ]; then
+                chmod -R +x config/includes.chroot/usr/local/bin
+              fi
 
-        logo.write_to_png(logo_path)
+              lb clean --purge || true
+              lb config \
+                --architectures amd64 \
+                --distribution trixie \
+                --archive-areas "main contrib non-free non-free-firmware"
 
-    def make_box(prefix: str, fill_rgba: tuple, border_rgba: tuple) -> None:
-        c_surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 32, 32)
-        ccr = cairo.Context(c_surf)
-        ccr.set_source_rgba(*fill_rgba)
-        ccr.rectangle(0, 0, 32, 32)
-        ccr.fill()
-        c_surf.write_to_png(os.path.join(theme_dir, f"{prefix}_c.png"))
+              if [ -d /usr/share/live/build/bootloaders/grub-pc ]; then
+                cp -rn /usr/share/live/build/bootloaders/grub-pc/* config/bootloaders/grub-pc/ 2>/dev/null || true
+              fi
+              if [ -d /usr/share/live/build/bootloaders/grub-efi ]; then
+                cp -rn /usr/share/live/build/bootloaders/grub-efi/* config/bootloaders/grub-efi/ 2>/dev/null || true
+              fi
 
-        for side in ("n", "s", "e", "w", "nw", "ne", "sw", "se"):
-            s_surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 8, 8)
-            scr = cairo.Context(s_surf)
-            scr.set_source_rgba(*fill_rgba)
-            scr.rectangle(0, 0, 8, 8)
-            scr.fill()
-            scr.set_source_rgba(*border_rgba)
-            if "n" in side:
-                scr.rectangle(0, 0, 8, 2)
-            if "s" in side:
-                scr.rectangle(0, 6, 8, 2)
-            if "w" in side:
-                scr.rectangle(0, 0, 2, 8)
-            if "e" in side:
-                scr.rectangle(6, 0, 2, 8)
-            scr.fill()
-            s_surf.write_to_png(os.path.join(theme_dir, f"{prefix}_{side}.png"))
+              GRUB_PC_DIR="config/bootloaders/grub-pc"
+              GRUB_EFI_DIR="config/bootloaders/grub-efi"
+              INC_GRUB_DIR="config/includes.binary/boot/grub"
+              INC_THEME_DIR="$INC_GRUB_DIR/themes/eonlux-legacy"
 
-    make_box("menu", (0.012, 0.055, 0.125, 0.85), (0.161, 0.773, 1.000, 0.60))
-    make_box("select", (0.040, 0.360, 0.720, 0.92), (0.250, 0.850, 1.000, 0.95))
+              mkdir -p \
+                "$GRUB_PC_DIR/themes/eonlux-legacy" \
+                "$GRUB_EFI_DIR/themes/eonlux-legacy" \
+                "$GRUB_PC_DIR/fonts" \
+                "$GRUB_EFI_DIR/fonts" \
+                "$INC_GRUB_DIR/fonts" \
+                "$INC_THEME_DIR"
 
+              FOUND_BG=$(find /workspace -maxdepth 6 -type f \( -iname "bootloader_final.jpeg" -o -iname "bootloader_final.jpg" -o -iname "eonlux-boot-bg.png" \) 2>/dev/null | head -n 1 || true)
+              if [ -n "$FOUND_BG" ]; then
+                echo "Imagem de fundo localizada: $FOUND_BG"
+                cp -f "$FOUND_BG" "$INC_THEME_DIR/$(basename "$FOUND_BG")"
+              fi
 
-if __name__ == "__main__":
-    main()
+              python3 /workspace/live-build/scripts/generate_grub_theme.py "$INC_THEME_DIR"
+
+              if [ -f /usr/share/grub/unicode.pf2 ]; then
+                cp -f /usr/share/grub/unicode.pf2 "$GRUB_PC_DIR/fonts/unicode.pf2"
+                cp -f /usr/share/grub/unicode.pf2 "$GRUB_EFI_DIR/fonts/unicode.pf2"
+                cp -f /usr/share/grub/unicode.pf2 "$INC_GRUB_DIR/fonts/unicode.pf2"
+                cp -f /usr/share/grub/unicode.pf2 "$INC_THEME_DIR/unifont.pf2"
+              fi
+
+              cp -rf "$INC_THEME_DIR/"* "$GRUB_PC_DIR/themes/eonlux-legacy/"
+              cp -rf "$INC_THEME_DIR/"* "$GRUB_EFI_DIR/themes/eonlux-legacy/"
+
+              if [ -f "$GRUB_PC_DIR/grub.cfg" ]; then
+                cp -f "$GRUB_PC_DIR/grub.cfg" "$GRUB_EFI_DIR/grub.cfg"
+              fi
+
+              echo "=== Verificando arquivos do tema GRUB antes do lb build ==="
+              ls -la "$INC_THEME_DIR"
+              head -n 25 "$GRUB_PC_DIR/grub.cfg"
+
+              lb build
+
+              ISO_ORIG=$(ls -1 *.hybrid.iso 2>/dev/null | head -n 1 || true)
+              if [ -z "$ISO_ORIG" ]; then
+                echo "ERRO: Nenhuma imagem .hybrid.iso foi gerada!"
+                exit 1
+              fi
+
+              ISO_FINAL="eonlux-legacy-${ISO_VERSION}-amd64.iso"
+              mv "$ISO_ORIG" "/workspace/$ISO_FINAL"
+              cd /workspace
+              sha256sum "$ISO_FINAL" > "${ISO_FINAL}.sha256"
+              ls -lh "$ISO_FINAL" "${ISO_FINAL}.sha256"
+            '
+
+      - name: 5. Salvar log de build em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-failed-${{ inputs.release_version || 'v0.1-alpha' }}
+          path: live-build/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: 6. Disponibilizar ISO e SHA256 para Download (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: eonlux-legacy-iso-${{ inputs.release_version || 'v0.1-alpha' }}
+          path: |
+            eonlux-legacy-*.iso
+            eonlux-legacy-*.iso.sha256
+          retention-days: 14
