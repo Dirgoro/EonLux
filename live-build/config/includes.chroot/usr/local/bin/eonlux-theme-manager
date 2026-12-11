@@ -1,4 +1,66 @@
-css = f"""/* EonLux Theme Manager - Gerado automaticamente */
+#!/usr/bin/env python3
+"""
+EonLux Theme Manager
+Gera e aplica o CSS GTK3 do tema EonLux (padrão azul-marinho/ciano, escuro ou claro)
+preservando a ordem de controles (minimizar, maximizar, fechar) e o painel.
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+
+STATE_DIR = os.path.expanduser("~/.config/eonlux")
+CURRENT_THEME_FILE = os.path.join(STATE_DIR, "current-theme")
+DEFAULT_CSS_OUT = os.path.expanduser("~/.config/eonlux/theme-manager.css")
+
+PALETTES = {
+    "eonlux-default": {
+        "bg": "#061936",
+        "surface": "#08224A",
+        "fg": "#EBF5FF",
+        "accent": "#29C5FF",
+        "border": "#12345E",
+        "title_active": "#08224A",
+        "title_inactive": "#041226",
+    },
+    "eonlux-dark": {
+        "bg": "#12161C",
+        "surface": "#1F242C",
+        "fg": "#E6EDF3",
+        "accent": "#38BDF8",
+        "border": "#30363D",
+        "title_active": "#1F242C",
+        "title_inactive": "#12161C",
+    },
+    "eonlux-light": {
+        "bg": "#F1F5F9",
+        "surface": "#FFFFFF",
+        "fg": "#0F172A",
+        "accent": "#0A78F2",
+        "border": "#CBD5E1",
+        "title_active": "#E2E8F0",
+        "title_inactive": "#F1F5F9",
+    },
+}
+
+
+def resolve_theme_name(cli_theme: str = "") -> str:
+    if cli_theme in PALETTES:
+        return cli_theme
+    if os.path.isfile(CURRENT_THEME_FILE):
+        try:
+            with open(CURRENT_THEME_FILE, "r", encoding="utf-8") as f:
+                val = f.read().strip()
+                if val in PALETTES:
+                    return val
+        except OSError:
+            pass
+    return "eonlux-default"
+
+
+def render_css(cfg: dict) -> str:
+    return f"""/* EonLux Theme Manager - Gerado automaticamente */
 @define-color theme_bg_color {cfg['bg']};
 @define-color theme_base_color {cfg['surface']};
 @define-color theme_fg_color {cfg['fg']};
@@ -6,7 +68,7 @@ css = f"""/* EonLux Theme Manager - Gerado automaticamente */
 @define-color theme_selected_fg_color #FFFFFF;
 @define-color borders {cfg['border']};
 
-window, dialog, .background {{
+window:not(.eonlux-dock-win), dialog, .background {{
     background-color: {cfg['bg']};
     color: {cfg['fg']};
 }}
@@ -26,7 +88,7 @@ headerbar:backdrop, .titlebar:backdrop {{
     background-color: {cfg['title_inactive']};
 }}
 
-/* Triângulos personalizados para Minimizar (baixo) e Maximizar (cima) em janelas CSD/GTK3 */
+/* Minimizar (baixo) e Maximizar (cima) em janelas CSD/GTK3 */
 headerbar button.titlebutton.minimize image,
 .titlebar button.titlebutton.minimize image {{
     -gtk-icon-source: -gtk-icontheme("pan-down-symbolic");
@@ -47,3 +109,69 @@ button:checked, button:active, switch:checked slider, checkbutton check:checked 
     border-color: {cfg['accent']};
 }}
 """
+
+
+def write_css(css_content: str, out_path: str):
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(css_content)
+
+
+def save_theme_state(theme_name: str):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(CURRENT_THEME_FILE, "w", encoding="utf-8") as f:
+        f.write(f"{theme_name}\n")
+
+
+def apply_gtk_layout():
+    if not shutil.which("xfconf-query") or not os.environ.get("DISPLAY"):
+        return
+    subprocess.run(
+        [
+            "xfconf-query",
+            "-c",
+            "xsettings",
+            "-p",
+            "/Gtk/DecorationLayout",
+            "-n",
+            "-t",
+            "string",
+            "-s",
+            "minimize,maximize,close:",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+def main():
+    args = sys.argv[1:]
+    chosen_theme = ""
+    out_path = DEFAULT_CSS_OUT
+    no_apply = "--no-apply" in args
+
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in PALETTES:
+            chosen_theme = arg
+        elif arg == "--theme" and i + 1 < len(args) and args[i + 1] in PALETTES:
+            chosen_theme = args[i + 1]
+            i += 1
+        elif arg == "--output" and i + 1 < len(args):
+            out_path = os.path.expanduser(args[i + 1])
+            i += 1
+        i += 1
+
+    theme_name = resolve_theme_name(chosen_theme)
+    cfg = PALETTES[theme_name]
+    save_theme_state(theme_name)
+    write_css(render_css(cfg), out_path)
+
+    if not no_apply:
+        apply_gtk_layout()
+
+
+if __name__ == "__main__":
+    main()
