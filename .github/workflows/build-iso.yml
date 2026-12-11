@@ -92,12 +92,11 @@ jobs:
                 --distribution trixie \
                 --archive-areas "main contrib non-free non-free-firmware"
 
-              if [ -d /usr/share/live/build/bootloaders/grub-pc ]; then
-                cp -rn /usr/share/live/build/bootloaders/grub-pc/* config/bootloaders/grub-pc/ 2>/dev/null || true
-              fi
-              if [ -d /usr/share/live/build/bootloaders/grub-efi ]; then
-                cp -rn /usr/share/live/build/bootloaders/grub-efi/* config/bootloaders/grub-efi/ 2>/dev/null || true
-              fi
+              for bl in grub-pc grub-efi; do
+                if [ -d "/usr/share/live/build/bootloaders/$bl" ]; then
+                  cp -rn "/usr/share/live/build/bootloaders/$bl/"* "config/bootloaders/$bl/" 2>/dev/null || true
+                fi
+              done
 
               GRUB_PC_DIR="config/bootloaders/grub-pc"
               GRUB_EFI_DIR="config/bootloaders/grub-efi"
@@ -116,9 +115,9 @@ jobs:
 
               FOUND_BG=$(find /workspace -maxdepth 6 -type f \( -iname "bootloader_final.jpeg" -o -iname "bootloader_final.jpg" -o -iname "eonlux-boot-bg.png" \) 2>/dev/null | head -n 1 || true)
               if [ -n "$FOUND_BG" ]; then
-                echo "Imagem de fundo localizada: $FOUND_BG"
-                if [ "$(realpath -m "$FOUND_BG")" != "$(realpath -m "$INC_THEME_DIR/$(basename "$FOUND_BG")")" ]; then
-                  cp -f "$FOUND_BG" "$INC_THEME_DIR/$(basename "$FOUND_BG")"
+                dst_bg="$INC_THEME_DIR/$(basename "$FOUND_BG")"
+                if [ "$(realpath -m "$FOUND_BG")" != "$(realpath -m "$dst_bg")" ]; then
+                  cp -f "$FOUND_BG" "$dst_bg"
                 fi
               fi
 
@@ -127,7 +126,6 @@ jobs:
                 echo "ERRO: Script $GRUB_GEN_SCRIPT nao encontrado no workspace!"
                 exit 1
               fi
-
               chmod +x "$GRUB_GEN_SCRIPT"
               python3 "$GRUB_GEN_SCRIPT" "$INC_THEME_DIR"
 
@@ -137,7 +135,6 @@ jobs:
                 exit 1
               fi
 
-              echo "Usando theme.txt unico de: $SOURCE_THEME_TXT"
               for target_theme_dir in "$INC_THEME_DIR" "$PC_THEME_DIR" "$EFI_THEME_DIR"; do
                 dst_theme="$target_theme_dir/theme.txt"
                 if [ "$(realpath -m "$SOURCE_THEME_TXT")" != "$(realpath -m "$dst_theme")" ]; then
@@ -146,10 +143,13 @@ jobs:
               done
 
               if [ -f /usr/share/grub/unicode.pf2 ]; then
-                cp -f /usr/share/grub/unicode.pf2 "$GRUB_PC_DIR/fonts/unicode.pf2"
-                cp -f /usr/share/grub/unicode.pf2 "$GRUB_EFI_DIR/fonts/unicode.pf2"
-                cp -f /usr/share/grub/unicode.pf2 "$INC_GRUB_DIR/fonts/unicode.pf2"
-                cp -f /usr/share/grub/unicode.pf2 "$INC_THEME_DIR/unifont.pf2"
+                for font_dst in \
+                  "$GRUB_PC_DIR/fonts/unicode.pf2" \
+                  "$GRUB_EFI_DIR/fonts/unicode.pf2" \
+                  "$INC_GRUB_DIR/fonts/unicode.pf2" \
+                  "$INC_THEME_DIR/unifont.pf2"; do
+                  cp -f /usr/share/grub/unicode.pf2 "$font_dst"
+                done
               fi
 
               for target_theme_dir in "$PC_THEME_DIR" "$EFI_THEME_DIR"; do
@@ -162,10 +162,8 @@ jobs:
                 done
               done
 
-              if [ -f "$GRUB_PC_DIR/grub.cfg" ]; then
-                if [ "$(realpath -m "$GRUB_PC_DIR/grub.cfg")" != "$(realpath -m "$GRUB_EFI_DIR/grub.cfg")" ]; then
-                  cp -f "$GRUB_PC_DIR/grub.cfg" "$GRUB_EFI_DIR/grub.cfg"
-                fi
+              if [ -f "$GRUB_PC_DIR/grub.cfg" ] && [ "$(realpath -m "$GRUB_PC_DIR/grub.cfg")" != "$(realpath -m "$GRUB_EFI_DIR/grub.cfg")" ]; then
+                cp -f "$GRUB_PC_DIR/grub.cfg" "$GRUB_EFI_DIR/grub.cfg"
               fi
 
               echo "=== Verificando arquivos do tema GRUB antes do lb build ==="
