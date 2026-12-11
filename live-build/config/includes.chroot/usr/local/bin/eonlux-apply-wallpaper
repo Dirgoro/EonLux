@@ -22,6 +22,9 @@ SYSTEM_XFDESKTOP_XML = "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.
 SKEL_XFDESKTOP_XML = "/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
 USER_XFDESKTOP_XML = os.path.expanduser("~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml")
 
+MONITORS = ("monitor0", "monitor1", "monitorVBOX0", "monitorVirtual1", "monitorVirtual-1")
+WORKSPACES = ("workspace0", "workspace1", "workspace2", "workspace3")
+
 
 def resolve_wallpaper_path() -> str:
     if os.path.isfile(PRIMARY_WALLPAPER):
@@ -35,7 +38,7 @@ def sync_mirrors(image_path: str):
     if not os.path.isfile(image_path):
         return
     os.makedirs(os.path.dirname(XFCE_BG_MIRROR_JPG), exist_ok=True)
-    if image_path.lower().endswith(".jpg") or image_path.lower().endswith(".jpeg"):
+    if image_path.lower().endswith((".jpg", ".jpeg")):
         shutil.copyfile(image_path, XFCE_BG_MIRROR_JPG)
     elif image_path.lower().endswith(".png"):
         shutil.copyfile(image_path, XFCE_BG_MIRROR_PNG)
@@ -48,14 +51,20 @@ def write_xfce4_desktop_xml(xml_path: str, image_path: str):
     backdrop = ET.SubElement(root, "property", {"name": "backdrop", "type": "empty"})
     screen0 = ET.SubElement(backdrop, "property", {"name": "screen0", "type": "empty"})
 
-    for monitor_name in ("monitor0", "monitor1", "monitorVBOX0", "monitorVirtual1"):
+    for monitor_name in MONITORS:
         mon = ET.SubElement(screen0, "property", {"name": monitor_name, "type": "empty"})
-        for ws_name in ("workspace0", "workspace1", "workspace2", "workspace3"):
+        for ws_name in WORKSPACES:
             ws = ET.SubElement(mon, "property", {"name": ws_name, "type": "empty"})
             ET.SubElement(ws, "property", {"name": "color-style", "type": "int", "value": "0"})
             # 5 = Zoom / preencher mantendo proporção
             ET.SubElement(ws, "property", {"name": "image-style", "type": "int", "value": "5"})
             ET.SubElement(ws, "property", {"name": "last-image", "type": "string", "value": image_path})
+
+    desktop_icons = ET.SubElement(root, "property", {"name": "desktop-icons", "type": "empty"})
+    ET.SubElement(desktop_icons, "property", {"name": "style", "type": "int", "value": "0"})
+    file_icons = ET.SubElement(desktop_icons, "property", {"name": "file-icons", "type": "empty"})
+    for icon_prop in ("show-home", "show-filesystem", "show-trash", "show-removable"):
+        ET.SubElement(file_icons, "property", {"name": icon_prop, "type": "bool", "value": "false"})
 
     tree = ET.ElementTree(root)
     ET.indent(tree, space="  ")
