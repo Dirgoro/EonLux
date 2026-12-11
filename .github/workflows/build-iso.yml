@@ -117,7 +117,9 @@ jobs:
               FOUND_BG=$(find /workspace -maxdepth 6 -type f \( -iname "bootloader_final.jpeg" -o -iname "bootloader_final.jpg" -o -iname "eonlux-boot-bg.png" \) 2>/dev/null | head -n 1 || true)
               if [ -n "$FOUND_BG" ]; then
                 echo "Imagem de fundo localizada: $FOUND_BG"
-                cp -f "$FOUND_BG" "$INC_THEME_DIR/$(basename "$FOUND_BG")"
+                if [ "$(realpath -m "$FOUND_BG")" != "$(realpath -m "$INC_THEME_DIR/$(basename "$FOUND_BG")")" ]; then
+                  cp -f "$FOUND_BG" "$INC_THEME_DIR/$(basename "$FOUND_BG")"
+                fi
               fi
 
               GRUB_GEN_SCRIPT="/workspace/live-build/scripts/generate_grub_theme.py"
@@ -150,7 +152,9 @@ jobs:
               fi
 
               echo "Usando theme.txt de: $FOUND_THEME_TXT"
-              cp -f "$FOUND_THEME_TXT" "$INC_THEME_DIR/theme.txt"
+              if [ "$(realpath -m "$FOUND_THEME_TXT")" != "$(realpath -m "$INC_THEME_DIR/theme.txt")" ]; then
+                cp -f "$FOUND_THEME_TXT" "$INC_THEME_DIR/theme.txt"
+              fi
 
               if [ -f /usr/share/grub/unicode.pf2 ]; then
                 cp -f /usr/share/grub/unicode.pf2 "$GRUB_PC_DIR/fonts/unicode.pf2"
@@ -159,11 +163,20 @@ jobs:
                 cp -f /usr/share/grub/unicode.pf2 "$INC_THEME_DIR/unifont.pf2"
               fi
 
-              cp -rf "$INC_THEME_DIR/"* "$PC_THEME_DIR/"
-              cp -rf "$INC_THEME_DIR/"* "$EFI_THEME_DIR/"
+              for target_theme_dir in "$PC_THEME_DIR" "$EFI_THEME_DIR"; do
+                for asset in "$INC_THEME_DIR"/*; do
+                  [ -e "$asset" ] || continue
+                  dst_asset="$target_theme_dir/$(basename "$asset")"
+                  if [ "$(realpath -m "$asset")" != "$(realpath -m "$dst_asset")" ]; then
+                    cp -rf "$asset" "$dst_asset"
+                  fi
+                done
+              done
 
               if [ -f "$GRUB_PC_DIR/grub.cfg" ]; then
-                cp -f "$GRUB_PC_DIR/grub.cfg" "$GRUB_EFI_DIR/grub.cfg"
+                if [ "$(realpath -m "$GRUB_PC_DIR/grub.cfg")" != "$(realpath -m "$GRUB_EFI_DIR/grub.cfg")" ]; then
+                  cp -f "$GRUB_PC_DIR/grub.cfg" "$GRUB_EFI_DIR/grub.cfg"
+                fi
               fi
 
               echo "=== Verificando arquivos do tema GRUB antes do lb build ==="
