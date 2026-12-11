@@ -73,8 +73,11 @@ pct_sprite.SetZ(35);
 
 target_progress = 0.0;
 current_progress = 0.0;
+last_fill_w = -1;
+last_pct_num = -1;
 shine_offset = 0.0;
 current_msg = "";
+last_rendered_msg = "__init__";
 anim_t = 0.0;
 
 fun update_texts() {
@@ -82,14 +85,23 @@ fun update_texts() {
   if (pct_num < 0) pct_num = 0;
   if (pct_num > 100) pct_num = 100;
 
-  pct_txt = Image.Text(pct_num + "%", 0.03, 0.11, 0.24, 1.0, "Sans Bold 11");
-  pct_sprite.SetImage(pct_txt);
-  pct_sprite.SetPosition(screen_w / 2 - pct_txt.GetWidth() / 2, bar_y + bar_h + 12, 35);
+  if (pct_num != last_pct_num) {
+    last_pct_num = pct_num;
+    pct_txt = Image.Text(pct_num + "%", 0.03, 0.11, 0.24, 1.0, "Sans Bold 11");
+    pct_sprite.SetImage(pct_txt);
+    pct_sprite.SetPosition(screen_w / 2 - pct_txt.GetWidth() / 2, bar_y + bar_h + 12, 35);
+  }
 
-  if (current_msg != "") {
-    msg_txt = Image.Text(current_msg, 0.03, 0.11, 0.24, 0.95, "Sans 11");
-    msg_sprite.SetImage(msg_txt);
-    msg_sprite.SetPosition(screen_w / 2 - msg_txt.GetWidth() / 2, bar_y - 28, 35);
+  if (current_msg != last_rendered_msg) {
+    last_rendered_msg = current_msg;
+    if (current_msg != "") {
+      msg_txt = Image.Text(current_msg, 0.03, 0.11, 0.24, 0.95, "Sans 11");
+      msg_sprite.SetImage(msg_txt);
+      msg_sprite.SetPosition(screen_w / 2 - msg_txt.GetWidth() / 2, bar_y - 28, 35);
+      msg_sprite.SetOpacity(1.0);
+    } else {
+      msg_sprite.SetOpacity(0.0);
+    }
   }
 }
 
@@ -102,6 +114,10 @@ fun boot_progress_callback(duration, progress) {
 fun display_message_callback(text) {
   current_msg = text;
   update_texts();
+}
+
+fun display_normal_callback() {
+  display_message_callback("");
 }
 
 fun refresh_callback() {
@@ -134,7 +150,10 @@ fun refresh_callback() {
   fill_w = Math.Int(bar_w * current_progress);
   if (fill_w < 1) fill_w = 1;
   if (fill_w > bar_w) fill_w = bar_w;
-  fill_sprite.SetImage(fill_base.Scale(fill_w, bar_h));
+  if (fill_w != last_fill_w) {
+    last_fill_w = fill_w;
+    fill_sprite.SetImage(fill_base.Scale(fill_w, bar_h));
+  }
 
   active_span = Math.Max(shine_w, fill_w);
   shine_offset = (shine_offset + 5.0) % active_span;
@@ -149,6 +168,6 @@ fun refresh_callback() {
 }
 
 Plymouth.SetBootProgressFunction(boot_progress_callback);
-Plymouth.SetDisplayNormalFunction(fun() { display_message_callback(""); });
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
 Plymouth.SetMessageFunction(display_message_callback);
 Plymouth.SetRefreshFunction(refresh_callback);
