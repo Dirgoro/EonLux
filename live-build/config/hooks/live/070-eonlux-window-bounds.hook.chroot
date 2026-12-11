@@ -7,6 +7,7 @@ mkdir -p /usr/local/bin /etc/xdg/autostart
 
 cat <<'EOF' > /usr/local/bin/eonlux-window-bounds
 #!/usr/bin/env python3
+import shutil
 import subprocess
 import time
 import gi
@@ -18,7 +19,11 @@ from gi.repository import Gdk
 TOP_H = 30
 DOCK_H = 84
 DOCK_MARGIN = 18
-POLL_INTERVAL = 0.6
+POLL_INTERVAL = 0.8
+
+
+def has_tool(name):
+    return shutil.which(name) is not None
 
 
 def run_cmd(args):
@@ -45,16 +50,33 @@ def get_monitor_geo():
     return 0, 0, 1280, 768
 
 
+def get_desktop_count():
+    out = run_cmd(["xprop", "-root", "_NET_NUMBER_OF_DESKTOPS"])
+    if "=" in out:
+        try:
+            val = int(out.split("=", 1)[1].strip())
+            return max(1, val)
+        except ValueError:
+            pass
+    return 1
+
+
 def set_workarea(mon_x, mon_y, mon_w, mon_h):
+    if not has_tool("xprop"):
+        return
     usable_y = mon_y + TOP_H
     usable_h = max(240, mon_h - TOP_H - DOCK_H - DOCK_MARGIN)
+    count = get_desktop_count()
+    entries = ", ".join([f"{mon_x}, {usable_y}, {mon_w}, {usable_h}"] * count)
     run_cmd([
         "xprop", "-root", "-f", "_NET_WORKAREA", "32c",
-        "-set", "_NET_WORKAREA", f"{mon_x}, {usable_y}, {mon_w}, {usable_h}",
+        "-set", "_NET_WORKAREA", entries,
     ])
 
 
 def list_windows():
+    if not has_tool("wmctrl") or not has_tool("xprop"):
+        return []
     out = run_cmd(["wmctrl", "-lG"])
     wins = []
     if not out:
@@ -78,19 +100,24 @@ def list_windows():
             continue
         has_max = "_NET_WM_STATE_MAXIMIZED_VERT" in state or "_NET_WM_STATE_MAXIMIZED_HORZ" in state
         has_fs = "_NET_WM_STATE_FULLSCREEN" in state
-        wins.append({
-            "id": wid,
-            "x": int(parts[2]),
-            "y": int(parts[3]),
-            "w": int(parts[4]),
-            "h": int(parts[5]),
-            "has_max": has_max,
-            "has_fs": has_fs,
-        })
+        try:
+            wins.append({
+                "id": wid,
+                "x": int(parts[2]),
+                "y": int(parts[3]),
+                "w": int(parts[4]),
+                "h": int(parts[5]),
+                "has_max": has_max,
+                "has_fs": has_fs,
+            })
+        except ValueError:
+            continue
     return wins
 
 
 def clamp_windows(mon_x, mon_y, mon_w, mon_h):
+    if not has_tool("wmctrl"):
+        return
     usable_y = mon_y + TOP_H
     usable_h = max(240, mon_h - TOP_H - DOCK_H - DOCK_MARGIN)
     usable_bottom = usable_y + usable_h
@@ -143,7 +170,7 @@ def main():
 if __name__ == "__main__":
     main()
 EOF
-chmod +x /usr/local/bin/eonlux-window-bounds
+chmod 0755 /usr/local/bin/eonlux-window-bounds
 
 cat <<'EOF' > /etc/xdg/autostart/eonlux-window-bounds.desktop
 [Desktop Entry]
