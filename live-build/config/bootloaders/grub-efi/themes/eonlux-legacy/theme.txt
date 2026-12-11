@@ -1,53 +1,52 @@
+# EonLux Legacy - Tema GRUB2
 title-text: ""
 desktop-image: "eonlux-boot-bg.png"
-desktop-color: "#040E1E"
-terminal-font: "DejaVu Sans Mono 14"
-message-font: "DejaVu Sans 14"
-message-color: "#DCEEFF"
-message-bg-color: "#061936"
+desktop-color: "#030E25"
+terminal-font: "Unifont Regular 16"
+terminal-left: "4%"
+terminal-top: "8%"
+terminal-width: "92%"
+terminal-height: "84%"
 
+# Logotipo posicionado no canto superior direito, fora da coluna do menu
 + image {
-    top = 10%
-    left = 50% - 110
-    width = 220
-    height = 220
     file = "logo.png"
+    left = 78%
+    top = 8%
+    width = 14%
+    height = 22%
 }
 
-+ label {
-    top = 39%
-    left = 30%
-    width = 40%
-    align = "center"
-    text = "EonLux Legacy"
-    font = "DejaVu Sans Bold 17"
-    color = "#E8F4FF"
-}
-
+# Caixa de opcoes alinhada a esquerda sem alcancar a coluna do logotipo
 + boot_menu {
-    left = 28%
-    top = 45%
-    width = 44%
-    height = 32%
-    item_font = "DejaVu Sans 15"
-    selected_item_font = "DejaVu Sans Bold 15"
-    item_color = "#DCEEFF"
-    selected_item_color = "#040E1E"
-    selected_item_pixmap_style = "select_*.png"
-    item_height = 34
-    item_padding = 10
-    item_spacing = 4
-    icon_width = 0
-    icon_height = 0
+    left = 4%
+    top = 18%
+    width = 66%
+    height = 62%
+    item_font = "DejaVu Sans Bold 16"
+    selected_item_font = "DejaVu Sans Bold 16"
+    item_color = "#D8ECFF"
+    selected_item_color = "#FFFFFF"
+    icon_width = 24
+    icon_height = 24
+    item_icon_space = 10
+    item_height = 36
+    item_padding = 6
+    item_spacing = 8
     menu_pixmap_style = "menu_*.png"
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = true
+    scrollbar_width = 10
 }
 
+# Barra inferior de status e dica de teclas
 + label {
+    left = 4%
     top = 88%
-    left = 0%
-    width = 100%
-    align = "center"
-    text = "EonLux Legacy"
-    font = "DejaVu Sans 15"
-    color = "#C7E2FF"
+    width = 92%
+    height = 6%
+    text = "Setas: navegar | Enter: iniciar | e: editar | c: console GRUB"
+    font = "DejaVu Sans Regular 14"
+    color = "#9EC5E8"
+    align = "left"
 }
