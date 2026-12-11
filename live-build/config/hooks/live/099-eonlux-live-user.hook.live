@@ -4,6 +4,7 @@ set -euo pipefail
 LIVE_USER="user"
 LIVE_PASS="eonlux"
 LIVE_GROUPS="sudo,nopasswdlogin,video,render,audio,input,plugdev,netdev"
+AUTOLOGIN_CONF="/etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf"
 
 log() {
     echo "[EonLux live-user] $*"
@@ -23,12 +24,12 @@ detect_session() {
 }
 
 SESSION_NAME="$(detect_session)"
-log "Sessao detetada para autologin: $SESSION_NAME"
+log "Sessao detectada para autologin: $SESSION_NAME"
 
 groupadd -f nopasswdlogin
 
 if id "$LIVE_USER" >/dev/null 2>&1; then
-    log "Atualizando utilizador '$LIVE_USER' e grupos..."
+    log "Atualizando usuario '$LIVE_USER' e grupos..."
     echo "${LIVE_USER}:${LIVE_PASS}" | chpasswd
     usermod -aG "$LIVE_GROUPS" "$LIVE_USER" 2>/dev/null || true
 
@@ -84,7 +85,8 @@ chmod 0755 /usr/local/sbin/eonlux-ensure-live-user
 mkdir -p /etc/lightdm/lightdm.conf.d
 rm -f /etc/lightdm/lightdm.conf.d/01-autologin.conf
 
-cat <<EOF > /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf
+if [ ! -f "$AUTOLOGIN_CONF" ]; then
+    cat <<EOF > "$AUTOLOGIN_CONF"
 [Seat:*]
 autologin-user=$LIVE_USER
 autologin-user-timeout=0
@@ -94,6 +96,10 @@ greeter-session=lightdm-gtk-greeter
 pam-service=lightdm-autologin
 pam-autologin-service=lightdm-autologin
 EOF
-chmod 0644 /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf
+else
+    sed -i "s/^autologin-session=.*/autologin-session=$SESSION_NAME/" "$AUTOLOGIN_CONF" || true
+    sed -i "s/^user-session=.*/user-session=$SESSION_NAME/" "$AUTOLOGIN_CONF" || true
+fi
+chmod 0644 "$AUTOLOGIN_CONF"
 
-log "Configuracao de autologin concluida."
+log "Configuracao do usuario live e LightDM concluida."
