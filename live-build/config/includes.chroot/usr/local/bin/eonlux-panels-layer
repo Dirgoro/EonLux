@@ -50,7 +50,9 @@ def get_panel_windows(wmctrl_out):
         except ValueError:
             continue
         title = parts[7]
-        if "xfce4-panel" in title or "EonLux Top MenuBar" in title:
+        if "EonLux Dock" in title:
+            dock_candidates.append((y, h, win_id))
+        elif "xfce4-panel" in title or "EonLux Top MenuBar" in title:
             if y <= 60:
                 top_ids.append(win_id)
             else:
@@ -186,53 +188,3 @@ def main():
                 else:
                     for t_wid in top_ids:
                         set_window_layer(t_wid, "above")
-                    if dock_id:
-                        set_window_layer(dock_id, "normal")
-                    dock_shown = False
-                last_has_max = has_active_max
-
-            if has_active_max:
-                target_info = (
-                    get_window_info(dropped_wid, wmctrl_out)
-                    if (top_dropped and dropped_wid)
-                    else active_info
-                )
-
-                if target_info and not top_dropped and rel_y <= 3:
-                    wid = target_info["id"]
-                    if target_info["has_fs"]:
-                        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,fullscreen"])
-                    if target_info["has_max"]:
-                        run_cmd(["wmctrl", "-i", "-r", wid, "-b", "remove,maximized_vert,maximized_horz"])
-                    target_y = mon_y + top_h
-                    target_h = max(200, mon_h - top_h)
-                    run_cmd(["wmctrl", "-i", "-r", wid, "-e", f"0,{mon_x},{target_y},{mon_w},{target_h}"])
-                    for t_wid in top_ids:
-                        set_window_layer(t_wid, "above")
-                    dropped_wid = wid
-                    top_dropped = True
-
-                elif top_dropped and rel_y > (top_h + 6):
-                    if dropped_wid:
-                        run_cmd(["wmctrl", "-i", "-r", dropped_wid, "-e", f"0,{mon_x},{mon_y},{mon_w},{mon_h}"])
-                        run_cmd(["wmctrl", "-i", "-r", dropped_wid, "-b", "add,maximized_vert,maximized_horz"])
-                    for t_wid in top_ids:
-                        set_window_layer(t_wid, "below")
-                    dropped_wid = None
-                    top_dropped = False
-
-                if dock_id:
-                    if not dock_shown and rel_y >= (mon_h - 4):
-                        set_window_layer(dock_id, "above")
-                        dock_shown = True
-                    elif dock_shown and rel_y < (mon_h - dock_h - 12):
-                        set_window_layer(dock_id, "below")
-                        dock_shown = False
-        except Exception:
-            pass
-
-        time.sleep(0.10)
-
-
-if __name__ == "__main__":
-    main()
