@@ -1,5 +1,5 @@
 title-text: ""
-desktop-image: "background.png"
+desktop-image: "eonlux-boot-bg.png"
 desktop-color: "#040E1E"
 terminal-font: "DejaVu Sans Mono 14"
 message-font: "DejaVu Sans 14"
@@ -33,13 +33,13 @@ message-bg-color: "#061936"
     selected_item_font = "DejaVu Sans Bold 15"
     item_color = "#DCEEFF"
     selected_item_color = "#040E1E"
-    selected_item_pixmap_style = "selected_box_*.png"
+    selected_item_pixmap_style = "select_*.png"
     item_height = 34
     item_padding = 10
     item_spacing = 4
     icon_width = 0
     icon_height = 0
-    menu_pixmap_style = "menu_box_*.png"
+    menu_pixmap_style = "menu_*.png"
 }
 
 + label {
