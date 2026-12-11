@@ -22,7 +22,6 @@ dots_y = screen_h * 0.47;
 fun make_circle_image(radius, r, g, b, a) {
     size = radius * 2 + 2;
     img = Image(size, size);
-    img.Clear(0, 0, 0, 0);
     cx = size / 2.0 - 0.5;
     cy = size / 2.0 - 0.5;
     for (y = 0; y < size; y++) {
@@ -31,6 +30,8 @@ fun make_circle_image(radius, r, g, b, a) {
             dy = y - cy;
             if ((dx * dx + dy * dy) <= (radius * radius)) {
                 img.SetPixel(x, y, r, g, b, a);
+            } else {
+                img.SetPixel(x, y, 0, 0, 0, 0);
             }
         }
     }
@@ -49,6 +50,7 @@ for (i = 0; i < dot_count; i++) {
 }
 
 last_status_key = "";
+custom_msg_active = 0;
 
 fun set_status_text(msg) {
     if (msg == last_status_key) return;
@@ -78,24 +80,32 @@ fun boot_progress_callback(duration, progress) {
         }
     }
 
-    if (pct < 25) {
-        set_status_text("Preparando nucleo e memoria (" + pct + "%)...");
-    } else if (pct < 60) {
-        set_status_text("Carregando servicos do sistema (" + pct + "%)...");
-    } else if (pct < 90) {
-        set_status_text("Iniciando ambiente grafico (" + pct + "%)...");
-    } else {
-        set_status_text("Concluindo inicializacao (" + pct + "%)...");
+    if (custom_msg_active == 0) {
+        if (pct < 25) {
+            set_status_text("Preparando nucleo e memoria (" + pct + "%)...");
+        } else if (pct < 60) {
+            set_status_text("Carregando servicos do sistema (" + pct + "%)...");
+        } else if (pct < 90) {
+            set_status_text("Iniciando ambiente grafico (" + pct + "%)...");
+        } else {
+            set_status_text("Concluindo inicializacao (" + pct + "%)...");
+        }
     }
 }
 
 fun message_callback(text) {
     if (text != "") {
+        custom_msg_active = 1;
         set_status_text(text);
+    } else {
+        custom_msg_active = 0;
     }
 }
 
 fun quit_callback() {
+    for (i = 0; i < dot_count; i++) {
+        dot_sprites[i].SetImage(img_dot_done);
+    }
     set_status_text("Area de trabalho pronta (100%)");
 }
 
